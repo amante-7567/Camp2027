@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>우리만의 3D 캠핑장 아지트 v3</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="scene-wrap"></div>
+  <div id="labels-layer"></div>
+  <div id="toast" class="toast"></div>
+
+  <!-- Entry / Character Customizer -->
+  <div id="entry-overlay" class="overlay">
+    <div class="modal-card">
+      <h1 class="entry-title">⛺ 우리만의 캠핑장 v3</h1>
+      <p class="entry-sub" id="entry-sub">체형 · 안경 · 수염 · 헤어 실시간 미리보기 · 5인 실시간 지원</p>
+
+      <label class="field-label" for="nick-input">닉네임</label>
+      <input id="nick-input" class="text-input" type="text" maxlength="10" placeholder="예: 준범" />
+
+      <div id="room-code-wrap" style="display:none;">
+        <label class="field-label" for="room-code-input">입장 코드 (친구 전용)</label>
+        <input id="room-code-input" class="text-input" type="password" maxlength="20" placeholder="친구들끼리 정한 코드 입력" />
+      </div>
+
+      <span class="field-label">체형 베이스</span>
+      <div class="chip-row" id="body-type-row"></div>
+
+      <span class="field-label">피부톤</span>
+      <div class="swatch-row four" id="skin-row"></div>
+
+      <span class="field-label">헤어스타일</span>
+      <div class="chip-row three" id="hair-style-row"></div>
+
+      <span class="field-label">헤어 색상</span>
+      <div class="swatch-row" id="hair-color-row"></div>
+
+      <span class="field-label">표정</span>
+      <div class="chip-row" id="face-row"></div>
+
+      <span class="field-label">안경</span>
+      <div class="chip-row" id="glasses-row"></div>
+
+      <span class="field-label">수염</span>
+      <div class="chip-row" id="beard-row"></div>
+
+      <span class="field-label">상의 색상</span>
+      <div class="swatch-row" id="shirt-row"></div>
+
+      <span class="field-label">하의 색상</span>
+      <div class="swatch-row four" id="pants-row"></div>
+
+      <span class="field-label">모자</span>
+      <div class="chip-row five" id="hat-row"></div>
+
+      <span class="field-label">등/손 소품</span>
+      <div class="chip-row" id="prop-row"></div>
+
+      <button id="enter-btn" class="primary-btn" type="button">캠핑장 입장하기</button>
+    </div>
+  </div>
+
+  <!-- Bulletin Board Modal -->
+  <div id="board-modal" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">📋 캠핑장 게시판</h2>
+        <button class="close-btn" data-close="board-modal" type="button">✕</button>
+      </div>
+      <p class="modal-sub">친구들에게 한마디나 오늘의 기록을 남겨 보세요. (현재는 브라우저 저장, 2단계에서 5인 실시간 연동)</p>
+      <textarea id="note-input" class="text-area" maxlength="120" placeholder="예: 오늘 낚시 84cm 대어 잡았다! 토요일 밤 불멍할 사람?"></textarea>
+      <button id="post-note-btn" class="primary-btn" type="button">쪽지 붙이기</button>
+      <div id="note-list" class="note-list"></div>
+    </div>
+  </div>
+
+  <!-- Woodchopping Mini-game Modal -->
+  <div id="chop-modal" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">🪓 장작 패기</h2>
+        <button class="close-btn" data-close="chop-modal" type="button">✕</button>
+      </div>
+      <p class="modal-sub">움직이는 막대가 초록/노랑 구간에 왔을 때 <strong>내리치기</strong>를 눌러 주세요! 연속 성공 시 보너스 코인이 붙어요.</p>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="lbl">보유 장작</div><div class="val" id="chop-logs">0</div></div>
+        <div class="stat-box"><div class="lbl">연속 콤보</div><div class="val" id="chop-combo">0</div></div>
+        <div class="stat-box"><div class="lbl">코인</div><div class="val" id="chop-coins">0</div></div>
+      </div>
+      <div class="gauge-bar">
+        <div class="gauge-zone" id="chop-zone"></div>
+        <div class="gauge-perfect" id="chop-perfect"></div>
+        <div class="gauge-marker" id="chop-marker"></div>
+      </div>
+      <div id="chop-result" style="text-align:center; font-size:14px; font-weight:700; min-height:22px; color:#ffd699;">준비되면 눌러 보세요!</div>
+      <button id="chop-hit-btn" class="primary-btn" type="button">🪓 내리치기!</button>
+    </div>
+  </div>
+
+  <!-- Pond Fishing Mini-game Modal -->
+  <div id="fish-modal" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">🎣 연못 낚시</h2>
+        <button class="close-btn" data-close="fish-modal" type="button">✕</button>
+      </div>
+      <p class="modal-sub">찌를 던지고 <strong>입질(!!)</strong>이 왔을 때 바로 챔질하세요! 최대 크기 기록으로 친구들과 경쟁할 수 있어요.</p>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="lbl">잡은 수</div><div class="val" id="fish-count">0</div></div>
+        <div class="stat-box"><div class="lbl">최대 크기</div><div class="val" id="fish-best">0cm</div></div>
+        <div class="stat-box"><div class="lbl">코인</div><div class="val" id="fish-coins">0</div></div>
+      </div>
+      <div class="fish-stage">
+        <div class="fish-icon" id="fish-icon">🌊</div>
+        <div class="fish-msg" id="fish-msg">찌를 던져 볼까요?</div>
+      </div>
+      <button id="fish-action-btn" class="primary-btn mint" type="button">🎣 찌 던지기</button>
+    </div>
+  </div>
+
+  <!-- Growth / Tent Upgrade / Ranking Modal -->
+  <div id="rank-modal" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">🏆 성장 · 텐트 · 랭킹</h2>
+        <button class="close-btn" data-close="rank-modal" type="button">✕</button>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="lbl">내 레벨</div><div class="val" id="stat-lv">Lv.1</div></div>
+        <div class="stat-box"><div class="lbl">연속 출석</div><div class="val" id="stat-streak">1일</div></div>
+        <div class="stat-box"><div class="lbl">보유 코인</div><div class="val" id="stat-coins">0</div></div>
+      </div>
+
+      <div class="note-card" style="margin-bottom:12px;">
+        <div class="note-head">
+          <span>내 텐트 등급</span>
+          <strong id="tent-tier-label" style="color:#ffd099;">Lv.1 기본 텐트</strong>
+        </div>
+        <div class="note-body" id="tent-upgrade-desc">코인을 모아 가랜드 전구 텐트(Lv.2) → 대형 글램핑(Lv.3)으로 업그레이드할 수 있어요!</div>
+        <button id="upgrade-tent-btn" class="primary-btn" style="margin-top:10px; height:42px; font-size:14px;" type="button">텐트 업그레이드</button>
+      </div>
+
+      <div class="field-label" style="margin-top:8px;">5인 캠퍼 랭킹 (점수 기준)</div>
+      <div id="rank-list"></div>
+      <div style="font-size:11px; color:rgba(255,244,224,0.58); margin-top:8px;">※ 친구 4명의 기록은 경쟁 분위기 체험용 예시이며, 2단계 Supabase 연결 시 실제 친구 기록이 표시됩니다.</div>
+    </div>
+  </div>
+
+  <!-- Main HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-left-stack">
+        <div class="hud-pill">
+          <span id="net-status" style="color:#ffd099;">⚪ 로컬</span>
+          <span id="hud-name" style="color:#ffd099;">캠퍼</span>
+          <span id="hud-lv">Lv.1</span>
+          <span id="hud-coins">🪙 0</span>
+          <span id="hud-goals">⚽ 0</span>
+        </div>
+        <div class="quick-strip">
+          <button id="open-chop-btn" class="mini-pill-btn" type="button">🪓 장작</button>
+          <button id="open-fish-btn" class="mini-pill-btn" type="button">🎣 낚시</button>
+          <button id="open-board-btn" class="mini-pill-btn" type="button">📋 게시판</button>
+          <button id="open-rank-btn" class="mini-pill-btn highlight" type="button">🏆 랭킹</button>
+        </div>
+      </div>
+
+      <div class="hud-top-actions">
+        <button id="zoom-out-btn" class="icon-btn" type="button" aria-label="시야 넓히기">－</button>
+        <button id="zoom-in-btn" class="icon-btn" type="button" aria-label="확대">＋</button>
+        <button id="time-btn" class="icon-btn" type="button" aria-label="시간대 전환">🌙</button>
+        <button id="profile-btn" class="icon-btn" type="button" aria-label="꾸미기">🎨</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <button id="context-btn" class="hidden" type="button"></button>
+
+      <div class="controls-row">
+        <div id="joystick-zone" aria-label="이동 조이스틱">
+          <div id="joystick-knob"></div>
+        </div>
+
+        <div class="action-pad">
+          <button id="log-btn" class="action-btn" type="button">
+            <span class="emoji">🔥</span>
+            <span>불넣기</span>
+          </button>
+          <button id="wave-btn" class="action-btn" type="button">
+            <span class="emoji">👋</span>
+            <span>인사</span>
+          </button>
+          <button id="jump-btn" class="action-btn primary" type="button">
+            <span>⬆ 점프</span>
+          </button>
+        </div>
+      </div>
+
+      <form id="chat-form" class="chat-bar" autocomplete="off">
+        <input id="chat-input" class="chat-input" type="text" maxlength="36" placeholder="말풍선으로 한마디..." />
+        <button class="chat-send" type="submit">전송</button>
+      </form>
+      <div class="pc-hint">두 손가락 핀치/＋－ 줌 · 드래그 회전 · WASD 이동 · Space 점프 · F 불넣기</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="three.min.js"></script>
+  <script src="app.js"></script>
+  <script src="multiplayer.js"></script>
+</body>
+</html>
