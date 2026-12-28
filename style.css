@@ -1818,3 +1818,132 @@ body.photo-mode #standby-banner { display: none !important; }
 }
 .title-btn.equipped { background: rgba(255, 209, 102, 0.3); border-color: #ffd166; color: #ffe066; }
 .title-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* =========================================================
+   v6.5: 380종 변종 도감 · 4개 포인트 · 미끼 상성 · 소모품 상점 · 버프 · 효과음 토글
+   ========================================================= */
+/* 머리 위 닉네임 옆 버프 아이콘 + MM:SS */
+.buff-tag { display: flex; align-items: center; justify-content: center; gap: 3px; flex-wrap: wrap; min-height: 0; pointer-events: none; }
+.buff-tag:empty { display: none; }
+.buff-chip {
+  display: inline-block; padding: 1px 6px; border-radius: 999px;
+  font-size: 10px; font-weight: 900; line-height: 1.35; white-space: nowrap;
+  background: rgba(20, 16, 34, 0.82); border: 1px solid rgba(255, 224, 130, 0.55);
+  color: #ffe9a8; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.buff-chip.buff-speed { border-color: rgba(125, 211, 252, 0.7); color: #bae6fd; }
+.buff-chip.buff-wood { border-color: rgba(251, 146, 60, 0.75); color: #fed7aa; }
+.buff-chip.buff-kick { border-color: rgba(250, 204, 21, 0.8); color: #fef08a; }
+
+/* 특제 장작 XP 2배 배너 */
+.xp2x-banner {
+  position: fixed; left: 50%; top: calc(132px + var(--safe-top));
+  transform: translateX(-50%); z-index: 44;
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(60, 32, 8, 0.94), rgba(30, 16, 6, 0.94));
+  border: 1.5px solid #ffb347; color: #fff3d6;
+  font-size: 12px; font-weight: 900;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4), 0 0 16px rgba(255, 179, 71, 0.4);
+  white-space: nowrap;
+}
+.xp2x-banner.hidden { display: none; }
+.xp2x-time { color: #ffe066; font-weight: 900; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+
+/* 낚시 포인트 탭 · 미끼 상성 */
+.fish-point-box, .fish-bait-box {
+  padding: 8px 10px; border-radius: 14px; margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 244, 224, 0.16);
+}
+.fish-point-head, .fish-bait-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.fish-point-title, .fish-bait-title { font-size: 11px; font-weight: 800; color: #ffd099; }
+.fish-point-title-sub, .fish-bait-title-sub { font-size: 9px; font-weight: 700; color: rgba(255, 244, 224, 0.55); }
+.fish-point-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.point-btn {
+  min-height: 34px; padding: 3px 2px; border-radius: 10px;
+  border: 1px solid rgba(255, 244, 224, 0.22); background: rgba(255, 255, 255, 0.07);
+  color: #fff6e8; font-size: 9px; font-weight: 800; font-family: inherit; line-height: 1.2; cursor: pointer;
+}
+.point-btn.active { background: rgba(96, 165, 250, 0.3); border-color: #60a5fa; color: #e0f2fe; box-shadow: 0 0 10px rgba(96, 165, 250, 0.35); }
+.fish-point-desc, .fish-bait-desc { font-size: 10px; font-weight: 700; color: rgba(255, 244, 224, 0.72); margin-top: 6px; line-height: 1.35; }
+.fish-bait-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.bait-btn {
+  min-height: 34px; padding: 3px 2px; border-radius: 10px;
+  border: 1px solid rgba(255, 244, 224, 0.22); background: rgba(255, 255, 255, 0.07);
+  color: #fff6e8; font-size: 9px; font-weight: 800; font-family: inherit; line-height: 1.2; cursor: pointer;
+}
+.bait-btn.active { background: rgba(251, 191, 36, 0.28); border-color: #fbbf24; color: #fff3c4; box-shadow: 0 0 10px rgba(251, 191, 36, 0.35); }
+.bait-btn.empty { opacity: 0.5; }
+
+/* 어획 결과: 변종 배지 · 판매/구워먹기 */
+.variant-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 900; color: #fff;
+  background: rgba(167, 139, 250, 0.35); border: 1px solid rgba(255, 255, 255, 0.3);
+}
+.variant-badge.hidden { display: none; }
+.fish-settle-row { display: flex; gap: 8px; margin-top: 8px; }
+.fish-settle-row .primary-btn { flex: 1; min-height: 42px; font-size: 12.5px; }
+.fish-eat-wrap { flex: 1; display: flex; }
+.fish-eat-wrap.hidden { display: none; }
+.primary-btn.sell { background: linear-gradient(180deg, #ffd166 0%, #f59e0b 100%); color: #2b1d00; }
+.primary-btn.eat { background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%); color: #2a1200; }
+.primary-btn.sell:disabled, .primary-btn.eat:disabled { opacity: 0.55; filter: grayscale(0.4); }
+.fish-eat-hint { font-size: 10px; font-weight: 700; color: rgba(255, 226, 170, 0.8); margin: 4px 2px 0; min-height: 12px; }
+
+/* 도감 하이라이트 · 미수집 토글 · 변종 배지 10개 */
+.codex-highlight {
+  padding: 8px 10px; border-radius: 13px; margin-bottom: 8px;
+  background: linear-gradient(180deg, rgba(88, 62, 12, 0.62), rgba(30, 22, 8, 0.62));
+  border: 1px solid rgba(255, 209, 102, 0.55);
+}
+.codex-highlight-line { font-size: 11px; font-weight: 800; color: #ffe9b8; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.codex-toggle-row { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; flex-wrap: wrap; }
+.codex-toggle { flex: 0 0 auto; }
+.codex-toggle.active { background: rgba(96, 165, 250, 0.35); border-color: #60a5fa; color: #e0f2fe; }
+.codex-variant-tip { font-size: 9.5px; font-weight: 700; color: rgba(255, 244, 224, 0.62); flex: 1 1 auto; min-width: 0; }
+.codex-variant-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; margin-top: 4px; }
+.codex-variant-badge {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  height: 15px; border-radius: 6px; font-size: 9px; font-weight: 900; line-height: 1;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.34); cursor: pointer; user-select: none;
+}
+.codex-variant-badge.owned { background: rgba(255, 209, 102, 0.2); border-color: rgba(255, 209, 102, 0.6); box-shadow: 0 0 6px rgba(255, 209, 102, 0.35); }
+.codex-variant-badge.owned.rare { background: rgba(244, 114, 182, 0.24); border-color: rgba(244, 114, 182, 0.75); box-shadow: 0 0 8px rgba(244, 114, 182, 0.45); }
+.codex-variant-badge:hover::after {
+  content: attr(title); position: absolute; z-index: 5;
+  transform: translateY(-14px); padding: 1px 5px; border-radius: 6px;
+  background: rgba(15, 18, 30, 0.95); color: #fff6e8; font-size: 9px; white-space: nowrap; pointer-events: none;
+}
+.codex-card { position: relative; }
+
+/* 상점 2탭 + 소모품 */
+.shop-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.shop-tab {
+  min-height: 38px; border-radius: 12px; border: 1px solid rgba(255, 244, 224, 0.22);
+  background: rgba(255, 255, 255, 0.06); color: rgba(255, 246, 232, 0.78);
+  font-size: 12.5px; font-weight: 800; font-family: inherit; cursor: pointer;
+}
+.shop-tab.active { background: rgba(255, 156, 84, 0.28); border-color: #ffab66; color: #fff3e0; box-shadow: 0 0 12px rgba(255, 156, 84, 0.3); }
+.shop-list.hidden { display: none; }
+.shop-btn-col { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.shop-use {
+  height: 30px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255, 209, 102, 0.6);
+  background: rgba(255, 209, 102, 0.2); color: #ffe9a8; font-size: 10.5px; font-weight: 800; font-family: inherit; cursor: pointer; white-space: nowrap;
+}
+.shop-use:disabled { opacity: 0.45; cursor: not-allowed; }
+.shop-own-count { font-size: 10px; font-weight: 800; color: #ffd699; margin-top: 2px; }
+.shop-item.consume { align-items: flex-start; }
+
+/* 효과음 토글 · 특제 장작 불멍 버튼 · 축하 팝업 */
+.sound-toggle-btn {
+  min-height: 34px; padding: 4px 8px; border-radius: 11px; font-size: 11px; font-weight: 700;
+  border: 1px solid rgba(255, 244, 224, 0.24); background: rgba(255, 255, 255, 0.045);
+  color: rgba(255, 246, 232, 0.86); font-family: inherit; cursor: pointer; text-align: left;
+}
+.sound-toggle-btn.off { opacity: 0.62; color: rgba(255, 244, 224, 0.55); }
+.fire-mini-btn.superwood { border-color: rgba(255, 170, 90, 0.65); background: rgba(255, 120, 40, 0.28); color: #ffe1b8; }
+.fire-mini-btn.superwood:disabled { opacity: 0.45; }
+.celebrate-card { text-align: center; }
+.celebrate-card .confirm-btn-row { margin-top: 12px; }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v6.0 🐑</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <title>우리만의 3D 캠핑장 아지트 v6.5 🐑</title>
+  <link rel="stylesheet" href="style.css?v=6.5" />
 </head>
 <body>
   <div id="scene-wrap"></div>
@@ -18,6 +18,12 @@
     <span id="fever-banner-desc" class="fever-banner-desc">전설/희귀 낚시 확률 5배!</span>
     <span id="fever-banner-time" class="fever-banner-time">60초</span>
     <div class="fever-banner-bar"><div id="fever-bar-fill" class="fever-bar-fill"></div></div>
+  </div>
+
+  <!-- v6.5: 특제 장작 → 캠핑장 전원 XP 2배 배너 (2분) -->
+  <div id="xp2x-banner" class="xp2x-banner hidden" role="status" aria-live="polite">
+    <span class="xp2x-icon">⭐</span><span class="xp2x-text">캠핑장 XP 2배!</span>
+    <span id="xp2x-time" class="xp2x-time">02:00</span>
   </div>
 
   <!-- GOAL! Banner -->
@@ -46,8 +52,8 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v6.0</h1>
-      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 낚시 도감 38종 · 프리셋 원클릭 꾸미기</p>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v6.5</h1>
+      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 380종 변종 도감 · 4개 낚시 포인트 · 미끼 상성 · 프리셋 원클릭 꾸미기</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
       <input id="nick-input" class="text-input" type="text" maxlength="10" placeholder="예: 민수 (처음 정한 닉네임을 계속 써 주세요!)" autocomplete="off" />
@@ -151,6 +157,34 @@
         <div class="stat-box"><div class="lbl">도감</div><div class="val" id="fish-dex-count">0 / 38</div></div>
       </div>
       <div id="fish-time-badge" class="fish-time-badge">☀️ 낮 시간대 · 30종 출현</div>
+      <!-- v6.5: [포인트 이동] 4개 낚시 포인트 탭 -->
+      <div id="fish-point-tabs" class="fish-point-box">
+        <div class="fish-point-head">
+          <span class="fish-point-title">🗺️ 포인트 이동</span>
+          <span class="fish-point-title-sub">4개 포인트 특화 출현</span>
+        </div>
+        <div class="fish-point-row">
+          <button id="fish-point-pond" class="point-btn active" type="button" aria-pressed="true">🏞️ 연못(민물)</button>
+          <button id="fish-point-valley" class="point-btn" type="button" aria-pressed="false">🏔️ 계곡(급류)</button>
+          <button id="fish-point-deep" class="point-btn" type="button" aria-pressed="false">🌊 심해(바다)</button>
+          <button id="fish-point-secret" class="point-btn" type="button" aria-pressed="false">🗝️ 비밀 웅덩이</button>
+        </div>
+        <div id="fish-point-desc" class="fish-point-desc">🏞️ 연못(민물) · 기본 민물 포인트</div>
+      </div>
+      <!-- v6.5: 미끼(떡밥) 상성 선택·차감 -->
+      <div id="fish-bait-box" class="fish-bait-box">
+        <div class="fish-bait-head">
+          <span class="fish-bait-title">🪱 미끼(떡밥) 상성</span>
+          <span class="fish-bait-title-sub">던질 때 1개 자동 차감</span>
+        </div>
+        <div class="fish-bait-row">
+          <button id="fish-bait-basic" class="bait-btn active" type="button" aria-pressed="true">🎣 기본 ∞</button>
+          <button id="fish-bait-worm" class="bait-btn" type="button" aria-pressed="false">🪱 지렁이 ×0</button>
+          <button id="fish-bait-shrimp" class="bait-btn" type="button" aria-pressed="false">🦐 새우 ×0</button>
+          <button id="fish-bait-golden" class="bait-btn" type="button" aria-pressed="false">✨ 황금 떡밥 ×0</button>
+        </div>
+        <div id="fish-bait-desc" class="fish-bait-desc">🎣 기본 미끼 — 무료 · 무제한</div>
+      </div>
       <div id="fish-rod-box" class="fish-rod-box">
         <div class="fish-rod-head">
           <span class="fish-rod-title">🎣 내 낚싯대</span>
@@ -170,6 +204,7 @@
       <div id="fish-result-card" class="fish-result-card hidden">
         <div class="fish-card-top">
           <span id="fish-card-grade" class="grade-badge">일반</span>
+          <span id="fish-card-variant" class="variant-badge hidden"></span>
           <span id="fish-card-new" class="new-badge hidden">NEW!</span>
           <span id="fish-card-record" class="record-badge hidden">🎉 대어 신기록!</span>
         </div>
@@ -182,6 +217,14 @@
         </div>
         <div id="fish-card-desc" class="fish-card-desc">설명</div>
       </div>
+      <!-- v6.5: [💰 코인 판매] vs [🔥 구워 먹기(어류 한정 · 3분 버프)] -->
+      <div id="fish-settle-row" class="fish-settle-row">
+        <button id="fish-sell-btn" class="primary-btn sell" type="button">💰 코인 판매</button>
+        <span id="fish-eat-row" class="fish-eat-wrap hidden">
+          <button id="fish-eat-btn" class="primary-btn eat" type="button">🔥 구워 먹기</button>
+        </span>
+      </div>
+      <div id="fish-eat-hint" class="fish-eat-hint"></div>
       <div class="fish-btn-row">
         <button id="fish-action-btn" class="primary-btn mint" type="button">🎣 찌 던지기</button>
         <button id="fish-open-dex-btn" class="secondary-btn" type="button">📖 도감</button>
@@ -190,14 +233,18 @@
     </div>
   </div>
 
-  <!-- Codex Modal (v6.0: 38종 · 카테고리 탭 · 낮/밤 배지 · 진행 바) -->
+  <!-- Codex Modal (v6.5: 380종 변종 도감 · 최고 대어/최초 발견 하이라이트 · 미수집만 보기) -->
   <div id="codex-modal" class="overlay hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">📖 낚시 도감 (38종)</h2>
+        <h2 class="modal-title">📖 낚시 도감 (380종 변종)</h2>
         <button class="close-btn" data-close="codex-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">연못에서 잡은 생물과 물건을 모아 보세요! 수집 현황 <strong id="codex-count">0 / 38</strong></p>
+      <p class="modal-sub">기본 어종 38종 × 변종 10종 = 380종! 수집률 <strong id="codex-count">0 / 380 (0%)</strong></p>
+      <div id="codex-highlight" class="codex-highlight">
+        <div id="codex-highlight-best" class="codex-highlight-line">🏆 최고 대어: 아직 없음</div>
+        <div id="codex-highlight-first" class="codex-highlight-line">✨ 최초 발견 희귀·변종: 아직 없음</div>
+      </div>
       <div class="codex-progress"><div id="codex-progress-fill" class="codex-progress-fill"></div></div>
       <div id="codex-milestone" class="codex-milestone"></div>
       <div id="codex-filter-row" class="codex-filter-row codex-cat-row">
@@ -205,6 +252,10 @@
         <button id="codex-filter-fish" class="chip-btn" type="button">🐟 어류</button>
         <button id="codex-filter-rare" class="chip-btn" type="button">✨ 희귀</button>
         <button id="codex-filter-trash" class="chip-btn" type="button">🤣 쓰레기·보물</button>
+      </div>
+      <div class="codex-toggle-row">
+        <button id="codex-unowned-toggle" class="chip-btn codex-toggle" type="button" aria-pressed="false">🔲 미수집만 보기</button>
+        <span id="codex-variant-tip" class="codex-variant-tip">변종 배지를 누르면 접두사 이름이 보여요</span>
       </div>
       <div id="codex-grid" class="codex-grid"></div>
     </div>
@@ -217,8 +268,14 @@
         <h2 class="modal-title">🛒 개인 마당 소품 상점</h2>
         <button class="close-btn" data-close="shop-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">코인으로 구매한 소품은 내 텐트 앞마당에 실제 3D로 배치돼요. (보유 코인: <strong id="shop-coins">0</strong> 🪙)</p>
+      <p class="modal-sub">코인으로 구매한 소품·소모품은 바로 쓸 수 있어요! (보유 코인: <strong id="shop-coins">0</strong> 🪙)</p>
+      <!-- v6.5: 상점 2탭 [⛺ 소품] / [🎒 소모품·미끼] -->
+      <div id="shop-tabs" class="shop-tabs" role="tablist">
+        <button id="shop-tab-props" class="shop-tab active" type="button" role="tab" aria-selected="true">⛺ 소품</button>
+        <button id="shop-tab-consume" class="shop-tab" type="button" role="tab" aria-selected="false">🎒 소모품·미끼</button>
+      </div>
       <div id="shop-list" class="shop-list"></div>
+      <div id="shop-consume-list" class="shop-list hidden"></div>
     </div>
   </div>
 
@@ -264,6 +321,18 @@
       <div id="rank-list"></div>
       <div id="rank-formula" class="rank-formula">점수 = XP + ⚽득점×60 + 🪓장작×12 + 📖도감×35 + 🏆퀴즈승리×40 + ⛺텐트×120 + 소품×35 + 🐟어획×2 + ⚔️콤보×1</div>
       <div style="font-size:11px; color:rgba(255,244,224,0.58); margin-top:8px;">※ 실시간 모드에서는 친구들의 실제 기록이 랭킹에 표시돼요. (로컬 모드에서는 예시 친구가 보여요)</div>
+    </div>
+  </div>
+
+  <!-- v6.5: 변종 도감 마일스톤 축하 팝업 -->
+  <div id="variant-celebrate-modal" class="overlay hidden">
+    <div class="modal-card confirm-card celebrate-card">
+      <div class="modal-head">
+        <h2 id="variant-celebrate-title" class="modal-title">🎉 변종 도감 달성!</h2>
+        <button class="close-btn" data-close="variant-celebrate-modal" type="button">✕</button>
+      </div>
+      <p id="variant-celebrate-desc" class="modal-sub">보상</p>
+      <button id="variant-celebrate-ok" class="primary-btn" data-close="variant-celebrate-modal" type="button">확인! 🎉</button>
     </div>
   </div>
 
@@ -388,6 +457,7 @@
     <button id="fire-dice-btn" class="fire-mini-btn" type="button">🎲 주사위</button>
     <button id="fire-ladder-btn" class="fire-mini-btn" type="button">🪜 사다리</button>
     <button id="fire-quiz-btn" class="fire-mini-btn" type="button">🔤 초성 퀴즈</button>
+    <button id="fire-superwood-btn" class="fire-mini-btn superwood" type="button">🔥 특제 장작 (0)</button>
     <button id="fire-stand-btn" class="fire-mini-btn stand" type="button">🚶 일어나기</button>
   </div>
 
@@ -510,6 +580,7 @@
         <button id="time-btn" class="menu-item menu-item-small" type="button"><span id="time-btn-icon" class="menu-emoji">🕒</span><span id="time-btn-label">자동 · 13시 낮</span></button>
         <button id="menu-match-target-btn" class="menu-item menu-item-small" type="button"><span class="menu-emoji">🎯</span><span id="menu-match-target-label">경기 목표: 선착순 5골</span></button>
         <button id="menu-home-btn" class="menu-item menu-item-small" type="button"><span class="menu-emoji">🏠</span><span>나가기</span></button>
+        <button id="sound-toggle-btn" class="sound-toggle-btn menu-sound-btn" type="button" aria-pressed="true">🔊 효과음 켜짐</button>
       </div>
     </div>
   </nav>
@@ -529,9 +600,9 @@
   </aside>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=6"></script>
+  <script src="config.js?v=6.5"></script>
   <script src="three.min.js"></script>
-  <script src="app.js?v=6"></script>
-  <script src="multiplayer.js?v=6"></script>
+  <script src="app.js?v=6.5"></script>
+  <script src="multiplayer.js?v=6.5"></script>
 </body>
 </html>

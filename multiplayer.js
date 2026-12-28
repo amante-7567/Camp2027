@@ -285,7 +285,14 @@
         titles: Array.isArray(pr.titles) ? pr.titles.slice() : [],
         selectedTitle: pr.selectedTitle || null,
         sitCount: pr.sitCount || 0,
-        betCount: pr.betCount || 0
+        betCount: pr.betCount || 0,
+        // ---- v6.5: 변종 도감 · 미끼/소모품 · 최고 대어/최초 발견 ----
+        variantDex: (pr.variantDex && typeof pr.variantDex === "object") ? JSON.parse(JSON.stringify(pr.variantDex)) : {},
+        variantMilestones: Array.isArray(pr.variantMilestones) ? pr.variantMilestones.slice() : [],
+        bait: (pr.bait && typeof pr.bait === "object") ? { worm: pr.bait.worm || 0, shrimp: pr.bait.shrimp || 0, golden: pr.bait.golden || 0 } : { worm: 0, shrimp: 0, golden: 0 },
+        items: (pr.items && typeof pr.items === "object") ? { firework: pr.items.firework || 0, superwood: pr.items.superwood || 0 } : { firework: 0, superwood: 0 },
+        bestCatch: pr.bestCatch || null,
+        firstDiscovery: pr.firstDiscovery || null
       }
     });
   }
@@ -552,6 +559,7 @@
         name: name, title: title, accentIdx: prof.accentIdx | 0, tentLv: tentLv, yard: yard, yardKey: yardKey,
         sessionId: sid, sessionTs: sts, lastSeen: now,
         team: team,
+        buffs: Array.isArray(data.buffs) ? data.buffs : [],
         knock: { t: 0, vx: 0, vz: 0, ox: 0, oz: 0, cd: 0 }
       };
       remotePlayers.set(id, rec);
@@ -583,6 +591,7 @@
       rec.sprint = !!data.sprint;
       rec.grounded = y < 0.08;
       rec.lastSeen = now;
+      rec.buffs = Array.isArray(data.buffs) ? data.buffs : []; // v6.5: 버프 아이콘/만료시각 동기화
       if (name !== rec.name) {
         rec.name = name;
         rec.lbl.name.textContent = remoteDisplayName(name, title);
@@ -746,6 +755,23 @@
         const camp = window.__CAMP__;
         if (camp && typeof camp.pushRemoteSystem === "function") camp.pushRemoteSystem(p.text);
       })
+      // ---- v6.5: 폭죽 · 특제 장작(전원 XP 2배) 실시간 동기화 ----
+      .on("broadcast", { event: "firework" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteFirework === "function") camp.applyRemoteFirework(p);
+      })
+      .on("broadcast", { event: "superfire" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteSuperfire === "function") camp.applyRemoteSuperfire(p);
+      })
       .on("presence", { event: "sync" }, function () {
         if (gen !== channelGen) return;
         onPresenceSync();
@@ -866,6 +892,17 @@
       if (!joined || standby || !channel) return;
       channel.send({ type: "broadcast", event: "sys", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, text: String(text || "").slice(0, 80) } });
     };
+    // ---- v6.5 훅: 폭죽 · 특제 장작 ----
+    window.__CAMP_SEND_FIREWORK__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const p = payload || {};
+      channel.send({ type: "broadcast", event: "firework", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, endsAt: p.endsAt, by: String(p.by || "캠퍼").slice(0, 10), ts: Date.now() } });
+    };
+    window.__CAMP_SEND_SUPERFIRE__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const p = payload || {};
+      channel.send({ type: "broadcast", event: "superfire", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, endsAt: p.endsAt, by: String(p.by || "캠퍼").slice(0, 10), ts: Date.now() } });
+    };
     window.__CAMP_POST_NOTE__ = async function (author, text) {
       if (!joined || standby) return;
       try { await sb.from("camp_notes").insert({ author: String(author || "캠퍼").slice(0, 20), text: String(text || "").slice(0, 200), likes: 0 }); } catch (err) {}
@@ -945,7 +982,8 @@
                 chatKind: st.chatKind || "me",
                 profile: st.profile,
                 tentLv: st.tentLv,
-                yard: st.yardItems
+                yard: st.yardItems,
+                buffs: st.buffs || []
               }
             });
           }
@@ -983,6 +1021,10 @@
         if (rec.chat) {
           rec.lbl.bubble.textContent = rec.chat;
           rec.lbl.bubble.style.display = "block";
+        }
+        // v6.5: 친구 머리 위 라벨에도 버프 아이콘 + 남은 시간 표시
+        if (typeof camp.renderBuffTag === "function" && rec.lbl && rec.lbl.buffs) {
+          camp.renderBuffTag(rec.lbl.buffs, rec.buffs || []);
         }
         camp.placeLabel(r.x, r.y + 2.35, r.z, rec.lbl);
       });

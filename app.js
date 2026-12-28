@@ -51,6 +51,111 @@
   function hslCss(h, s, l) { return "hsl(" + h + ", " + s + "%, " + l + "%)"; }
 
   // =========================================================
+  // 0-B. v6.5: Web Audio API 무용량 합성 효과음 5종 + [🔊/🔇] 토글
+  //   - 외부 MP3 없이 순수 AudioContext 합성 (오디오 컨텍스트는 첫 클릭/입장 시 지연 생성)
+  //   - AudioContext 미지원 환경(Node/헤드리스)에서도 안전하게 no-op
+  //   - 토글 상태는 localStorage(camp_v65_sound)에 저장
+  // =========================================================
+  const SOUND_STORE_KEY = "camp_v65_sound";
+  let soundEnabled = true;
+  try { const sv = localStorage.getItem(SOUND_STORE_KEY); if (sv !== null) soundEnabled = (sv !== "0"); } catch (e) {}
+  let audioCtx = null;
+  const soundStats = { ctxCreated: 0, chop: 0, bite: 0, fanfare: 0, kick: 0, goal: 0, firework: 0, click: 0, coin: 0, lastChopFreq: 0, tones: 0 };
+  function getAudioCtor() {
+    try { return (typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext)) || null; } catch (e) { return null; }
+  }
+  function ensureAudioContext() {
+    if (audioCtx) {
+      try { if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") audioCtx.resume(); } catch (e) {}
+      return audioCtx;
+    }
+    const Ctor = getAudioCtor();
+    if (!Ctor) return null;
+    try {
+      audioCtx = new Ctor();
+      soundStats.ctxCreated += 1;
+      if (audioCtx && audioCtx.state === "suspended" && typeof audioCtx.resume === "function") { try { audioCtx.resume(); } catch (e) {} }
+    } catch (e) { audioCtx = null; }
+    return audioCtx;
+  }
+  function playTone(freq, startAt, dur, wave, vol, slideTo) {
+    const ctx = audioCtx;
+    if (!ctx) return false;
+    try {
+      const t0 = (typeof ctx.currentTime === "number" ? ctx.currentTime : 0) + startAt;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = wave || "sine";
+      if (osc.frequency) {
+        if (typeof osc.frequency.setValueAtTime === "function") osc.frequency.setValueAtTime(freq, t0);
+        else osc.frequency.value = freq;
+        if (slideTo && typeof osc.frequency.exponentialRampToValueAtTime === "function") osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+      }
+      if (gain.gain) {
+        if (typeof gain.gain.setValueAtTime === "function") gain.gain.setValueAtTime(vol, t0);
+        if (typeof gain.gain.exponentialRampToValueAtTime === "function") gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      }
+      if (typeof osc.connect === "function") osc.connect(gain);
+      if (typeof gain.connect === "function") gain.connect(ctx.destination);
+      if (typeof osc.start === "function") osc.start(t0);
+      if (typeof osc.stop === "function") osc.stop(t0 + dur + 0.02);
+      soundStats.tones += 1;
+      return true;
+    } catch (e) { return false; }
+  }
+  // 5종 합성음: chop(탁!) · bite(띠링 2연타) · fanfare(도미솔도) · kick/goal/firework(퍽!/펑!) · click/coin(띡/짤랑)
+  function sfx(name, opts) {
+    opts = opts || {};
+    if (!soundEnabled) return false;
+    if (soundStats[name] !== undefined) soundStats[name] += 1;
+    const ctx = ensureAudioContext();
+    if (!ctx) return true; // no-op (AudioContext 없는 환경에서도 안전)
+    try {
+      if (name === "chop") {
+        const combo = Math.max(0, Math.min(30, Number(opts.combo) || 0));
+        const f = 170 + combo * 8; // 콤보가 오를수록 음높이 미세 상승
+        soundStats.lastChopFreq = f;
+        playTone(f, 0, 0.075, "square", 0.22, f * 0.6);
+        playTone(f * 0.5, 0, 0.11, "sine", 0.2);
+      } else if (name === "bite") {
+        playTone(1318.5, 0, 0.1, "triangle", 0.26);
+        playTone(1760, 0.11, 0.13, "triangle", 0.26);
+      } else if (name === "fanfare") {
+        [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { playTone(f, i * 0.085, 0.17, "triangle", 0.24); });
+      } else if (name === "kick") {
+        playTone(170, 0, 0.14, "sine", 0.5, 48);
+        playTone(95, 0, 0.18, "square", 0.16, 40);
+      } else if (name === "goal") {
+        playTone(110, 0, 0.32, "sawtooth", 0.3, 38);
+        playTone(880, 0.02, 0.22, "triangle", 0.16, 1320);
+      } else if (name === "firework") {
+        playTone(120, 0, 0.34, "sawtooth", 0.3, 36);
+        playTone(1400, 0.03, 0.06, "square", 0.1, 600);
+        playTone(1000, 0.1, 0.06, "square", 0.08, 400);
+      } else if (name === "click") {
+        playTone(660, 0, 0.03, "square", 0.06);
+      } else if (name === "coin") {
+        playTone(1318.5, 0, 0.055, "sine", 0.2);
+        playTone(1760, 0.055, 0.09, "sine", 0.2);
+      }
+    } catch (e) {}
+    return true;
+  }
+  function renderSoundToggle() {
+    const b = document.getElementById("sound-toggle-btn");
+    if (!b) return;
+    b.textContent = soundEnabled ? "🔊 효과음 켜짐" : "🔇 효과음 꺼짐";
+    b.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+    b.classList.toggle("off", !soundEnabled);
+  }
+  function toggleSound(force) {
+    soundEnabled = (force === undefined) ? !soundEnabled : !!force;
+    try { localStorage.setItem(SOUND_STORE_KEY, soundEnabled ? "1" : "0"); } catch (e) {}
+    renderSoundToggle();
+    return soundEnabled;
+  }
+
+  // =========================================================
   // 1. Palettes & Data (v5 · 🐑 동글동글 아기자기 양)
   // =========================================================
   // v5: 원클릭 프리셋 (세부 옵션은 접힌 [⚙️ 세부 꾸미기] 안에)
@@ -269,6 +374,99 @@
     return n;
   }
 
+  // =========================================================
+  // v6.5: 380종 조합형 변종 도감 = 기본 어종 38종 × 변종 접두사 10종
+  //   - 기존 collection(기본 38종 수집)은 '일반' 변종으로 자동 인정/보존
+  //   - 새 수집 내역은 profile.__v4.variantDex = { [fishId]: { [prefixId]: true } } 로 가볍게 저장
+  //   - weight 합 = 100 (일반 62.5 · 거대/미니 10 · 반짝이는 6 · 졸린 4 · 화난 3 · 얼어붙은 2 · 황금빛 1.2 · 고대의 0.8 · 무지개 0.5)
+  // =========================================================
+  const FISH_VARIANTS = [
+    { id: "normal", name: "일반", glyph: "●", weight: 62.5, rare: false, sizeMul: 1.0, coinMul: 1.0, xpMul: 1.0, color: "#cbd5e1" },
+    { id: "giant", name: "거대", glyph: "★", weight: 10, rare: false, sizeMul: 1.35, coinMul: 1.5, xpMul: 1.4, color: "#fb923c" },
+    { id: "mini", name: "미니", glyph: "•", weight: 10, rare: false, sizeMul: 0.65, coinMul: 1.0, xpMul: 1.0, color: "#a7f3d0" },
+    { id: "shiny", name: "반짝이는", glyph: "✦", weight: 6, rare: false, sizeMul: 1.0, coinMul: 1.3, xpMul: 1.3, color: "#f0abfc" },
+    { id: "sleepy", name: "졸린", glyph: "z", weight: 4, rare: false, sizeMul: 0.9, coinMul: 1.1, xpMul: 1.1, color: "#93c5fd" },
+    { id: "angry", name: "화난", glyph: "!", weight: 3, rare: false, sizeMul: 1.1, coinMul: 1.1, xpMul: 1.1, color: "#f87171" },
+    { id: "frozen", name: "얼어붙은", glyph: "❄", weight: 2, rare: false, sizeMul: 1.0, coinMul: 1.2, xpMul: 1.2, color: "#67e8f9" },
+    { id: "golden", name: "황금빛", glyph: "✧", weight: 1.2, rare: true, sizeMul: 1.15, coinMul: 2.0, xpMul: 2.0, color: "#fbbf24" },
+    { id: "ancient", name: "고대의", glyph: "♛", weight: 0.8, rare: true, sizeMul: 1.25, coinMul: 2.2, xpMul: 2.2, color: "#a78bfa" },
+    { id: "rainbow", name: "무지개", glyph: "✹", weight: 0.5, rare: true, sizeMul: 1.2, coinMul: 2.5, xpMul: 2.5, color: "#f472b6" }
+  ];
+  const VARIANT_TOTAL = FISH_VARIANTS.length; // 10
+  const FISH_DEX_TOTAL = FISH_DEX.length * VARIANT_TOTAL; // 380
+  function variantById(id) { return FISH_VARIANTS.find(function (v) { return v.id === id; }) || null; }
+  function variantNameOf(v) { return (v && v.id !== "normal") ? (v.name + " ") : ""; }
+  function fishDisplayName(fish, variant) { return variantNameOf(variant) + (fish ? fish.name : ""); }
+  function isVariantCollected(fishId, variantId, prog) {
+    const pr = prog || progress;
+    if (!pr) return false;
+    const vd = pr.variantDex;
+    if (vd && vd[fishId] && vd[fishId][variantId]) return true;
+    // 기존 collection 호환: 기본 어종을 한 번이라도 잡았으면 '일반' 변종으로 자동 인정
+    if (variantId === "normal" && pr.collection && pr.collection[fishId] && pr.collection[fishId].count > 0) return true;
+    return false;
+  }
+  function variantCollectedCount() {
+    if (!progress) return 0;
+    let n = 0;
+    FISH_DEX.forEach(function (f) {
+      FISH_VARIANTS.forEach(function (v) { if (isVariantCollected(f.id, v.id)) n += 1; });
+    });
+    return n;
+  }
+
+  // ---- v6.5: 4개 낚시 포인트 (낚시 모달 안 [포인트 이동] 탭) ----
+  //   pond(연못·민물) = 표준 기준(가중치 1.0) · valley(계곡·급류) / deep(심해·바다) / secret(비밀 웅덩이) 특화
+  const FISH_POINTS = [
+    { id: "pond", name: "연못(민물)", short: "연못", icon: "🏞️", desc: "기본 민물 포인트 · 모든 어종이 고르게 출현해요." },
+    { id: "valley", name: "계곡(급류)", short: "계곡", icon: "🏔️", desc: "무지개송어·반딧불이 쏘가리·장어↑ · 빠른 물살의 어류가 많이 나와요." },
+    { id: "deep", name: "심해(바다)", short: "심해", icon: "🌊", desc: "해파리·왕새우·거북이·전설↑ · 깊은 바다의 희귀 생물이 쏟아져요." },
+    { id: "secret", name: "비밀 웅덩이", short: "비밀", icon: "🗝️", desc: "황당 쓰레기·보물·전설·희귀 변종↑ · 아무도 모르는 숨은 포인트!" }
+  ];
+  const POINT_WEIGHT_MUL = {
+    pond: {},
+    valley: { trout: 3.0, fireflybass: 3.0, eel: 2.6, glowloach: 1.6, catfish: 1.6, gamulchi: 1.6, pirami: 1.6, bingeo: 1.6, songsari: 1.4, mooncatfish: 1.3, mooncarp: 0.9, ingeo: 0.8, bungeo: 0.6, mikkuraji: 0.6, goldcarp: 0.7, kingbungeo: 0.7, kinggoldcarp: 0.7, shrimp: 0.5, moonjelly: 0.35, babyturtle: 0.35, starshrimp: 0.35, pearlclam: 0.4, rivcrab: 0.4, goldboot: 0.6, goldwool: 0.5, wet50000: 0.6, compass: 0.7, leaf: 0.7, can: 0.7, soju: 0.7, dentedpot: 0.7, oddsock: 0.7, sock: 0.7, shoe: 0.6, slipper: 0.8, rustlantern: 0.8, wetphone: 0.8 },
+    deep: { moonjelly: 3.2, shrimp: 3.0, babyturtle: 3.0, starshrimp: 2.8, pearlclam: 1.8, kinggoldcarp: 2.2, legendcat: 2.4, mooncarp: 2.0, goldcarp: 1.4, kingbungeo: 1.4, mooncatfish: 1.3, goldboot: 1.5, goldwool: 1.5, wet50000: 1.3, compass: 1.3, pirami: 0.35, bungeo: 0.4, mikkuraji: 0.4, songsari: 0.4, ingeo: 0.4, bingeo: 0.4, rivcrab: 0.5, trout: 0.5, catfish: 0.6, gamulchi: 0.6, fireflybass: 0.6, eel: 0.8, glowloach: 0.7 }
+  };
+  function pointById(id) { return FISH_POINTS.find(function (p) { return p.id === id; }) || FISH_POINTS[0]; }
+  function pointMulFor(fish, pointId, pointVariant) {
+    if (!fish) return 1;
+    if (!pointId || pointId === "pond") return 1;
+    if (pointId === "valley") return (POINT_WEIGHT_MUL.valley[fish.id] !== undefined) ? POINT_WEIGHT_MUL.valley[fish.id] : 1;
+    if (pointId === "deep") return (POINT_WEIGHT_MUL.deep[fish.id] !== undefined) ? POINT_WEIGHT_MUL.deep[fish.id] : 1;
+    if (pointId === "secret") {
+      // 비밀 웅덩이: 황당 쓰레기·보물 ×2, 전설 등급 ↑, 희귀 등급 ↑, 일반 어류 ↓
+      const special = { goldboot: 2.6, goldwool: 2.6, wet50000: 2.0, compass: 2.0, rustlantern: 1.8, slipper: 1.6, leaf: 1.2, can: 1.2, soju: 1.2, dentedpot: 1.2, oddsock: 1.2, sock: 1.2, shoe: 1.2, wetphone: 1.4 };
+      if (special[fish.id] !== undefined) return special[fish.id];
+      if (fish.grade === "legend") return 2.0;
+      if (fish.grade === "rare") return 1.6;
+      if (fish.cat === "trash") return 2.0;
+      if (fish.cat === "rare") return 1.4;
+      return 0.7;
+    }
+    return 1;
+  }
+  function pointRareVariantMul(pointId) { return pointId === "secret" ? 1.5 : 1; }
+
+  // ---- v6.5: 미끼(떡밥) 상성 4종 ----
+  const BAITS = [
+    { id: "basic", icon: "🎣", name: "기본 미끼", short: "기본", cost: 0, unlimited: true, desc: "무료 · 무제한 · 기본 확률 그대로" },
+    { id: "worm", icon: "🪱", name: "지렁이 미끼", short: "지렁이", biteMul: 1.3, desc: "어류(일반~고급) 입질 속도 +30% (입질 대기 시간 ÷1.3)" },
+    { id: "shrimp", icon: "🦐", name: "새우 미끼", short: "새우", rareMul: 2, desc: "희귀·전설 어종 확률 2배" },
+    { id: "golden", icon: "✨", name: "황금 떡밥", short: "황금 떡밥", legendMul: 3, rareVariantMul: 3, desc: "전설 확률 3배 & 희귀 변종 확률 3배 (황금 잉어 출몰 피버와 중첩!)" }
+  ];
+  function baitById(id) { return BAITS.find(function (b) { return b.id === id; }) || BAITS[0]; }
+  function baitBiteMul(baitId) { const b = baitById(baitId); return b.biteMul || 1; }
+
+  // ---- v6.5: 변종 도감 마일스톤 (10% / 25% / 50% / 100% = 38 / 95 / 190 / 380종) ----
+  const VARIANT_MILESTONES = [
+    { pct: 10, count: 38, title: "variant_collector", coins: 100, text: "칭호 [변종 콜렉터] 해금" },
+    { pct: 25, count: 95, title: "variant_encyclopedia", coins: 200, text: "칭호 [낚시 백과사전] 해금" },
+    { pct: 50, count: 190, title: "variant_explorer", coins: 400, text: "칭호 [심해의 탐험가] 해금" },
+    { pct: 100, count: 380, title: "variant_god", coins: 1000, text: "칭호 [도감의 신] 해금" }
+  ];
+  function variantPct() { return Math.round(variantCollectedCount() / FISH_DEX_TOTAL * 1000) / 10; }
+
   // ---- v6.0: 낚싯대 3단계 (코인 소비처) ----
   const RODS = [
     { lv: 0, id: "bamboo", icon: "🎋", name: "대나무 낚싯대", cost: 0, biteMul: 1, desc: "기본 · 입질 속도 100% · 희귀 확률 기본" },
@@ -279,9 +477,10 @@
     const n = Math.max(0, Math.min(RODS.length - 1, Math.floor(Number(lv) || 0)));
     return RODS[n];
   }
-  function fishWaitRange(rodLv) {
+  function fishWaitRange(rodLv, baitId) {
     const mul = rodInfo(rodLv).biteMul;
-    return { min: 1300 / mul, max: 3700 / mul, mul: mul };
+    const bMul = baitBiteMul(baitId);
+    return { min: 1300 / (mul * bMul), max: 3700 / (mul * bMul), mul: mul, baitMul: bMul };
   }
   // 낚싯대 등급별 가중치 배수 [대나무, 카본, 황금] — 낮은 등급은 줄어 상대적으로 고급/희귀 확률 ↑
   const ROD_GRADE_MUL = {
@@ -296,10 +495,20 @@
     if (feverOn && (grade === "rare" || grade === "legend")) m *= 5; // 황금 잉어 출몰: 전설/희귀 5배
     return m;
   }
-  function computeFishWeights(period, rodLv, feverOn) {
+  // v6.5: point(4개 포인트 가중치) · bait(미끼 상성)를 추가로 반영
+  //   - point 미지정/"pond" = 기존 v6.0 기준 가중치 그대로(호환)
+  //   - shrimp: 희귀·전설 등급 가중치 ×2
+  //   - golden: 전설 등급 가중치 ×3 (피버 타임 5배와 곱연산 중첩 → 최대 ×15)
+  //   - worm: 가중치 변화 없음(입질 속도 +30%만)
+  function computeFishWeights(period, rodLv, feverOn, point, bait) {
     const out = {};
+    const baitId = bait || "basic";
     fishPoolFor(period).forEach(function (f) {
-      out[f.id] = f.prob * fishGradeWeightMul(f.grade, rodLv, feverOn);
+      let w = f.prob * fishGradeWeightMul(f.grade, rodLv, feverOn);
+      w *= pointMulFor(f, point || "pond");
+      if (baitId === "shrimp" && (f.grade === "rare" || f.grade === "legend")) w *= 2;
+      if (baitId === "golden" && f.grade === "legend") w *= 3;
+      out[f.id] = w;
     });
     return out;
   }
@@ -309,7 +518,7 @@
     const rodLv = (opts.rodLv !== undefined) ? opts.rodLv : (progress.rodLv || 0);
     const feverOn = (opts.fever !== undefined) ? !!opts.fever : (typeof fever !== "undefined" && fever && fever.type === "goldfish");
     const rnd = (opts.rnd !== undefined) ? opts.rnd : Math.random();
-    const weights = computeFishWeights(period, rodLv, feverOn);
+    const weights = computeFishWeights(period, rodLv, feverOn, opts.point, opts.bait);
     let total = 0;
     FISH_DEX.forEach(function (f) { if (weights[f.id] !== undefined) total += weights[f.id]; });
     let r = rnd * total;
@@ -322,6 +531,35 @@
     }
     for (let i = FISH_DEX.length - 1; i >= 0; i--) { if (weights[FISH_DEX[i].id] !== undefined) return FISH_DEX[i]; }
     return FISH_DEX[0];
+  }
+  // v6.5: 변종 접두사 롤 — 황금 떡밥(×3)·피버 타임(×2)·비밀 웅덩이(×1.5)가 희귀 변종 가중치에 곱연산으로 중첩
+  function computeVariantWeights(opts) {
+    opts = opts || {};
+    const baitId = opts.bait || "basic";
+    const feverOn = (opts.fever !== undefined) ? !!opts.fever : (typeof fever !== "undefined" && fever && fever.type === "goldfish");
+    let mul = 1;
+    if (baitId === "golden") mul *= 3;
+    if (feverOn) mul *= 2;
+    mul *= pointRareVariantMul(opts.point);
+    const out = {};
+    FISH_VARIANTS.forEach(function (v) { out[v.id] = v.weight * (v.rare ? mul : 1); });
+    return out;
+  }
+  const VARIANT_RARE_MUL_GOLDEN = 3;
+  const VARIANT_RARE_MUL_FEVER = 2;
+  function rollFishVariant(opts) {
+    opts = opts || {};
+    const rnd = (opts.rnd !== undefined) ? opts.rnd : Math.random();
+    const weights = computeVariantWeights(opts);
+    let total = 0;
+    FISH_VARIANTS.forEach(function (v) { total += weights[v.id]; });
+    let r = rnd * total;
+    for (let i = 0; i < FISH_VARIANTS.length; i++) {
+      const v = FISH_VARIANTS[i];
+      if (r < weights[v.id]) return v;
+      r -= weights[v.id];
+    }
+    return FISH_VARIANTS[FISH_VARIANTS.length - 1];
   }
 
   // ---- v6.0: 도감 마일스톤 보상 (10 / 20 / 30 / 38종) ----
@@ -342,7 +580,12 @@
     { id: "angler2", name: "밤낚시 헌터", desc: "도감 20종 달성", cond: function () { return dexCollectedCount() >= 20; } },
     { id: "angler3", name: "전설의 강태공", desc: "도감 30종 달성", cond: function () { return dexCollectedCount() >= 30; } },
     { id: "angler4", name: "연못의 지배자", desc: "도감 38종 올클리어", cond: function () { return dexCollectedCount() >= 38; } },
-    { id: "quizgenius", name: "퀴즈 천재", desc: "초성 퀴즈 3승 이상", cond: function () { return (progress.quizWins || 0) >= 3; } }
+    { id: "quizgenius", name: "퀴즈 천재", desc: "초성 퀴즈 3승 이상", cond: function () { return (progress.quizWins || 0) >= 3; } },
+    // v6.5: 변종 도감 마일스톤 칭호 (38 / 95 / 190 / 380종 = 10% / 25% / 50% / 100%)
+    { id: "variant_collector", name: "변종 콜렉터", desc: "변종 도감 38종(10%) 달성", cond: function () { return variantCollectedCount() >= 38; } },
+    { id: "variant_encyclopedia", name: "낚시 백과사전", desc: "변종 도감 95종(25%) 달성", cond: function () { return variantCollectedCount() >= 95; } },
+    { id: "variant_explorer", name: "심해의 탐험가", desc: "변종 도감 190종(50%) 달성", cond: function () { return variantCollectedCount() >= 190; } },
+    { id: "variant_god", name: "도감의 신", desc: "변종 도감 380종(100%) 달성", cond: function () { return variantCollectedCount() >= 380; } }
   ];
   function titleById(id) {
     return TITLES.find(function (t) { return t.id === id; }) || null;
@@ -438,6 +681,34 @@
     { id: "goldrodstand", name: "황금 낚싯대 거치대", emoji: "🎣", cost: null, dexReward: 38, desc: "도감 38종 올클리어 보상! 전시용 황금 낚싯대 거치대", slot: [-2.6, 2.2, 0.3] }
   ];
 
+  // v6.5: 상점 [🎒 소모품·미끼] 탭 5종 (가격·효과 정확히 반영)
+  //   - bait: 구매 시 progress.bait[bait] += qty / items: 구매 시 progress.items[id] += 1
+  const CONSUMABLES = [
+    { id: "firework", name: "캠핑 폭죽", emoji: "🎆", cost: 15, kind: "item", desc: "사용 시 3초간 캠핑장 하늘에 3D 폭죽 + 팡! (모든 친구 화면에 실시간 동기화)", useLabel: "🎇 바로 쏘기" },
+    { id: "worm_bait", name: "지렁이 미끼 (5개)", emoji: "🪱", cost: 10, kind: "bait", bait: "worm", qty: 5, desc: "낚시 창에서 바로 선택·차감 · 어류 입질 속도 +30%" },
+    { id: "shrimp_bait", name: "새우 미끼 (5개)", emoji: "🦐", cost: 25, kind: "bait", bait: "shrimp", qty: 5, desc: "낚시 창에서 바로 선택·차감 · 희귀 어종 확률 2배" },
+    { id: "golden_bait", name: "황금 떡밥 (3개)", emoji: "✨", cost: 60, kind: "bait", bait: "golden", qty: 3, desc: "낚시 창에서 바로 선택·차감 · 전설 & 희귀 변종 확률 3배 (피버 타임 중첩!)" },
+    { id: "superwood", name: "특제 장작", emoji: "🔥", cost: 30, kind: "item", desc: "모닥불 근처/불멍 패널에서 사용 · 불꽃 2배 + 2분간 캠핑장 전원 XP 2배 (실시간 동기화)", useLabel: "🔥 바로 사용" }
+  ];
+  function consumableById(id) { return CONSUMABLES.find(function (c) { return c.id === id; }) || null; }
+
+  // v6.5: 낚시 → 모닥불 → 축구/장작 연결 버프 3종 (3분 지속)
+  const BUFF_DURATION_MS = 3 * 60 * 1000;
+  const BUFF_DEFS = {
+    speed: { id: "speed", icon: "💨", name: "빠른 발놀림", desc: "3분간 이동 속도 +15%", durationMs: BUFF_DURATION_MS, mul: 1.15 },
+    wood: { id: "wood", icon: "🔥", name: "장작의 손맛", desc: "3분간 장작 패기 코인 1.5배", durationMs: BUFF_DURATION_MS, mul: 1.5 },
+    kick: { id: "kick", icon: "⚡", name: "불꽃 슛", desc: "3분간 축구 파워킥 강도 +20%", durationMs: BUFF_DURATION_MS, mul: 1.2 }
+  };
+  function eatBuffForGrade(grade) {
+    if (grade === "uncommon") return "wood";
+    if (grade === "rare" || grade === "legend") return "kick";
+    return "speed";
+  }
+  function eatBuffDesc(grade) {
+    const b = BUFF_DEFS[eatBuffForGrade(grade)];
+    return b.icon + " " + b.desc;
+  }
+
   // =========================================================
   // 2. Persistence state
   // =========================================================
@@ -495,7 +766,15 @@
     titles: [],
     selectedTitle: "",
     sitCount: 0,
-    betCount: 0
+    betCount: 0,
+    // ---- v6.5: 변종 도감 · 미끼 · 소모품 · 버프(만료 시각 ms) ----
+    variantDex: {},
+    variantMilestones: [],
+    bait: { worm: 0, shrimp: 0, golden: 0 },
+    items: { firework: 0, superwood: 0 },
+    buffs: { speed: 0, wood: 0, kick: 0 },
+    bestCatch: null,
+    firstDiscovery: null
   };
   const progress = Object.assign({}, defaultProgress, loadJSON("camp_v2_progress", {}));
   if (!Array.isArray(progress.yardItems)) progress.yardItems = [];
@@ -518,6 +797,47 @@
   // v5.2: 경기 목표 골 수 (0 = 자유 모드 / 3 / 5)
   if ([0, 3, 5].indexOf(progress.matchTarget) < 0) progress.matchTarget = 5;
   if (!progress.collection || typeof progress.collection !== "object") progress.collection = {};
+  // v6.5: 변종 도감 · 미끼 · 소모품 · 버프 정규화 + 기존 collection → variantDex '일반' 자동 호환
+  if (!progress.variantDex || typeof progress.variantDex !== "object") progress.variantDex = {};
+  (function () {
+    const clean = {};
+    Object.keys(progress.variantDex).forEach(function (fid) {
+      if (!fishById(fid)) return;
+      const src = progress.variantDex[fid];
+      if (!src || typeof src !== "object") return;
+      const dst = {};
+      FISH_VARIANTS.forEach(function (v) { if (src[v.id]) dst[v.id] = true; });
+      if (Object.keys(dst).length > 0) clean[fid] = dst;
+    });
+    // 기존 38종 collection 수집 내역은 '일반' 변종으로 자동 인정/보존
+    Object.keys(progress.collection).forEach(function (fid) {
+      if (!fishById(fid)) return;
+      const c = progress.collection[fid];
+      if (c && c.count > 0) { if (!clean[fid]) clean[fid] = {}; clean[fid].normal = true; }
+    });
+    progress.variantDex = clean;
+  })();
+  if (!progress.variantMilestones || typeof progress.variantMilestones !== "object") progress.variantMilestones = [];
+  if (!Array.isArray(progress.variantMilestones)) progress.variantMilestones = [];
+  progress.variantMilestones = progress.variantMilestones.map(Number).filter(function (n) { return isFinite(n); });
+  if (!progress.bait || typeof progress.bait !== "object") progress.bait = {};
+  ["worm", "shrimp", "golden"].forEach(function (k) {
+    const v = Math.floor(Number(progress.bait[k]) || 0);
+    progress.bait[k] = Math.max(0, isFinite(v) ? v : 0);
+  });
+  if (!progress.items || typeof progress.items !== "object") progress.items = {};
+  ["firework", "superwood"].forEach(function (k) {
+    const v = Math.floor(Number(progress.items[k]) || 0);
+    progress.items[k] = Math.max(0, isFinite(v) ? v : 0);
+  });
+  if (!progress.buffs || typeof progress.buffs !== "object") progress.buffs = {};
+  ["speed", "wood", "kick"].forEach(function (k) {
+    const v = Number(progress.buffs[k]) || 0;
+    // v6.5: 예전/미래 시각 오류 방지 — 지금보다 훨씬 먼 만료 시각(7일 이상)은 버림
+    progress.buffs[k] = (isFinite(v) && v > 0 && v < Date.now() + 7 * 86400000) ? v : 0;
+  });
+  if (progress.bestCatch && (typeof progress.bestCatch !== "object" || !fishById(progress.bestCatch.fishId))) progress.bestCatch = null;
+  if (progress.firstDiscovery && (typeof progress.firstDiscovery !== "object" || !fishById(progress.firstDiscovery.fishId))) progress.firstDiscovery = null;
   if (!progress.teamScores || typeof progress.teamScores !== "object") progress.teamScores = { A: 0, B: 0 };
   if (typeof progress.teamScores.A !== "number" || !isFinite(progress.teamScores.A)) progress.teamScores.A = 0;
   if (typeof progress.teamScores.B !== "number" || !isFinite(progress.teamScores.B)) progress.teamScores.B = 0;
@@ -533,6 +853,7 @@
   if (!Array.isArray(notes)) notes = defaultNotes.slice();
 
   // v6.0: profile.__v4 경량 미러 (칭호·낚싯대 등 — DB 동기화는 multiplayer.js profileExtras가 전체 __v4를 만듦)
+  // v6.5: variantDex · variantMilestones · bait · items · bestCatch · firstDiscovery 추가 (기존 JSONB 그대로)
   function syncProfileV4() {
     profile.__v4 = {
       titles: progress.titles.slice(),
@@ -542,8 +863,218 @@
       dexMilestones: progress.dexMilestones.slice(),
       sitCount: progress.sitCount || 0,
       betCount: progress.betCount || 0,
-      quizWins: progress.quizWins || 0
+      quizWins: progress.quizWins || 0,
+      variantDex: JSON.parse(JSON.stringify(progress.variantDex || {})),
+      variantMilestones: progress.variantMilestones.slice(),
+      bait: { worm: progress.bait.worm || 0, shrimp: progress.bait.shrimp || 0, golden: progress.bait.golden || 0 },
+      items: { firework: progress.items.firework || 0, superwood: progress.items.superwood || 0 },
+      bestCatch: progress.bestCatch ? Object.assign({}, progress.bestCatch) : null,
+      firstDiscovery: progress.firstDiscovery ? Object.assign({}, progress.firstDiscovery) : null
     };
+  }
+
+  // =========================================================
+  // v6.5: 버프(3분) · 특제 장작(xp2x 2분) · 폭죽 쇼 상태 · XP 지급 헬퍼
+  //   - buffNow(): 테스트에서 시각을 고정할 수 있는 오버라이드 가능 시계
+  // =========================================================
+  let buffClockOverride = null;
+  function buffNow() { return buffClockOverride !== null ? buffClockOverride : Date.now(); }
+  let superFireUntil = 0;
+  let xp2xUntil = 0;
+  const fireworkShows = [];
+  let fireworkShots = 0;
+  function fmtMMSS(ms) {
+    const totalSec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+    const mm = Math.floor(totalSec / 60), ss = totalSec % 60;
+    return (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
+  }
+  function expireBuffs() {
+    const now = buffNow();
+    let changed = false;
+    ["speed", "wood", "kick"].forEach(function (k) {
+      if (progress.buffs[k] && progress.buffs[k] <= now) { progress.buffs[k] = 0; changed = true; }
+    });
+    if (superFireUntil && superFireUntil <= now) superFireUntil = 0;
+    if (xp2xUntil && xp2xUntil <= now) xp2xUntil = 0;
+    return changed;
+  }
+  function isBuffActive(type) { const t = progress.buffs[type] || 0; return t > buffNow(); }
+  function isSuperFireActive() { return superFireUntil > buffNow(); }
+  function isXp2xActive() { return xp2xUntil > buffNow(); }
+  function activeBuffs() {
+    const now = buffNow();
+    const out = [];
+    ["speed", "wood", "kick"].forEach(function (k) {
+      const t = progress.buffs[k] || 0;
+      if (t > now) { const d = BUFF_DEFS[k]; out.push({ type: k, icon: d.icon, name: d.name, endsAt: t, remainingMs: t - now }); }
+    });
+    return out;
+  }
+  function applyBuff(type, silent) {
+    const def = BUFF_DEFS[type];
+    if (!def) return false;
+    const now = buffNow();
+    const prev = progress.buffs[type] || 0;
+    progress.buffs[type] = Math.max(prev > now ? prev : now, now) + def.durationMs;
+    saveAll();
+    updateOwnBuffLabel();
+    if (!silent) {
+      showToast(def.icon + " " + def.name + " 버프! " + def.desc);
+    }
+    return true;
+  }
+  function buffMul(type) {
+    return isBuffActive(type) ? (BUFF_DEFS[type].mul || 1) : 1;
+  }
+  function grantXP(n) {
+    const base = Number(n) || 0;
+    const gain = Math.round(base * (isXp2xActive() ? 2 : 1));
+    progress.xp += gain;
+    return gain;
+  }
+  function renderBuffTag(el, buffsArr, nowMs) {
+    if (!el) return;
+    el.innerHTML = "";
+    const now = (typeof nowMs === "number") ? nowMs : buffNow();
+    (buffsArr || []).forEach(function (b) {
+      if (!b) return;
+      const endsAt = Number(b.endsAt) || 0;
+      const rem = endsAt - now;
+      if (rem <= 0) return;
+      const def = BUFF_DEFS[b.type] || null;
+      const chip = document.createElement("span");
+      chip.className = "buff-chip buff-" + (b.type || "");
+      chip.setAttribute("data-buff", b.type || "");
+      chip.setAttribute("data-ends", String(Math.round(endsAt)));
+      chip.textContent = (def ? def.icon : (b.icon || "")) + " " + fmtMMSS(rem);
+      el.appendChild(chip);
+    });
+  }
+  function updateOwnBuffLabel() {
+    if (typeof playerLbl === "undefined" || !playerLbl || !playerLbl.buffs) return;
+    renderBuffTag(playerLbl.buffs, activeBuffs(), buffNow());
+  }
+  function updateXp2xBanner() {
+    const el = document.getElementById("xp2x-banner");
+    if (!el) return;
+    const on = isXp2xActive();
+    el.classList.toggle("hidden", !on);
+    if (!on) return;
+    const t = document.getElementById("xp2x-time");
+    if (t) t.textContent = fmtMMSS(xp2xUntil - buffNow());
+  }
+  function spawnSkyFirework() {
+    const x = (Math.random() - 0.5) * 18;
+    const z = -3 + (Math.random() - 0.5) * 16;
+    const y = 9 + Math.random() * 5;
+    spawnFirework(x, y, z);
+    fireworkShots += 1;
+  }
+  function startFireworkShow(endsAt, opts) {
+    opts = opts || {};
+    fireworkShows.push({ endsAt: endsAt, nextAt: buffNow(), count: 0 });
+    sfx("firework");
+    if (opts.broadcast && typeof window.__CAMP_SEND_FIREWORK__ === "function") {
+      try { window.__CAMP_SEND_FIREWORK__({ endsAt: endsAt, by: profile.name || "캠퍼" }); } catch (e) {}
+    }
+  }
+  function tickFireworks() {
+    const now = buffNow();
+    for (let i = fireworkShows.length - 1; i >= 0; i--) {
+      const s = fireworkShows[i];
+      if (now >= s.endsAt) { fireworkShows.splice(i, 1); continue; }
+      if (now >= s.nextAt && s.count < 30) {
+        s.count += 1;
+        s.nextAt = now + 300;
+        spawnSkyFirework();
+      }
+    }
+  }
+  function launchFirework() {
+    if ((progress.items.firework || 0) <= 0) { showToast("캠핑 폭죽이 없어요! 상점 [🎒 소모품·미끼]에서 구매해 보세요 🎆"); return false; }
+    progress.items.firework -= 1;
+    const endsAt = buffNow() + 3000;
+    startFireworkShow(endsAt, { broadcast: true });
+    showToast("🎆 캠핑 폭죽 발사! 3초간 하늘에 불꽃이 터져요!");
+    saveAll(); updateHUD(); renderShop(); return true;
+  }
+  function applyRemoteFirework(p) {
+    if (!p || typeof p !== "object") return false;
+    const now = buffNow();
+    const endsAt = (typeof p.endsAt === "number" && isFinite(p.endsAt)) ? p.endsAt : now + 3000;
+    if (endsAt <= now) return false;
+    startFireworkShow(endsAt, { broadcast: false });
+    showToast("🎆 " + String(p.by || "친구").slice(0, 10) + "가 캠핑 폭죽을 쐈어요!");
+    return true;
+  }
+  function useSuperwood() {
+    if ((progress.items.superwood || 0) <= 0) { showToast("특제 장작이 없어요! 상점 [🎒 소모품·미끼]에서 구매해 보세요 🔥"); return false; }
+    if (typeof playerObj === "undefined") return false;
+    const p = playerObj.root.position;
+    const nearFire = sitting || Math.hypot(p.x, p.z) <= 6.2;
+    if (!nearFire) { showToast("🔥 모닥불 근처(또는 불멍 패널)에서 특제 장작을 사용할 수 있어요!"); return false; }
+    progress.items.superwood -= 1;
+    const endsAt = buffNow() + 120000;
+    superFireUntil = endsAt;
+    xp2xUntil = endsAt;
+    sfx("firework");
+    spawnFirework(0, 2.0, 0);
+    spawnRing(0, 0.15, 0, 0xffb347, 0.8, 6.0, 0.9, 0.12);
+    showToast("🔥 특제 장작 투입! 모닥불 불꽃 2배 · 2분간 캠핑장 전원 XP 2배!");
+    addChatMessage({ kind: "system", name: "시스템", text: "🔥 특제 장작! 2분간 캠핑장 전원 XP 2배!", ts: Date.now() });
+    if (typeof window.__CAMP_SEND_SUPERFIRE__ === "function") {
+      try { window.__CAMP_SEND_SUPERFIRE__({ endsAt: endsAt, by: profile.name || "캠퍼" }); } catch (e) {}
+    }
+    saveAll(); updateHUD(); updateXp2xBanner(); renderShop(); return true;
+  }
+  function applyRemoteSuperfire(p) {
+    if (!p || typeof p !== "object") return false;
+    const now = buffNow();
+    const endsAt = (typeof p.endsAt === "number" && isFinite(p.endsAt)) ? p.endsAt : now + 120000;
+    if (endsAt <= now) return false;
+    if (endsAt > xp2xUntil) xp2xUntil = endsAt;
+    if (endsAt > superFireUntil) superFireUntil = endsAt;
+    showToast("🔥 " + String(p.by || "친구").slice(0, 10) + "가 특제 장작을 넣었어요! 2분간 캠핑장 전원 XP 2배!");
+    updateXp2xBanner();
+    return true;
+  }
+  function checkVariantMilestones(silent) {
+    if (!Array.isArray(progress.variantMilestones)) progress.variantMilestones = [];
+    const got = variantCollectedCount();
+    let changed = false;
+    let lastMsg = "";
+    VARIANT_MILESTONES.forEach(function (m) {
+      if (got < m.count || progress.variantMilestones.indexOf(m.pct) >= 0) return;
+      progress.variantMilestones.push(m.pct);
+      progress.coins += m.coins;
+      if (progress.titles.indexOf(m.title) < 0) progress.titles.push(m.title);
+      changed = true;
+      const t = titleById(m.title);
+      const tname = t ? t.name : m.title;
+      const msg = "🎉 변종 도감 " + m.pct + "%(" + m.count + "종) 달성! 칭호 [" + tname + "] 해금 + 🪙" + m.coins;
+      lastMsg = msg;
+      if (!silent) {
+        showToast(msg);
+        addChatMessage({ kind: "system", name: "시스템", text: msg, ts: Date.now() });
+        showVariantCelebrate(m, tname);
+      }
+    });
+    if (changed) {
+      saveAll();
+      updateHUD();
+      if (typeof renderTitleList === "function") { try { renderTitleList(); } catch (e) {} }
+      if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
+    }
+    return changed;
+  }
+  function showVariantCelebrate(m, tname) {
+    const card = document.getElementById("variant-celebrate-modal");
+    if (!card) return;
+    const tt = document.getElementById("variant-celebrate-title");
+    const dd = document.getElementById("variant-celebrate-desc");
+    if (tt) tt.textContent = "🎉 변종 도감 " + m.pct + "% 달성! (" + m.count + "/380)";
+    if (dd) dd.textContent = "칭호 [" + tname + "] 해금 + 🪙" + m.coins + " 보상!";
+    card.classList.remove("hidden");
   }
   function saveAll() {
     syncProfileV4();
@@ -704,7 +1235,7 @@
     else progress.streak = 1;
     progress.lastCheckIn = key;
     progress.coins += 15;
-    progress.xp += 20;
+    grantXP(20);
     saveAll();
   }
 
@@ -990,6 +1521,14 @@
     if (b) b.addEventListener("click", function () { closeMenu(); });
   });
 
+  // ---- v6.5: 효과음 [🔊/🔇] 토글 · 첫 클릭 시 AudioContext 활성화 ----
+  (function () {
+    const sb = document.getElementById("sound-toggle-btn");
+    if (sb) sb.addEventListener("click", function () { toggleSound(); });
+    renderSoundToggle();
+  })();
+  document.addEventListener("click", function () { ensureAudioContext(); sfx("click"); }, true);
+
   // =========================================================
   // 5. Customizer UI
   // =========================================================
@@ -1142,7 +1681,7 @@
     if (!text) return showToast("내용을 입력해 주세요!");
     addBoardNote(text, profile.name || "캠퍼", true);
     inp.value = "";
-    progress.xp += 10;
+    grantXP(10);
     progress.coins += 5;
     saveAll();
     updateHUD();
@@ -1221,6 +1760,7 @@
     if (chopCombo > chopBestCombo) chopBestCombo = chopCombo;
     chopNextDir = dir === "left" ? "right" : "left";
     swingChopAxe();
+    sfx("chop", { combo: chopCombo }); // v6.5: 탁! (콤보 ↑ → 음높이 미세 상승)
     const logVis = document.getElementById("chop-log-visual");
     if (logVis) {
       logVis.textContent = chopSplits >= 30 ? "🪵🪵🪵🪵" : chopSplits >= 20 ? "🪵🪵🪵" : chopSplits >= 10 ? "🪵🪵" : "🪵";
@@ -1240,18 +1780,21 @@
     const splits = chopSplits;
     const logs = splits;
     const bonus = chopBestCombo >= 10 ? 12 : 0;
-    const coins = splits * 3 + bonus;
+    const baseCoins = splits * 3 + bonus;
+    // v6.5: 고급 어류 구이 버프(🔥 장작의 손맛) → 장작 패기 코인 1.5배
+    const woodBuff = isBuffActive("wood");
+    const coins = woodBuff ? Math.round(baseCoins * BUFF_DEFS.wood.mul) : baseCoins;
     const xp = splits * 4 + bonus;
     const isRecord = splits > (progress.chopBest || 0);
     if (isRecord) progress.chopBest = splits;
     progress.chopPlays = (progress.chopPlays || 0) + 1;
     progress.logs += logs;
     progress.coins += coins;
-    progress.xp += xp;
+    const gainedXp = grantXP(xp);
     saveAll();
     updateHUD();
     const res = document.getElementById("chop-result");
-    res.textContent = "🏁 10초 종료! 통나무 " + splits + "개 쪼갬 · 공용 장작 +" + logs + " · 🪙 +" + coins + " · XP +" + xp + (isRecord ? " 🏆 신기록!" : "");
+    res.textContent = "🏁 10초 종료! 통나무 " + splits + "개 쪼갬 · 공용 장작 +" + logs + " · 🪙 +" + coins + (woodBuff ? " (🔥×1.5 버프)" : "") + " · XP +" + gainedXp + (isRecord ? " 🏆 신기록!" : "");
     res.style.color = "#ffe066";
     const st = document.getElementById("chop-start-btn");
     st.disabled = false; st.textContent = "🔄 다시 도전!";
@@ -1307,6 +1850,11 @@
   let fishPhase = "idle"; // idle | waiting | bite
   let fishTimer = null;
   let lastFishCatch = null;
+  // v6.5: 4개 낚시 포인트 + 미끼 선택 상태
+  let fishPoint = "pond";
+  try { const fp = loadJSON("camp_v65_fish_point", null); if (fp && FISH_POINTS.some(function (p) { return p.id === fp; })) fishPoint = fp; } catch (e) {}
+  let selectedBait = "basic";
+  let activeCastBait = "basic";
   function fishPeriodNow() {
     // 밤(19~05시 KST 또는 수동 밤)만 night 풀, 낮·노을은 day 풀
     try {
@@ -1324,6 +1872,50 @@
     if (p === "night") el.textContent = "🌙 밤 시간대 · " + nightPool + "종 출현 (낮엔 다른 " + dayPool + "종!)";
     else el.textContent = "☀️ 낮 시간대 · " + dayPool + "종 출현 (밤엔 다른 " + nightPool + "종!)";
     el.classList.toggle("night", p === "night");
+  }
+  // ---- v6.5: 포인트 이동 탭 UI ----
+  function renderFishPointUI() {
+    FISH_POINTS.forEach(function (p) {
+      const b = document.getElementById("fish-point-" + p.id);
+      if (!b) return;
+      b.classList.toggle("active", fishPoint === p.id);
+      b.setAttribute("aria-pressed", fishPoint === p.id ? "true" : "false");
+    });
+    const cur = pointById(fishPoint);
+    const dd = document.getElementById("fish-point-desc");
+    if (dd) dd.textContent = cur.icon + " " + cur.name + " · " + cur.desc;
+  }
+  function setFishPoint(id) {
+    if (!FISH_POINTS.some(function (p) { return p.id === id; })) return false;
+    fishPoint = id;
+    try { saveJSON("camp_v65_fish_point", fishPoint); } catch (e) {}
+    renderFishPointUI();
+    return true;
+  }
+  // ---- v6.5: 미끼 선택·차감 UI ----
+  function renderFishBaitUI() {
+    BAITS.forEach(function (b) {
+      const el = document.getElementById("fish-bait-" + b.id);
+      if (!el) return;
+      const n = b.unlimited ? null : (progress.bait[b.id] || 0);
+      el.classList.toggle("active", selectedBait === b.id);
+      el.classList.toggle("empty", !b.unlimited && n <= 0);
+      el.setAttribute("aria-pressed", selectedBait === b.id ? "true" : "false");
+      el.textContent = b.icon + " " + b.short + (b.unlimited ? " ∞" : " ×" + n);
+    });
+    const sel = baitById(selectedBait);
+    const dd = document.getElementById("fish-bait-desc");
+    if (dd) dd.textContent = sel.icon + " " + sel.name + " — " + sel.desc;
+  }
+  function selectBait(id) {
+    const b = baitById(id);
+    if (b.id !== "basic" && (progress.bait[b.id] || 0) <= 0) {
+      showToast(b.icon + " " + b.name + "이 없어요! 상점 [🎒 소모품·미끼]에서 구매해 보세요");
+      return false;
+    }
+    selectedBait = b.id;
+    renderFishBaitUI();
+    return true;
   }
   function renderFishRodUI() {
     const cur = rodInfo(progress.rodLv);
@@ -1381,7 +1973,7 @@
     progress.coins -= r.cost;
     progress.rodMax = lv;
     progress.rodLv = lv;
-    progress.xp += 20;
+    grantXP(20);
     saveAll();
     updateHUD();
     renderFishRodUI();
@@ -1396,9 +1988,11 @@
     document.getElementById("fish-count").textContent = progress.fishCount;
     document.getElementById("fish-best").textContent = progress.fishBest + "cm";
     const dc = document.getElementById("fish-dex-count");
-    if (dc) dc.textContent = dexCollectedCount() + " / " + FISH_DEX.length;
+    if (dc) dc.textContent = variantCollectedCount() + " / " + FISH_DEX_TOTAL;
     updateFishTimeBadge();
     renderFishRodUI();
+    renderFishPointUI();
+    renderFishBaitUI();
   }
   function resetFishState() {
     clearTimeout(fishTimer);
@@ -1408,45 +2002,141 @@
     document.getElementById("fish-action-btn").textContent = "🎣 찌 던지기";
     updateFishTimeBadge();
     renderFishRodUI();
+    renderFishPointUI();
+    renderFishBaitUI();
   }
-  function showFishResultCard(caught, size, isNew, isRecord) {
+  // ---- v6.5: 어획 정산 — [💰 코인 판매] vs [🔥 구워 먹기(어류 한정 · 3분 버프)] ----
+  function refreshCatchButtons() {
+    const c = lastFishCatch;
+    if (!c) return;
+    const sellBtn = document.getElementById("fish-sell-btn");
+    const eatBtn = document.getElementById("fish-eat-btn");
+    if (sellBtn) {
+      if (c.settled === "sold") { sellBtn.textContent = "✅ 판매 완료 (+🪙" + (c.coins || 0) + ")"; sellBtn.disabled = true; }
+      else { sellBtn.textContent = "💰 코인 판매 (+🪙" + (c.coins || 0) + ")"; sellBtn.disabled = (c.settled === "eaten"); }
+    }
+    if (eatBtn) {
+      if (c.settled === "eaten") { eatBtn.textContent = "✅ 구워 먹음 (" + BUFF_DEFS[eatBuffForGrade(c.item.grade)].icon + " 적용 중)"; eatBtn.disabled = true; }
+      else { eatBtn.textContent = "🔥 구워 먹기 (" + eatBuffDesc(c.item.grade) + ")"; eatBtn.disabled = (c.settled === "sold"); }
+    }
+  }
+  function settleLastCatch(mode, silent) {
+    const c = lastFishCatch;
+    if (!c || c.settled) return false;
+    if (mode === "eat") {
+      if (!c.item || c.item.cat !== "fish") return false;
+      const bt = eatBuffForGrade(c.item.grade);
+      const def = BUFF_DEFS[bt];
+      applyBuff(bt, true);
+      c.settled = "eaten";
+      c.eatBuff = bt;
+      if (!silent) {
+        showToast("🔥 " + fishDisplayName(c.item, c.variant) + " 구워 먹기! " + def.icon + " " + def.desc);
+        sfx("click");
+        const pp = playerObj.root.position;
+        spawnPopup(pp.x, 2.1, pp.z, def.icon + " " + def.name + "!", "gold");
+        addChatMessage({ kind: "system", name: "시스템", text: "🔥 " + (profile.name || "캠퍼") + "님이 " + fishDisplayName(c.item, c.variant) + "을(를) 구워 먹어 " + def.icon + " " + def.desc + "!", ts: Date.now() });
+      }
+      expireBuffs();
+      saveAll(); updateFishUI();
+      if (!silent) refreshCatchButtons();
+      if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
+      return "eaten";
+    }
+    progress.coins += c.coins || 0;
+    const gainedXp = grantXP(c.xp || 0);
+    c.settled = "sold";
+    c.gainedXp = gainedXp;
+    if (!silent) {
+      showToast("💰 " + fishDisplayName(c.item, c.variant) + " 판매 완료! 🪙+" + (c.coins || 0) + " · +" + gainedXp + "XP");
+      sfx("coin");
+    }
+    saveAll(); updateHUD();
+    if (!silent) { refreshCatchButtons(); updateFishUI(); }
+    if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
+    return "sold";
+  }
+  function showFishResultCard(caught, size, isNew, isRecord, variant) {
     const card = document.getElementById("fish-result-card");
     const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
+    const v = variant || variantById("normal");
     const gradeEl = document.getElementById("fish-card-grade");
     gradeEl.textContent = g.name;
     gradeEl.style.background = g.css;
     gradeEl.style.color = g.textColor;
     document.getElementById("fish-card-icon").textContent = caught.icon;
-    document.getElementById("fish-card-name").textContent = caught.name;
+    document.getElementById("fish-card-name").textContent = fishDisplayName(caught, v);
     document.getElementById("fish-card-size").textContent = size + "cm";
     document.getElementById("fish-card-desc").textContent = caught.desc;
     const newEl = document.getElementById("fish-card-new");
     newEl.classList.toggle("hidden", !isNew);
     const recEl = document.getElementById("fish-card-record");
     if (recEl) recEl.classList.toggle("hidden", !isRecord);
+    const vEl = document.getElementById("fish-card-variant");
+    if (vEl) {
+      const showV = v.id !== "normal";
+      vEl.classList.toggle("hidden", !showV);
+      vEl.textContent = showV ? ("✨ " + v.name + " 변종!" + (v.rare ? " 희귀!" : "")) : "";
+      vEl.setAttribute("data-variant", v.id);
+      vEl.style.color = v.color || "#fff";
+    }
     card.classList.remove("hidden");
     card.setAttribute("data-grade", caught.grade);
+    card.setAttribute("data-variant", v.id);
     const boastBtn = document.getElementById("fish-boast-btn");
-    const canBoast = caught.grade === "rare" || caught.grade === "legend";
+    const canBoast = caught.grade === "rare" || caught.grade === "legend" || v.rare;
     boastBtn.classList.toggle("hidden", !canBoast);
+    // v6.5: [💰 코인 판매] / [🔥 구워 먹기] — 어류(cat=fish)만 구워 먹기 가능
+    const eatRow = document.getElementById("fish-eat-row");
+    const canEat = caught.cat === "fish";
+    if (eatRow) eatRow.classList.toggle("hidden", !canEat);
+    const eatBtn = document.getElementById("fish-eat-btn");
+    if (eatBtn) {
+      eatBtn.disabled = false;
+      eatBtn.textContent = canEat ? ("🔥 구워 먹기 (" + eatBuffDesc(caught.grade) + ")") : "🔥 구워 먹기";
+    }
+    const eatHint = document.getElementById("fish-eat-hint");
+    if (eatHint) eatHint.textContent = canEat ? ("구우면 " + eatBuffDesc(caught.grade)) : "어류만 구워 먹을 수 있어요 (쓰레기·희귀 생물은 판매만 가능)";
+    const sellBtn = document.getElementById("fish-sell-btn");
+    if (sellBtn) sellBtn.disabled = false;
+    refreshCatchButtons();
   }
   document.getElementById("fish-action-btn").addEventListener("click", function () {
     const icon = document.getElementById("fish-icon");
     const msg = document.getElementById("fish-msg");
     const btn = document.getElementById("fish-action-btn");
     if (fishPhase === "idle") {
+      // v6.5: 판매/구워먹기를 정하지 않은 이전 어획이 있으면 자동 판매(손해 없음)
+      if (lastFishCatch && !lastFishCatch.settled) settleLastCatch("sell", true);
+      // v6.5: 선택 미끼를 던질 때 1개 차감
+      let usedBait = selectedBait;
+      if (usedBait !== "basic") {
+        if ((progress.bait[usedBait] || 0) > 0) {
+          progress.bait[usedBait] -= 1;
+          if (progress.bait[usedBait] <= 0) {
+            showToast(baitById(usedBait).icon + " " + baitById(usedBait).name + " 마지막 1개 사용! (다음부터 기본 미끼)");
+            selectedBait = "basic";
+          }
+        } else {
+          usedBait = "basic"; selectedBait = "basic";
+        }
+      }
+      activeCastBait = usedBait;
       fishPhase = "waiting";
       icon.textContent = "🎣";
-      msg.textContent = "입질을 기다리는 중... 조용~";
+      msg.textContent = "입질을 기다리는 중... 조용~" + (usedBait !== "basic" ? " (" + baitById(usedBait).icon + " " + baitById(usedBait).short + " 사용!)" : "");
       btn.textContent = "기다리는 중...";
-      // v6.0: 낚싯대 등급에 따라 입질 대기 속도 +25% / +50%
-      const waitMul = rodInfo(progress.rodLv).biteMul;
+      renderFishBaitUI();
+      saveAll();
+      // v6.0: 낚싯대 등급에 따라 입질 대기 속도 +25% / +50% · v6.5: 지렁이 미끼 +30% (÷1.3)
+      const waitMul = rodInfo(progress.rodLv).biteMul * baitBiteMul(usedBait);
       const waitMs = (1300 + Math.random() * 2400) / waitMul;
       fishTimer = setTimeout(function () {
         fishPhase = "bite";
         icon.textContent = "❗🐟❗";
         msg.textContent = "입질 왔다!! 지금 챔질하세요!";
         btn.textContent = "⚡ 지금 낚아채기!";
+        sfx("bite"); // v6.5: 띠링! 2연타 알림음
         fishTimer = setTimeout(function () {
           if (fishPhase === "bite") {
             msg.textContent = "놓쳤어요... 너무 늦었어요!";
@@ -1464,15 +2154,22 @@
       btn.textContent = "🎣 다시 던지기";
     } else if (fishPhase === "bite") {
       clearTimeout(fishTimer);
-      const caught = rollFishDex();
-      const size = Math.floor(caught.min + Math.random() * (caught.max - caught.min + 1));
+      // v6.5: 포인트 가중치 + 미끼 상성 반영 → 기본 어종 롤 → 크기 롤 → 변종(접두사) 롤
+      const caught = rollFishDex({ point: fishPoint, bait: activeCastBait });
+      const rawSize = Math.floor(caught.min + Math.random() * (caught.max - caught.min + 1));
+      const variant = rollFishVariant({ bait: activeCastBait, fever: (typeof fever !== "undefined" && fever && fever.type === "goldfish"), point: fishPoint, rnd: Math.random() });
+      const size = Math.max(1, Math.round(rawSize * (variant.sizeMul || 1)));
       const prev = progress.collection[caught.id];
-      const isNew = !prev || !prev.count;
+      const isNewSpecies = !prev || !prev.count;
+      const isNewVariant = !isVariantCollected(caught.id, variant.id);
+      const isNew = isNewSpecies || isNewVariant;
       if (!prev) progress.collection[caught.id] = { count: 0, best: 0 };
       progress.collection[caught.id].count += 1;
       if (size > progress.collection[caught.id].best) progress.collection[caught.id].best = size;
-      progress.coins += caught.coins;
-      progress.xp += caught.xp;
+      if (!progress.variantDex[caught.id]) progress.variantDex[caught.id] = {};
+      progress.variantDex[caught.id][variant.id] = true;
+      const coins = Math.round(caught.coins * (variant.coinMul || 1));
+      const xp = Math.round(caught.xp * (variant.xpMul || 1));
       progress.fishCount += 1;
       // v6.0: 대어 신기록 (기존 최고 크기 경신 시 배지 + 시스템 알림)
       const prevBest = progress.fishBest || 0;
@@ -1481,29 +2178,44 @@
       if (size > progress.fishBest) progress.fishBest = size;
       if (isBigRecord) bestText = " 🎉 대어 신기록!";
       else if (prevBest === 0 && size > 0) bestText = " (첫 기록!)";
+      // v6.5: 도감 최상단 하이라이트(최고 대어 · 최초 발견 희귀·변종) 기록
+      if (!progress.bestCatch || size > (progress.bestCatch.size || 0)) {
+        progress.bestCatch = { fishId: caught.id, prefixId: variant.id, name: fishDisplayName(caught, variant), size: size };
+      }
+      if ((caught.grade === "rare" || caught.grade === "legend" || variant.id !== "normal") && !progress.firstDiscovery) {
+        progress.firstDiscovery = { fishId: caught.id, prefixId: variant.id, name: fishDisplayName(caught, variant), grade: caught.grade, rareVariant: !!variant.rare };
+      }
       const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
+      const disp = fishDisplayName(caught, variant);
       icon.textContent = caught.icon;
-      msg.textContent = "[" + g.name + "] " + caught.name + " " + size + "cm" + bestText + " · 🪙+" + caught.coins + " · +" + caught.xp + "XP";
-      lastFishCatch = { item: caught, size: size, isNew: isNew, isRecord: isBigRecord };
-      showFishResultCard(caught, size, isNew, isBigRecord);
+      msg.textContent = "[" + g.name + "] " + disp + " " + size + "cm" + bestText + (variant.id !== "normal" ? " ✨" + variant.name + " 변종!" : "") + " · 판매 🪙+" + coins + " · +" + xp + "XP";
+      lastFishCatch = { item: caught, variant: variant, size: size, isNew: isNew, isNewSpecies: isNewSpecies, isNewVariant: isNewVariant, isRecord: isBigRecord, coins: coins, xp: xp, point: fishPoint, bait: activeCastBait, settled: false };
+      showFishResultCard(caught, size, isNew, isBigRecord, variant);
       if (caught.grade === "legend") {
         spawnFirework(pondSpot.x, 1.8, pondSpot.z);
         spawnFirework(pondSpot.x + 0.8, 2.4, pondSpot.z + 0.5);
         spawnRing(pondSpot.x, 0.2, pondSpot.z, 0xffd166, 0.8, 4.6, 0.9, 0.12);
-        showToast("🌟 전설 [" + caught.name + "] 획득!! " + size + "cm");
+        showToast("🌟 전설 [" + disp + "] 획득!! " + size + "cm");
       } else if (caught.grade === "rare") {
         spawnFirework(pondSpot.x, 1.5, pondSpot.z);
-        showToast("✨ 희귀 [" + caught.name + "] 획득!" + (isNew ? " 도감 NEW!" : ""));
+        showToast("✨ 희귀 [" + disp + "] 획득!" + (isNew ? " 도감 NEW!" : ""));
+      } else if (variant.id !== "normal") {
+        spawnFirework(pondSpot.x, 1.5, pondSpot.z);
+        showToast("✨ " + variant.name + " 변종 [" + disp + "] 획득!" + (isNew ? " 도감 NEW!" : ""));
       } else {
         spawnBurst(pondSpot.x, 1.2, pondSpot.z, [0xffffff, 0x93c5fd], 6, 0.08);
       }
+      // v6.5: 희귀 이상 또는 희귀 변종 → 3~4음 팡파레 / 일반은 가벼운 소리
+      if (caught.grade === "legend" || caught.grade === "rare" || variant.rare) sfx("fanfare");
+      else sfx("click");
       if (isBigRecord) {
-        const recMsg = "🎣 대어 신기록! " + caught.name + " " + size + "cm (이전 최고 " + prevBest + "cm)";
+        const recMsg = "🎣 대어 신기록! " + disp + " " + size + "cm (이전 최고 " + prevBest + "cm)";
         addChatMessage({ kind: "system", name: "시스템", text: recMsg, ts: Date.now() });
         if (typeof window.__CAMP_SEND_SYSTEM__ === "function") { try { window.__CAMP_SEND_SYSTEM__(recMsg); } catch (e) {} }
-        showToast("🎉 대어 신기록! " + caught.name + " " + size + "cm");
+        showToast("🎉 대어 신기록! " + disp + " " + size + "cm");
       }
       checkDexMilestones();
+      checkVariantMilestones();
       checkTitles();
       saveAll();
       updateHUD();
@@ -1513,57 +2225,112 @@
       if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
     }
   });
+  document.getElementById("fish-sell-btn").addEventListener("click", function () { settleLastCatch("sell"); });
+  document.getElementById("fish-eat-btn").addEventListener("click", function () { settleLastCatch("eat"); });
   document.getElementById("rod-equip-bamboo").addEventListener("click", function () { buyOrEquipRod(0); });
   document.getElementById("rod-equip-carbon").addEventListener("click", function () { buyOrEquipRod(1); });
   document.getElementById("rod-equip-gold").addEventListener("click", function () { buyOrEquipRod(2); });
+  ["pond", "valley", "deep", "secret"].forEach(function (pid) {
+    const b = document.getElementById("fish-point-" + pid);
+    if (b) b.addEventListener("click", function () { setFishPoint(pid); });
+  });
+  ["basic", "worm", "shrimp", "golden"].forEach(function (bid) {
+    const b = document.getElementById("fish-bait-" + bid);
+    if (b) b.addEventListener("click", function () { selectBait(bid); });
+  });
   function boastCatch() {
     if (!lastFishCatch) return;
     const caught = lastFishCatch.item;
+    const v = lastFishCatch.variant || variantById("normal");
     const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
-    const msg = "🎣 [" + g.name + "] " + caught.name + " " + lastFishCatch.size + "cm " + caught.icon + " 획득!" + (lastFishCatch.isNew ? " NEW!" : "") + (lastFishCatch.isRecord ? " 🎉 대어 신기록!" : "");
+    const disp = fishDisplayName(caught, v);
+    const msg = "🎣 [" + g.name + "] " + disp + " " + lastFishCatch.size + "cm " + caught.icon + " 획득!" + (v.id !== "normal" ? " ✨" + v.name + " 변종!" : "") + (lastFishCatch.isNew ? " NEW!" : "") + (lastFishCatch.isRecord ? " 🎉 대어 신기록!" : "");
     setSpeech(msg, "boast");
     addBoardNote(msg, profile.name || "캠퍼", false);
     showToast("📣 자랑 완료! 채팅 말풍선 + 게시판에 공유했어요");
   }
   document.getElementById("fish-boast-btn").addEventListener("click", boastCatch);
 
-  // ---- 도감 (Codex) UI · v6.0: 38종 · 카테고리 탭 · 낮/밤 배지 · 진행 바 ----
+  // ---- 도감 (Codex) UI · v6.5: 380종 변종 도감 (38종 카드 × 변종 배지 10개) ----
   let codexFilter = "all"; // all | fish | rare | trash
+  let codexUnownedOnly = false; // [미수집만 보기] 토글
+  let codexVariantTipText = "";
   function fishTimeBadgeText(time) {
     if (time === "night") return "🌙 밤";
     if (time === "both") return "☀️🌙";
     return "☀️ 낮";
   }
+  function codexBestHighlightText() {
+    const b = progress.bestCatch;
+    if (b && b.name) return "🏆 최고 대어: " + b.name + " " + (b.size || 0) + "cm";
+    let bestF = null, bestSz = 0;
+    FISH_DEX.forEach(function (f) { const r = progress.collection[f.id]; if (r && r.best > bestSz) { bestSz = r.best; bestF = f; } });
+    if (bestF && bestSz > 0) return "🏆 최고 대어: " + bestF.name + " " + bestSz + "cm";
+    return "🏆 최고 대어: 아직 없음";
+  }
+  function codexFirstHighlightText() {
+    const d = progress.firstDiscovery;
+    if (d && d.name) return "✨ 최초 발견 희귀·변종: " + d.name;
+    return "✨ 최초 발견 희귀·변종: 아직 없음";
+  }
+  function showCodexVariantTip(f, v, owned) {
+    codexVariantTipText = "[" + f.name + "] " + v.name + " 변종 · " + (owned ? "수집 완료 ✓" : "미수집");
+    const tip = document.getElementById("codex-variant-tip");
+    if (tip) tip.textContent = codexVariantTipText;
+    return codexVariantTipText;
+  }
+  function isCardFullyCollected(f) {
+    for (let i = 0; i < FISH_VARIANTS.length; i++) { if (!isVariantCollected(f.id, FISH_VARIANTS[i].id)) return false; }
+    return true;
+  }
   function renderCodex() {
     const grid = document.getElementById("codex-grid");
     if (!grid) return;
-    const total = FISH_DEX.length;
-    const got = dexCollectedCount();
-    const pct = Math.round(got / total * 100);
-    document.getElementById("codex-count").textContent = got + " / " + total;
+    const got = variantCollectedCount();
+    const pct = Math.round(got / FISH_DEX_TOTAL * 1000) / 10;
+    const countEl = document.getElementById("codex-count");
+    if (countEl) countEl.textContent = got + " / " + FISH_DEX_TOTAL + " (" + pct + "%)";
     const fCount = document.getElementById("fish-dex-count");
-    if (fCount) fCount.textContent = got + " / " + total;
+    if (fCount) fCount.textContent = got + " / " + FISH_DEX_TOTAL;
     const fill = document.getElementById("codex-progress-fill");
-    if (fill) fill.style.width = pct + "%";
+    if (fill) fill.style.width = pct.toFixed(1) + "%";
+    const hb = document.getElementById("codex-highlight-best");
+    if (hb) hb.textContent = codexBestHighlightText();
+    const hf = document.getElementById("codex-highlight-first");
+    if (hf) hf.textContent = codexFirstHighlightText();
     const msEl = document.getElementById("codex-milestone");
     if (msEl) {
-      const next = DEX_MILESTONES.find(function (m) { return progress.dexMilestones.indexOf(m.count) < 0; });
-      if (next) {
-        const t = titleById(next.title);
-        msEl.textContent = "🎁 다음 보상: " + next.count + "종 달성 시 칭호 [" + (t ? t.name : next.title) + "]" + (next.item ? " + " + shopItemName(next.item) : "") + " + 🪙" + next.coins + " (진행 " + got + "/" + total + ")";
+      const nextV = VARIANT_MILESTONES.find(function (m) { return progress.variantMilestones.indexOf(m.pct) < 0; });
+      const nextB = DEX_MILESTONES.find(function (m) { return progress.dexMilestones.indexOf(m.count) < 0; });
+      let txt = "";
+      if (nextV) {
+        const t = titleById(nextV.title);
+        txt += "🎁 다음 변종 보상: " + nextV.pct + "%(" + nextV.count + "종) → 칭호 [" + (t ? t.name : nextV.title) + "] + 🪙" + nextV.coins;
       } else {
-        msEl.textContent = "🏆 38종 도감 올클리어! 모든 마일스톤 보상 획득 완료 🎉";
+        txt += "🏆 변종 도감 380종 올클리어! 모든 변종 마일스톤 보상 획득 완료 🎉";
       }
+      if (nextB) {
+        const tb = titleById(nextB.title);
+        txt += " · 🎁 기본 도감: " + nextB.count + "종 → [" + (tb ? tb.name : nextB.title) + "]" + (nextB.item ? " + " + shopItemName(nextB.item) : "") + " + 🪙" + nextB.coins;
+      }
+      msEl.textContent = txt;
     }
     ["all", "fish", "rare", "trash"].forEach(function (f) {
       const b = document.getElementById("codex-filter-" + f);
       if (b) b.classList.toggle("active", codexFilter === f);
     });
+    const tgl = document.getElementById("codex-unowned-toggle");
+    if (tgl) {
+      tgl.classList.toggle("active", codexUnownedOnly);
+      tgl.setAttribute("aria-pressed", codexUnownedOnly ? "true" : "false");
+    }
     grid.innerHTML = "";
     FISH_DEX.forEach(function (f) {
       if (codexFilter !== "all" && f.cat !== codexFilter) return;
-      const rec = progress.collection[f.id];
-      const owned = !!(rec && rec.count > 0);
+      if (codexUnownedOnly && isCardFullyCollected(f)) return;
+      const rec = progress.collection[f.id] || { count: 0, best: 0 };
+      const ownedCount = FISH_VARIANTS.filter(function (v) { return isVariantCollected(f.id, v.id); }).length;
+      const owned = ownedCount > 0;
       const g = FISH_GRADES[f.grade];
       const cat = FISH_CATEGORIES[f.cat] || FISH_CATEGORIES.fish;
       const card = document.createElement("div");
@@ -1571,6 +2338,7 @@
       card.setAttribute("data-fish", f.id);
       card.setAttribute("data-cat", f.cat);
       card.setAttribute("data-time", f.time);
+      card.setAttribute("data-variant-count", String(ownedCount));
       const ic = document.createElement("div");
       ic.className = "codex-icon";
       ic.textContent = owned ? f.icon : "❓";
@@ -1579,7 +2347,7 @@
       nm.textContent = owned ? f.name : "???";
       const sub = document.createElement("div");
       sub.className = "codex-sub";
-      sub.textContent = owned ? (g.name + " · " + rec.count + "회 · 최대 " + rec.best + "cm") : (g.name + " · 미획득");
+      sub.textContent = owned ? (g.name + " · " + rec.count + "회 · 최대 " + rec.best + "cm · 변종 " + ownedCount + "/10") : (g.name + " · 미획득 " + ownedCount + "/10");
       const badge = document.createElement("div");
       badge.className = "codex-time-badge time-" + f.time;
       badge.textContent = fishTimeBadgeText(f.time);
@@ -1588,29 +2356,64 @@
       catTag.className = "codex-cat-tag";
       catTag.textContent = cat.name;
       card.appendChild(ic); card.appendChild(nm); card.appendChild(sub); card.appendChild(badge); card.appendChild(catTag);
+      // v6.5: 변종 배지 10개 (수집한 변종만 불 들어옴 · 탭/호버 시 접두사 이름)
+      const vRow = document.createElement("div");
+      vRow.className = "codex-variant-row";
+      vRow.setAttribute("data-variant-row", f.id);
+      FISH_VARIANTS.forEach(function (v) {
+        const vo = isVariantCollected(f.id, v.id);
+        const b = document.createElement("span");
+        b.className = "codex-variant-badge" + (vo ? " owned" : "") + (v.rare ? " rare" : "");
+        b.setAttribute("data-prefix", v.id);
+        b.setAttribute("data-owned", vo ? "1" : "0");
+        b.setAttribute("data-prefix-name", v.name);
+        b.setAttribute("title", v.name);
+        b.setAttribute("aria-label", f.name + " " + v.name + (vo ? " 수집" : " 미수집"));
+        if (vo) b.style.color = v.color;
+        b.textContent = vo ? v.glyph : "·";
+        b.onclick = function () { showCodexVariantTip(f, v, vo); };
+        vRow.appendChild(b);
+      });
+      card.appendChild(vRow);
       grid.appendChild(card);
     });
   }
   function setCodexFilter(f) { codexFilter = f; renderCodex(); }
+  function toggleCodexUnowned() { codexUnownedOnly = !codexUnownedOnly; renderCodex(); return codexUnownedOnly; }
   document.getElementById("codex-filter-all").addEventListener("click", function () { setCodexFilter("all"); });
   document.getElementById("codex-filter-fish").addEventListener("click", function () { setCodexFilter("fish"); });
   document.getElementById("codex-filter-rare").addEventListener("click", function () { setCodexFilter("rare"); });
   document.getElementById("codex-filter-trash").addEventListener("click", function () { setCodexFilter("trash"); });
+  document.getElementById("codex-unowned-toggle").addEventListener("click", function () { toggleCodexUnowned(); });
   function openCodex() { renderCodex(); openModal("codex-modal"); }
   document.getElementById("fish-open-dex-btn").addEventListener("click", openCodex);
 
   // =========================================================
   // 10. Yard Shop (🛒 개인 마당 소품 상점)
   // =========================================================
+  let shopTab = "props"; // props | consume
+  function setShopTab(tab) {
+    shopTab = (tab === "consume") ? "consume" : "props";
+    renderShop();
+    return shopTab;
+  }
   function renderShop() {
     const list = document.getElementById("shop-list");
+    const clist = document.getElementById("shop-consume-list");
     if (!list) return;
     document.getElementById("shop-coins").textContent = progress.coins;
+    const tabProps = document.getElementById("shop-tab-props");
+    const tabConsume = document.getElementById("shop-tab-consume");
+    if (tabProps) { tabProps.classList.toggle("active", shopTab === "props"); tabProps.setAttribute("aria-selected", shopTab === "props" ? "true" : "false"); }
+    if (tabConsume) { tabConsume.classList.toggle("active", shopTab === "consume"); tabConsume.setAttribute("aria-selected", shopTab === "consume" ? "true" : "false"); }
+    // [⛺ 소품] 탭
+    list.classList.toggle("hidden", shopTab !== "props");
     list.innerHTML = "";
     SHOP_ITEMS.forEach(function (it) {
       const owned = progress.yardItems.indexOf(it.id) >= 0;
       const row = document.createElement("div");
       row.className = "shop-item" + (owned ? " owned" : "");
+      row.setAttribute("data-item", it.id);
       const em = document.createElement("div");
       em.className = "shop-emoji";
       em.textContent = it.emoji;
@@ -1643,6 +2446,56 @@
       row.appendChild(btn);
       list.appendChild(row);
     });
+    // [🎒 소모품·미끼] 탭
+    if (clist) {
+      clist.classList.toggle("hidden", shopTab !== "consume");
+      clist.innerHTML = "";
+      CONSUMABLES.forEach(function (it) {
+        const ownedCount = (it.kind === "bait") ? (progress.bait[it.bait] || 0) : (progress.items[it.id] || 0);
+        const row = document.createElement("div");
+        row.className = "shop-item consume" + (ownedCount > 0 ? " owned" : "");
+        row.setAttribute("data-consumable", it.id);
+        const em = document.createElement("div");
+        em.className = "shop-emoji";
+        em.textContent = it.emoji;
+        const info = document.createElement("div");
+        info.className = "shop-info";
+        const nm = document.createElement("div");
+        nm.className = "shop-name";
+        nm.textContent = it.emoji + " " + it.name;
+        const ds = document.createElement("div");
+        ds.className = "shop-desc";
+        ds.textContent = it.desc;
+        const cnt = document.createElement("div");
+        cnt.className = "shop-own-count";
+        cnt.setAttribute("data-count", String(ownedCount));
+        cnt.textContent = "보유 " + ownedCount + (it.kind === "bait" ? "개" : "개");
+        info.appendChild(nm); info.appendChild(ds); info.appendChild(cnt);
+        const btnWrap = document.createElement("div");
+        btnWrap.className = "shop-btn-col";
+        const buyBtn = document.createElement("button");
+        buyBtn.type = "button";
+        buyBtn.id = "shop-buy-" + it.id;
+        buyBtn.className = "shop-buy";
+        buyBtn.textContent = "🪙 " + it.cost + " 구매";
+        buyBtn.disabled = progress.coins < it.cost;
+        buyBtn.addEventListener("click", function () { buyConsumable(it.id); });
+        btnWrap.appendChild(buyBtn);
+        if (it.kind === "item") {
+          const useBtn = document.createElement("button");
+          useBtn.type = "button";
+          useBtn.id = "shop-use-" + it.id;
+          useBtn.className = "shop-use";
+          useBtn.textContent = it.useLabel + " (" + ownedCount + ")";
+          useBtn.disabled = ownedCount <= 0;
+          useBtn.addEventListener("click", function () { useConsumable(it.id); });
+          btnWrap.appendChild(useBtn);
+        }
+        row.appendChild(em); row.appendChild(info); row.appendChild(btnWrap);
+        clist.appendChild(row);
+      });
+    }
+    refreshFirePanelSuperwoodBtn();
   }
   function buyShopItem(id) {
     const it = SHOP_ITEMS.find(function (x) { return x.id === id; });
@@ -1652,7 +2505,8 @@
     if (progress.coins < it.cost) return showToast("코인이 부족해요! (필요 🪙 " + it.cost + ")");
     progress.coins -= it.cost;
     progress.yardItems.push(id);
-    progress.xp += 15;
+    grantXP(15);
+    sfx("coin");
     saveAll();
     if (tentOwner[2]) tentOwner[2].yard = progress.yardItems.slice();
     rebuildYardItems(2);
@@ -1662,6 +2516,28 @@
     spawnRing(yards[2].cx, 0.1, yards[2].cz, ACCENTS[profile.accentIdx].hex, 0.6, 3.6, 0.6, 0.09);
     showToast(it.emoji + " " + it.name + " 구매 완료! 내 마당에 배치했어요 🎉");
     if (window.__CAMP_SYNC__) window.__CAMP_SYNC__();
+  }
+  // v6.5: 소모품·미끼 구매 (즉시 보관) / 사용 (폭죽·특제 장작)
+  function buyConsumable(id) {
+    const it = consumableById(id);
+    if (!it) return false;
+    if (progress.coins < it.cost) { showToast("코인이 부족해요! (필요 🪙 " + it.cost + ")"); return false; }
+    progress.coins -= it.cost;
+    if (it.kind === "bait") progress.bait[it.bait] = (progress.bait[it.bait] || 0) + it.qty;
+    else progress.items[it.id] = (progress.items[it.id] || 0) + 1;
+    sfx("coin");
+    saveAll();
+    updateHUD();
+    renderShop();
+    if (it.kind === "bait") showToast(it.emoji + " " + it.name + " 구매 완료! 낚시 창에서 바로 선택하세요");
+    else showToast(it.emoji + " " + it.name + " 구매 완료! 보유 " + (progress.items[it.id] || 0) + "개");
+    if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
+    return true;
+  }
+  function useConsumable(id) {
+    if (id === "firework") return launchFirework();
+    if (id === "superwood") return useSuperwood();
+    return false;
   }
 
   // =========================================================
@@ -1675,10 +2551,10 @@
     document.getElementById("stat-combo").textContent = "x" + progress.comboBest;
     document.getElementById("stat-tent").textContent = "Lv." + progress.tentLv;
     document.getElementById("stat-fish").textContent = progress.fishBest + "cm";
-    // v5.2 → v6.0: 도감 수집률 (N / 38 · %)
-    const dexGot = dexCollectedCount();
-    const dexPct = Math.round(dexGot / FISH_DEX.length * 100);
-    document.getElementById("stat-dex").textContent = dexGot + " / " + FISH_DEX.length + " (" + dexPct + "%)";
+    // v5.2 → v6.0 → v6.5: 변종 도감 수집률 (N / 380 · %)
+    const dexGot = variantCollectedCount();
+    const dexPct = Math.round(dexGot / FISH_DEX_TOTAL * 1000) / 10;
+    document.getElementById("stat-dex").textContent = dexGot + " / " + FISH_DEX_TOTAL + " (" + dexPct + "%)";
     document.getElementById("stat-goals").textContent = (progress.goals || 0) + "골";
     document.getElementById("stat-quizwins").textContent = (progress.quizWins || 0) + "승";
     document.getElementById("stat-quiz").textContent = (progress.quizCorrect || 0) + "문제";
@@ -1733,7 +2609,7 @@
     if (progress.coins < cost) return showToast("코인이 부족해요! (필요 🪙 " + cost + ")");
     progress.coins -= cost;
     progress.tentLv = nextLv;
-    progress.xp += 50 + nextLv * 10;
+    grantXP(50 + nextLv * 10);
     syncMyTentOwner();
     saveAll();
     updateHUD();
@@ -1750,6 +2626,9 @@
   document.getElementById("open-chop-btn").addEventListener("click", function () { openChopModal(); });
   document.getElementById("open-fish-btn").addEventListener("click", function () { updateFishUI(); resetFishState(); openModal("fish-modal"); });
   document.getElementById("open-shop-btn").addEventListener("click", function () { renderShop(); openModal("shop-modal"); });
+  // v6.5: 상점 2탭 [⛺ 소품] / [🎒 소모품·미끼]
+  document.getElementById("shop-tab-props").addEventListener("click", function () { setShopTab("props"); });
+  document.getElementById("shop-tab-consume").addEventListener("click", function () { setShopTab("consume"); });
   document.getElementById("open-board-btn").addEventListener("click", function () { renderNotes(); openModal("board-modal"); });
   document.getElementById("open-rank-btn").addEventListener("click", function () { renderRankModal(); openModal("rank-modal"); });
 
@@ -3236,9 +4115,12 @@
     const name = document.createElement("div");
     name.className = "name-tag " + (cls || "");
     name.textContent = text;
-    anchor.appendChild(bubble); anchor.appendChild(name);
+    // v6.5: 닉네임 라벨 옆에 활성 버프 아이콘 + MM:SS 남은 시간 표시
+    const buffs = document.createElement("div");
+    buffs.className = "buff-tag";
+    anchor.appendChild(bubble); anchor.appendChild(name); anchor.appendChild(buffs);
     labelsLayer.appendChild(anchor);
-    return { anchor: anchor, bubble: bubble, name: name };
+    return { anchor: anchor, bubble: bubble, name: name, buffs: buffs };
   }
 
   let myTeam = null; // "A" | "B" | null (축구장 팀 발판)
@@ -3481,7 +4363,7 @@
     }
     progress.logs -= 1;
     progress.fireLevelLogs += 1;
-    progress.xp += 8;
+    grantXP(8);
     fireBoost = 1.6;
     saveAll();
     updateHUD();
@@ -3521,13 +4403,13 @@
     const coins = 1 + Math.floor(comboCount / 4);
     const xp = 3 + Math.min(12, Math.floor(comboCount / 2));
     progress.coins += coins;
-    progress.xp += xp;
+    grantXP(xp);
     progress.trainingHits = (progress.trainingHits || 0) + 1;
     if (comboCount > (progress.comboBest || 0)) progress.comboBest = comboCount;
     if (comboCount === 5 || comboCount === 10 || comboCount === 20 || comboCount === 35) {
       const bonus = comboCount === 5 ? 10 : comboCount === 10 ? 25 : comboCount === 20 ? 60 : 120;
       progress.coins += bonus;
-      progress.xp += bonus;
+      grantXP(bonus);
       spawnFirework(t.x, cy + 0.6, t.z);
       showToast("🔥 " + comboCount + "콤보 달성! 보너스 🪙 +" + bonus);
     }
@@ -3566,7 +4448,7 @@
         if (airborne) {
           const isHeader = ball.position.y > 1.35;
           const fmulV = feverBallMul(); // v6.0: 거대 축구공 이벤트 중 파워 대폭 상승
-          const spd = (isHeader ? 24 : 28) * fmulV;
+          const spd = (isHeader ? 24 : 28) * fmulV * buffMul("kick"); // v6.5: ⚡ 파워킥 +20% 버프
           ballState.vx = dx * spd; ballState.vz = dz * spd;
           ballState.vy = (isHeader ? 1.4 : 5.4) * (fmulV > 1 ? 1.35 : 1);
           hitstopTimer = 0.05;
@@ -3576,11 +4458,13 @@
           spawnBurst(ball.position.x, ball.position.y, ball.position.z, [0xffffff, 0x93c5fd, 0xffe066], 14, 0.1);
           spawnPopup(ball.position.x, ball.position.y + 1.1, ball.position.z, isHeader ? "헤딩!" : "발리슛!", "gold");
           showToast(isHeader ? "🐑 헤딩슛!!" : "🐑 발리슛!!");
+          sfx("kick"); // v6.5: 묵직한 퍽!
           ballPower = 1.0; ballDribbleGrace = 0.28;
           ballLastKicker = { name: profile.name || "캠퍼", team: myTeam };
         } else {
           const fmulG = feverBallMul(); // v6.0: 거대 축구공 이벤트 중 킥 파워 대폭 상승
-          ballState.vx = dx * 20 * fmulG; ballState.vz = dz * 20 * fmulG;
+          const kickMul = buffMul("kick"); // v6.5: ⚡ 파워킥 +20% 버프
+          ballState.vx = dx * 20 * fmulG * kickMul; ballState.vz = dz * 20 * fmulG * kickMul;
           ballState.vy = 4.5 * (fmulG > 1 ? 1.35 : 1);
           hitstopTimer = 0.05;
           shakeTimer = 0.26; shakePower = 0.45;
@@ -3588,6 +4472,7 @@
           spawnRing(ball.position.x, 0.1, ball.position.z, 0xffffff, 0.3, 1.7, 0.30, 0.07);
           spawnPopup(ball.position.x, ball.position.y + 1.0, ball.position.z, "파워 킥!", "combo");
           showToast("⚽ 파워 킥! 슈웃~");
+          sfx("kick"); // v6.5: 묵직한 퍽!
           ballPower = 0.9; ballDribbleGrace = 0.28;
           ballLastKicker = { name: profile.name || "캠퍼", team: myTeam };
         }
@@ -4034,6 +4919,7 @@
     pVy = 0; grounded = true; jumpsUsed = 0; flipTimer = 0; knockSelfT = 0;
     camPitch = 0.27;
     const fp = firePanelEl(); if (fp) fp.classList.remove("hidden");
+    refreshFirePanelSuperwoodBtn();
     checkTitles();
     saveAll();
     showToast("🔥 불멍 모드! 모닥불을 바라보며 쉬어 가요~");
@@ -4278,7 +5164,7 @@
       quizScore += 1; quizStreak += 1;
       progress.quizCorrect = (progress.quizCorrect || 0) + 1;
       if (quizStreak > (progress.quizBestStreak || 0)) progress.quizBestStreak = quizStreak;
-      progress.coins += 6; progress.xp += 10;
+      progress.coins += 6; grantXP(10);
       progress.betCount = (progress.betCount || 0) + 1;
       saveAll(); updateHUD(); updateQuizUI();
       checkTitles();
@@ -4361,7 +5247,7 @@
     liveQuiz.winnerId = winnerId; liveQuiz.winnerName = winnerName;
     const answer = liveQuiz.answer;
     if (isMe) {
-      progress.coins += 15; progress.xp += 20;
+      progress.coins += 15; grantXP(20);
       progress.quizWins = (progress.quizWins || 0) + 1;
       saveAll(); updateHUD();
       checkTitles();
@@ -4505,6 +5391,17 @@
   document.getElementById("fire-ladder-btn").addEventListener("click", openLadderModal);
   document.getElementById("fire-quiz-btn").addEventListener("click", openQuiz);
   document.getElementById("fire-stand-btn").addEventListener("click", standUp);
+  // v6.5: 불멍 패널에서 특제 장작 바로 사용 (불꽃 2배 + 2분 전원 XP 2배)
+  function refreshFirePanelSuperwoodBtn() {
+    const b = document.getElementById("fire-superwood-btn");
+    if (!b) return;
+    b.textContent = "🔥 특제 장작 (" + (progress.items.superwood || 0) + ")";
+    b.disabled = (progress.items.superwood || 0) <= 0;
+  }
+  (function () {
+    const sb = document.getElementById("fire-superwood-btn");
+    if (sb) sb.addEventListener("click", function () { useSuperwood(); refreshFirePanelSuperwoodBtn(); });
+  })();
   document.getElementById("dice-mode-6").addEventListener("click", function () { setDiceMode(6); });
   document.getElementById("dice-mode-100").addEventListener("click", function () { setDiceMode(100); });
   document.getElementById("dice-roll-btn").addEventListener("click", rollDice);
@@ -4764,7 +5661,7 @@
     const team = side < 0 ? "A" : "B";
     progress.goals += 1;
     progress.coins += 15;
-    progress.xp += 20;
+    const goalXp = grantXP(20);
     progress.teamScores[team] += 1;
     saveAll(); updateHUD(); updateTeamHUD();
     checkTitles();
@@ -4774,7 +5671,8 @@
     spawnFirework(gx + side * 0.4, 2.2, PITCH_Z);
     spawnBurst(gx + side * 0.4, 2.0, PITCH_Z, [TEAMS[team].colorHex, 0xffe066, 0xffffff, 0x5ab2ff], 18, 0.12);
     spawnRing(gx, 0.1, PITCH_Z, TEAMS[team].colorHex, 0.6, 4.2, 0.8, 0.12);
-    showToast("⚽ GOAL!! " + scorer + " · " + TEAMS[team].name + " +1 · 🪙+15 · +20XP 🎉");
+    showToast("⚽ GOAL!! " + scorer + " · " + TEAMS[team].name + " +1 · 🪙+15 · +" + goalXp + "XP 🎉");
+    sfx("goal");
     addChatMessage({ kind: "system", name: "시스템", text: "⚽ GOAL! " + scorer + " · " + TEAMS[team].name + " +1 (" + progress.teamScores.A + " : " + progress.teamScores.B + ")", ts: Date.now() });
     broadcastTeamScores();
     if (typeof window.__CAMP_SEND_GOAL__ === "function") {
@@ -4850,15 +5748,22 @@
       pdt = 0;
     }
 
+    // v6.5: 버프/특제 장작(xp2x) 만료 · 폭죽 쇼 틱 · 머리 위 버프 라벨 갱신
+    expireBuffs();
+    tickFireworks();
+    updateOwnBuffLabel();
+    updateXp2xBanner();
+
     // Campfire flicker
     if (fireBoost > 0) fireBoost = Math.max(0, fireBoost - dt * 1.1);
-    const bs = 1 + Math.min(0.5, progress.fireLevelLogs * 0.015) + fireBoost * 0.45;
+    const superFireK = isSuperFireActive() ? 2 : 1; // v6.5: 특제 장작 → 불꽃 2배
+    const bs = (1 + Math.min(0.5, progress.fireLevelLogs * 0.015) + fireBoost * 0.45) * superFireK;
     flames.forEach(function (f) {
       const s = 0.88 + Math.sin(elapsed * f.sp + f.ph) * 0.14;
       f.mesh.scale.set(bs, bs * s, bs);
       f.mesh.position.y = 0.32 + f.h * bs * s * 0.48;
     });
-    fireLight.intensity = (2.3 + Math.sin(elapsed * 9) * 0.32) * (1 + fireBoost * 0.55) * TIMES[timeIdx].lamp + 0.4 + (sitting ? 0.6 : 0) + blackoutMix * 3.2;
+    fireLight.intensity = ((2.3 + Math.sin(elapsed * 9) * 0.32) * (1 + fireBoost * 0.55) * TIMES[timeIdx].lamp + 0.4 + (sitting ? 0.6 : 0) + blackoutMix * 3.2) * (superFireK > 1 ? 1.6 : 1);
 
     // 불멍 중 모닥불 불똥 파티클
     if (sitting) {
@@ -4918,7 +5823,7 @@
     if (entered && !photoMode && !sitting && knockSelfT <= 0 && mag > 0.08) {
       isMoving = true;
       isSprinting = sprintKey || mag > 0.985;
-      const sp = isSprinting ? 8.2 : 5.8;
+      const sp = (isSprinting ? 8.2 : 5.8) * buffMul("speed"); // v6.5: 💨 속도 +15% 버프
       const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
       const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
       const mx = (rx * ix - fx * iy) * sp;
@@ -5430,6 +6335,35 @@
     }
     maxInto("sitCount", num(v4.sitCount));
     maxInto("betCount", num(v4.betCount));
+    // v6.5: 변종 도감(합집합) · 변종 마일스톤 · 미끼/소모품(최대값) · 하이라이트 복원
+    if (v4.variantDex && typeof v4.variantDex === "object") {
+      Object.keys(v4.variantDex).forEach(function (fid) {
+        if (!fishById(fid)) return;
+        const src = v4.variantDex[fid];
+        if (!src || typeof src !== "object") return;
+        if (!progress.variantDex[fid]) progress.variantDex[fid] = {};
+        FISH_VARIANTS.forEach(function (v) { if (src[v.id]) progress.variantDex[fid][v.id] = true; });
+      });
+    }
+    if (Array.isArray(v4.variantMilestones)) {
+      v4.variantMilestones.forEach(function (n) {
+        const p2 = Math.floor(Number(n) || 0);
+        if (p2 > 0 && progress.variantMilestones.indexOf(p2) < 0) progress.variantMilestones.push(p2);
+      });
+    }
+    if (v4.bait && typeof v4.bait === "object") {
+      ["worm", "shrimp", "golden"].forEach(function (k) { const n2 = num(v4.bait[k]); if (n2 !== null && n2 > (progress.bait[k] || 0)) progress.bait[k] = Math.floor(n2); });
+    }
+    if (v4.items && typeof v4.items === "object") {
+      ["firework", "superwood"].forEach(function (k) { const n2 = num(v4.items[k]); if (n2 !== null && n2 > (progress.items[k] || 0)) progress.items[k] = Math.floor(n2); });
+    }
+    if (v4.bestCatch && typeof v4.bestCatch === "object" && fishById(v4.bestCatch.fishId)) {
+      const bs = Number(v4.bestCatch.size) || 0;
+      if (!progress.bestCatch || bs > (progress.bestCatch.size || 0)) progress.bestCatch = Object.assign({}, v4.bestCatch);
+    }
+    if (v4.firstDiscovery && typeof v4.firstDiscovery === "object" && fishById(v4.firstDiscovery.fishId) && !progress.firstDiscovery) {
+      progress.firstDiscovery = Object.assign({}, v4.firstDiscovery);
+    }
     // 양 프로필(외형) 복원 — 닉네임은 내 입장 닉네임 유지
     const profKeys = ["woolIdx", "faceToneIdx", "hornHat", "glasses", "neck", "face", "accentIdx"];
     const hasLook = profKeys.some(function (k) { return prof[k] !== undefined; });
@@ -5452,6 +6386,7 @@
     updateTeamHUD();
     if (profChanged) renderCustomizerUI();
     checkDexMilestones(true);
+    checkVariantMilestones(true);
     checkTitles(true);
     refreshPlayerModel();
     refreshOwnLabelText();
@@ -5514,7 +6449,12 @@
         yardItems: progress.yardItems.slice(),
         collection: JSON.parse(JSON.stringify(progress.collection || {})),
         chopBest: progress.chopBest || 0,
-        quizCorrect: progress.quizCorrect || 0
+        quizCorrect: progress.quizCorrect || 0,
+        // v6.5: 머리 위 버프 표시(친구 화면 동기화) + 특제 장작/XP2배 상태
+        buffs: activeBuffs().map(function (b) { return { type: b.type, icon: b.icon, endsAt: b.endsAt }; }),
+        superFire: isSuperFireActive(),
+        xp2x: isXp2xActive(),
+        variantDex: JSON.parse(JSON.stringify(progress.variantDex || {}))
       };
     },
     scene: scene,
@@ -5580,6 +6520,10 @@
     formatDisplayName: formatDisplayName,
     applyRemoteFever: applyRemoteFever,
     applyRemoteEmote: applyRemoteEmote,
+    // ---- v6.5 realtime hooks ----
+    applyRemoteFirework: applyRemoteFirework,
+    applyRemoteSuperfire: applyRemoteSuperfire,
+    renderBuffTag: renderBuffTag,
     pushRemoteSystem: function (text) {
       const t = String(text || "").trim().slice(0, 80);
       if (!t) return;
@@ -5637,7 +6581,77 @@
     setSelectedTitle: setSelectedTitle,
     checkTitles: checkTitles,
     formatDisplayName: formatDisplayName,
-    checkDexMilestones: checkDexMilestones
+    checkDexMilestones: checkDexMilestones,
+    // ---- v6.5 hooks ----
+    FISH_VARIANTS: FISH_VARIANTS,
+    FISH_POINTS: FISH_POINTS,
+    BAITS: BAITS,
+    CONSUMABLES: CONSUMABLES,
+    VARIANT_MILESTONES: VARIANT_MILESTONES,
+    FISH_DEX_TOTAL: FISH_DEX_TOTAL,
+    BUFF_DEFS: BUFF_DEFS,
+    BUFF_DURATION_MS: BUFF_DURATION_MS,
+    variantById: variantById,
+    isVariantCollected: isVariantCollected,
+    variantCollectedCount: variantCollectedCount,
+    variantPct: variantPct,
+    rollFishVariant: rollFishVariant,
+    computeVariantWeights: computeVariantWeights,
+    pointMulFor: pointMulFor,
+    computeFishWeights: computeFishWeights,
+    fishWaitRange: fishWaitRange,
+    setFishPoint: setFishPoint,
+    getFishPoint: function () { return fishPoint; },
+    selectBait: selectBait,
+    getSelectedBait: function () { return selectedBait; },
+    buyConsumable: buyConsumable,
+    useConsumable: useConsumable,
+    launchFirework: launchFirework,
+    useSuperwood: useSuperwood,
+    applyRemoteFirework: applyRemoteFirework,
+    applyRemoteSuperfire: applyRemoteSuperfire,
+    settleLastCatch: settleLastCatch,
+    getLastFishCatch: function () { return lastFishCatch; },
+    showFishResultCard: showFishResultCard,
+    toggleCodexUnowned: toggleCodexUnowned,
+    getCodexUnownedOnly: function () { return codexUnownedOnly; },
+    showCodexVariantTip: showCodexVariantTip,
+    getCodexVariantTip: function () { return codexVariantTipText; },
+    checkVariantMilestones: checkVariantMilestones,
+    applyBuff: applyBuff,
+    isBuffActive: isBuffActive,
+    activeBuffs: activeBuffs,
+    buffMul: buffMul,
+    setBuffClock: function (ms) { buffClockOverride = (ms === null || ms === undefined) ? null : ms; },
+    buffNow: buffNow,
+    fmtMMSS: fmtMMSS,
+    isSuperFireActive: isSuperFireActive,
+    isXp2xActive: isXp2xActive,
+    grantXP: grantXP,
+    getXp2xBanner: function () {
+      const el = document.getElementById("xp2x-banner");
+      return { hidden: el.classList.contains("hidden"), time: document.getElementById("xp2x-time").textContent };
+    },
+    getSuperFireState: function () {
+      return { superFireActive: isSuperFireActive(), xp2xActive: isXp2xActive(), superFireUntil: superFireUntil, xp2xUntil: xp2xUntil, flameScale: flames[0].mesh.scale.x, flameMul: isSuperFireActive() ? 2 : 1 };
+    },
+    getFireworkState: function () {
+      return { shows: fireworkShows.length, shots: fireworkShots, items: progress.items.firework };
+    },
+    getSoundState: function () {
+      return { enabled: soundEnabled, ctxCreated: soundStats.ctxCreated, tones: soundStats.tones, lastChopFreq: soundStats.lastChopFreq, stats: Object.assign({}, soundStats) };
+    },
+    sfx: sfx,
+    toggleSound: toggleSound,
+    setSoundEnabled: function (v) { return toggleSound(!!v); },
+    ensureAudioContext: ensureAudioContext,
+    renderCustomizerUI: renderCustomizerUI,
+    updateHUD: updateHUD,
+    renderShop: renderShop,
+    renderCodex: renderCodex,
+    openShop: function () { renderShop(); openModal("shop-modal"); },
+    openFish: function () { updateFishUI(); resetFishState(); openModal("fish-modal"); },
+    openCodex: openCodex
   };
 
   // ---- Init ----
@@ -5648,9 +6662,13 @@
   applyOwnLabelTeam();
   applyTimeMode();
   checkDexMilestones(true);
+  checkVariantMilestones(true);
   checkTitles(true);
   refreshOwnLabelText();
   updateFishUI();
+  updateXp2xBanner();
+  updateOwnBuffLabel();
+  refreshFirePanelSuperwoodBtn();
   if (chatText) pushLastChat("me", myChatName(), chatText, true);
   renderChatHistory();
   updateChatBadge();
