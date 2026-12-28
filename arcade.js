@@ -1355,7 +1355,7 @@
   }
 
   window.Arcade = {
-    VERSION: "7.0",
+    VERSION: "7.1",
     GAMES: GAME_IDS,
     GAME_UI: GAME_UI,
     init: init,

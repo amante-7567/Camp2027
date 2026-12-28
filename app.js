@@ -2900,6 +2900,12 @@
     B: { team: "B", x: (FENCE_HALF_X + 2.2), z: PITCH_Z - 1.2, r: 1.25 }
   };
   const trainCenter = { x: 19.5, z: 12.0 };
+  // v7.1: 🕹️ 미니게임 허브 3D 부스 — 중앙 모닥불 북쪽 · 텐트 1/2/3동 마당 사이의 빈 잔디광장
+  //   기존 시설(모닥불·텐트 5동·축구장·연못·장작더미·게시판·훈련장·서쪽 정원·소나무)과 겹침 0
+  const arcadeHubSpot = { x: -4.0, z: -9.0 };
+  const ARCADE_HUB_INTERACT_RADIUS = 4.5;
+  const ARCADE_HUB_DECK_HALF_W = 2.2;
+  const ARCADE_HUB_DECK_HALF_D = 1.75;
 
   // =========================================================
   // 13. 5 Personal Yards + Tents + Level Labels (Sprite)
@@ -3788,6 +3794,282 @@
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0x3b4048, metalness: 0.4, roughness: 0.5 }));
   plate.position.set(16.4, 0.06, 12.6); scene.add(plate);
 
+  // =========================================================
+  // 7-B. v7.1: 🕹️ 미니게임 허브 3D 부스 (북쪽 중앙 잔디광장)
+  //   - 작은 나무 데크 + 네 기둥 레트로 캐노피 + 3D 간판 스프라이트 `🕹️ 미니게임 허브`
+  //   - 로우폴리 레트로 오락기 3대(각기 다른 스크린·버튼·네온 포인트) + 페넌트/전구 장식
+  //   - 낮에는 아기자기, 밤·정전에는 네온 라이트/발광 스크린/바닥 글로우 강조
+  // =========================================================
+  const arcadeHubGroup = new THREE.Group();
+  arcadeHubGroup.name = "arcade-hub";
+  arcadeHubGroup.position.set(arcadeHubSpot.x, 0, arcadeHubSpot.z);
+  arcadeHubGroup.rotation.y = Math.atan2(-arcadeHubSpot.x, -arcadeHubSpot.z); // 정면(+z)이 모닥불/중앙을 바라봄
+  arcadeHubGroup.userData.arcadeHubClick = true;
+  scene.add(arcadeHubGroup);
+
+  // (1) 작은 나무 데크 바닥
+  const arcadeHubDeck = new THREE.Group();
+  arcadeHubDeck.name = "arcade-hub-deck";
+  arcadeHubDeck.userData.arcadeHubClick = true;
+  const deckBase = new THREE.Mesh(new THREE.BoxGeometry(ARCADE_HUB_DECK_HALF_W * 2, 0.16, ARCADE_HUB_DECK_HALF_D * 2), darkWoodMat);
+  deckBase.position.y = 0.08; deckBase.receiveShadow = true; deckBase.castShadow = true;
+  deckBase.name = "arcade-hub-deck-base"; deckBase.userData.arcadeHubClick = true;
+  arcadeHubDeck.add(deckBase);
+  const arcadePlankMat = new THREE.MeshStandardMaterial({ color: 0xb8895a, roughness: 0.86 });
+  sharedMats.push(arcadePlankMat);
+  for (let i = 0; i < 8; i++) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(ARCADE_HUB_DECK_HALF_W * 2 - 0.24, 0.05, 0.36), i % 2 === 0 ? woodMat : arcadePlankMat);
+    plank.position.set(0, 0.185, -ARCADE_HUB_DECK_HALF_D + 0.32 + i * ((ARCADE_HUB_DECK_HALF_D * 2 - 0.64) / 7));
+    plank.receiveShadow = true;
+    plank.name = "arcade-hub-plank"; plank.userData.arcadeHubClick = true;
+    arcadeHubDeck.add(plank);
+  }
+  arcadeHubGroup.add(arcadeHubDeck);
+
+  // 데크 위 은은한 네온 바닥 글로우 (밤·정전에 opacity 상승)
+  const arcadeGlowMat = new THREE.MeshBasicMaterial({ color: 0x9b7bff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+  const arcadeGlow = new THREE.Mesh(new THREE.RingGeometry(0.55, 2.02, 32), arcadeGlowMat);
+  arcadeGlow.rotation.x = -Math.PI / 2; arcadeGlow.position.y = 0.222;
+  arcadeGlow.name = "arcade-hub-floor-glow"; arcadeGlow.userData.arcadeHubClick = true;
+  arcadeHubGroup.add(arcadeGlow);
+
+  // (2) 네 기둥 + 레트로 아케이드 캐노피 지붕
+  const arcadeHubRoof = new THREE.Group();
+  arcadeHubRoof.name = "arcade-hub-roof";
+  arcadeHubRoof.userData.arcadeHubClick = true;
+  [[-1.95, -1.5], [1.95, -1.5], [-1.95, 1.5], [1.95, 1.5]].forEach(function (p) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.7, 7), darkWoodMat);
+    post.position.set(p[0], 1.35, p[1]); post.castShadow = true;
+    post.name = "arcade-hub-post"; post.userData.arcadeHubClick = true;
+    arcadeHubRoof.add(post);
+  });
+  const roofBase = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.16, 3.7), new THREE.MeshStandardMaterial({ color: 0x5b3f8c, roughness: 0.75 }));
+  roofBase.position.y = 2.82; roofBase.castShadow = true;
+  roofBase.name = "arcade-hub-canopy"; roofBase.userData.arcadeHubClick = true;
+  arcadeHubRoof.add(roofBase);
+  // 앞쪽 스트라이프 어닝 (핑크/크림)
+  for (let i = 0; i < 8; i++) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.95), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xff5fd2 : 0xfff1d6, roughness: 0.8 }));
+    stripe.position.set(-1.925 + i * 0.55, 2.8, 2.05);
+    stripe.rotation.x = 0.26;
+    stripe.name = "arcade-hub-stripe"; stripe.userData.arcadeHubClick = true;
+    arcadeHubRoof.add(stripe);
+  }
+  arcadeHubGroup.add(arcadeHubRoof);
+
+  // (3) 낮 아기자기한 페넌트 깃발 + 가랜드 전구
+  const arcadeHubPennants = [];
+  const arcadePennantCols = [0xff6b8a, 0xffd166, 0x4de3ff, 0xa3ff5a, 0xc084fc, 0xff9f43];
+  for (let i = 0; i < 9; i++) {
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 3), new THREE.MeshBasicMaterial({ color: arcadePennantCols[i % arcadePennantCols.length], side: THREE.DoubleSide }));
+    fl.rotation.z = Math.PI; // 뾰족한 끝 아래로
+    fl.rotation.y = Math.PI / 2;
+    fl.position.set(-1.6 + i * 0.4, 2.42 - Math.abs(i - 4) * 0.035, 1.66);
+    fl.name = "arcade-hub-pennant"; fl.userData.arcadeHubClick = true;
+    arcadeHubGroup.add(fl);
+    arcadeHubPennants.push(fl);
+  }
+  const arcadeHubBulbs = [];
+  const arcadeBulbCols = [0xffe066, 0xff7ad9, 0x4de3ff, 0xa3ff5a];
+  for (let i = 0; i < 7; i++) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: arcadeBulbCols[i % arcadeBulbCols.length] }));
+    bulb.position.set(-1.8 + i * 0.6, 2.6, 1.74);
+    bulb.name = "arcade-hub-bulb"; bulb.userData.arcadeHubClick = true;
+    arcadeHubGroup.add(bulb);
+    arcadeHubBulbs.push(bulb);
+  }
+
+  // (4) 귀여운 로우폴리 레트로 오락기 3대 (각기 다른 컬러 스크린·버튼·발광 포인트)
+  const arcadeHubMachines = [];
+  const arcadeHubScreens = [];
+  const arcadeHubNeonMats = [];
+  const arcadeHubColliders = [];
+  const ARCADE_MACHINE_DEFS = [
+    { body: 0x7c4dff, screen: 0x4de3ff, accent: 0xff5fd2, x: -1.2, rot: 0.10 },
+    { body: 0xff7a6b, screen: 0xff5fd2, accent: 0xffe066, x: 0.0, rot: 0 },
+    { body: 0x2bb6a3, screen: 0xa3ff5a, accent: 0x4de3ff, x: 1.2, rot: -0.10 }
+  ];
+  function makeArcadeMachine(def, idx) {
+    const g = new THREE.Group();
+    const n = idx + 1;
+    g.name = "arcade-hub-machine-" + n;
+    g.userData.arcadeHubClick = true;
+    g.userData.machineIndex = n;
+    g.userData.screenHex = def.screen;
+    g.userData.accentHex = def.accent;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: def.body, roughness: 0.55, metalness: 0.15 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.0, 0.6), bodyMat);
+    body.position.set(0, 0.5, 0); body.castShadow = true; body.name = "arcade-hub-body"; body.userData.arcadeHubClick = true;
+    g.add(body);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.68, 0.46), bodyMat);
+    upper.position.set(0, 1.33, -0.02); upper.castShadow = true; upper.name = "arcade-hub-body"; upper.userData.arcadeHubClick = true;
+    g.add(upper);
+    // 스크린 베젤 + 발광 스크린
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.46, 0.06), new THREE.MeshStandardMaterial({ color: 0x14121f, roughness: 0.5 }));
+    bezel.position.set(0, 1.36, 0.22); bezel.name = "arcade-hub-bezel"; bezel.userData.arcadeHubClick = true;
+    g.add(bezel);
+    const screenMat = new THREE.MeshBasicMaterial({ color: def.screen });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.36), screenMat);
+    screen.position.set(0, 1.36, 0.255); screen.name = "arcade-hub-screen-" + n; screen.userData.arcadeHubClick = true;
+    g.add(screen);
+    arcadeHubScreens.push(screen);
+    for (let k = 0; k < 3; k++) {
+      const px = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.07), new THREE.MeshBasicMaterial({ color: k === 1 ? 0xffffff : def.accent }));
+      px.position.set(-0.14 + k * 0.14, 1.38 + (k === 1 ? 0.06 : 0), 0.259);
+      px.name = "arcade-hub-screen-pixel"; px.userData.arcadeHubClick = true;
+      g.add(px);
+    }
+    // 상단 마퀴 간판 (발광)
+    const marqueeMat = new THREE.MeshBasicMaterial({ color: def.accent });
+    const marquee = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.18, 0.1), marqueeMat);
+    marquee.position.set(0, 1.76, 0.2); marquee.name = "arcade-hub-marquee-" + n; marquee.userData.arcadeHubClick = true;
+    g.add(marquee);
+    arcadeHubNeonMats.push(marqueeMat);
+    // 컨트롤 패널 + 버튼 3개 + 조이스틱
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.09, 0.34), new THREE.MeshStandardMaterial({ color: 0x24213a, roughness: 0.6 }));
+    panel.position.set(0, 0.99, 0.38); panel.name = "arcade-hub-panel"; panel.userData.arcadeHubClick = true;
+    g.add(panel);
+    [0xff4d5a, 0xffd166, 0x4de3ff].forEach(function (c, k) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: c }));
+      btn.position.set(-0.08 + k * 0.14, 1.055, 0.42); btn.name = "arcade-hub-button"; btn.userData.arcadeHubClick = true;
+      g.add(btn);
+    });
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.16, 6), new THREE.MeshStandardMaterial({ color: 0x111018 }));
+    stick.position.set(-0.27, 1.09, 0.42); stick.name = "arcade-hub-joystick"; stick.userData.arcadeHubClick = true;
+    g.add(stick);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4d5a }));
+    knob.position.set(-0.27, 1.18, 0.42); knob.name = "arcade-hub-joystick"; knob.userData.arcadeHubClick = true;
+    g.add(knob);
+    // 사이드 네온 스트립 2개
+    [-0.405, 0.405].forEach(function (sx) {
+      const stripMat = new THREE.MeshBasicMaterial({ color: def.accent });
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.05, 0.05), stripMat);
+      strip.position.set(sx, 0.72, 0.26); strip.name = "arcade-hub-neon-strip"; strip.userData.arcadeHubClick = true;
+      g.add(strip);
+      arcadeHubNeonMats.push(stripMat);
+    });
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x1a1730, roughness: 0.7 }));
+    foot.position.y = 0.025; foot.name = "arcade-hub-machine-foot"; foot.userData.arcadeHubClick = true;
+    g.add(foot);
+    return g;
+  }
+  ARCADE_MACHINE_DEFS.forEach(function (def, idx) {
+    const m = makeArcadeMachine(def, idx);
+    m.position.set(def.x, 0.21, 0.35);
+    m.rotation.y = def.rot;
+    arcadeHubGroup.add(m);
+    arcadeHubMachines.push(m);
+  });
+  // 오락기 본체만 가볍게 막는 작은 콜라이더 (데크 가장자리·기둥은 막지 않아 끼임 없음)
+  arcadeHubGroup.updateMatrixWorld(true);
+  const arcadeHubTmpV = new THREE.Vector3();
+  arcadeHubMachines.forEach(function (m) {
+    m.getWorldPosition(arcadeHubTmpV);
+    const col = { x: arcadeHubTmpV.x, z: arcadeHubTmpV.z, r: 0.42, arcadeHub: true };
+    arcadeHubColliders.push(col);
+    colliders.push(col);
+  });
+
+  // (5) 상단 3D 간판 스프라이트 `🕹️ 미니게임 허브` (멀리서도 잘 보이게)
+  function drawArcadeHubSign(sp) {
+    const canvas = sp.userData.canvas;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(16, 14, 34, 0.93)";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 44); ctx.fill();
+    ctx.lineWidth = 10; ctx.strokeStyle = "#4de3ff";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 44); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = "#ff5fd2";
+    roundRect(ctx, 22, 22, W - 44, H - 44, 34); ctx.stroke();
+    [54, W - 54].forEach(function (cx) {
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath(); ctx.arc(cx, H / 2, 11, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    let fs = 78;
+    do {
+      ctx.font = "900 " + fs + "px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Color Emoji', sans-serif";
+      fs -= 2;
+    } while (ctx.measureText(sp.userData.text).width > W - 140 && fs > 30);
+    ctx.fillStyle = "#fff8ee";
+    ctx.fillText(sp.userData.text, W / 2, H / 2 + 4);
+    sp.userData.tex.needsUpdate = true;
+  }
+  function makeArcadeHubSign() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768; canvas.height = 192;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.name = "arcade-hub-sign";
+    sp.userData.arcadeHubClick = true;
+    sp.userData.text = "🕹️ 미니게임 허브";
+    sp.userData.canvas = canvas;
+    sp.userData.tex = tex;
+    drawArcadeHubSign(sp);
+    sp.scale.set(6.4, 1.6, 1);
+    sp.position.set(0, 4.05, 0);
+    sp.renderOrder = 32;
+    return sp;
+  }
+  const arcadeHubSign = makeArcadeHubSign();
+  arcadeHubGroup.add(arcadeHubSign);
+
+  // (6) 은은한 네온 포인트 라이트 (낮 0.5 → 밤 2.1 → 정전 2.7)
+  const arcadeNeonLight = new THREE.PointLight(0xa78bfa, 0.6, 13, 1.6);
+  arcadeNeonLight.position.set(arcadeHubSpot.x, 2.7, arcadeHubSpot.z);
+  arcadeNeonLight.name = "arcade-hub-neon-light";
+  scene.add(arcadeNeonLight);
+  let arcadeHubNightK = 0;
+  let arcadeHubNeonK = 0;
+  function updateArcadeHubNeon(elapsed) {
+    const t = TIMES[timeIdx] || TIMES[0];
+    const nightK = clamp((t.lamp - 0.18) / 0.82, 0, 1); // 낮 0 · 노을 0.76 · 밤 1
+    const k = Math.max(nightK, blackoutMix); // 정전 중에는 밤이 아니어도 네온 발광 유지
+    const pulse = 0.9 + 0.1 * Math.sin(elapsed * 2.8);
+    arcadeNeonLight.intensity = (0.5 + 1.6 * k + 0.6 * blackoutMix) * pulse;
+    arcadeNeonLight.color.setHex(k > 0.5 ? 0xc084fc : 0xa78bfa);
+    arcadeGlowMat.opacity = Math.min(0.85, 0.16 + 0.44 * k);
+    for (let i = 0; i < arcadeHubBulbs.length; i++) {
+      arcadeHubBulbs[i].scale.setScalar(1 + k * (0.16 + 0.12 * Math.sin(elapsed * 3.4 + i * 0.9)));
+    }
+    arcadeHubNightK = nightK;
+    arcadeHubNeonK = k;
+  }
+
+  // (7) 허브 열기 — 근접 컨텍스트 버튼 · 3D 부스 클릭/터치 공용
+  function openArcadeHubFromWorld() {
+    if (!entered || photoMode) return false;
+    if (window.Arcade && typeof window.Arcade.openHub === "function") {
+      try { window.Arcade.openHub(); return true; } catch (err) {}
+    }
+    return false;
+  }
+  const arcadeHubRaycaster = new THREE.Raycaster();
+  const arcadeHubNdc = new THREE.Vector2();
+  function tryOpenArcadeHubFromPointer(clientX, clientY) {
+    if (!entered || photoMode) return false;
+    const am = document.getElementById("arcade-modal");
+    if (am && !am.classList.contains("hidden")) return false;
+    const w = window.innerWidth || 1, h = window.innerHeight || 1;
+    arcadeHubNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
+    camera.updateMatrixWorld(true);
+    scene.updateMatrixWorld(true);
+    arcadeHubRaycaster.setFromCamera(arcadeHubNdc, camera);
+    const hits = arcadeHubRaycaster.intersectObject(arcadeHubGroup, true);
+    for (let i = 0; i < hits.length; i++) {
+      let cur = hits[i].object, clickable = false;
+      while (cur) { if (cur.userData && cur.userData.arcadeHubClick) { clickable = true; break; } cur = cur.parent; }
+      if (clickable) return openArcadeHubFromWorld();
+    }
+    return false;
+  }
+
   // 8) Pine Trees (perimeter, avoids game zones)
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f633e, roughness: 0.9, flatShading: true });
   sharedMats.push(leafMat);
@@ -4387,12 +4669,19 @@
   // Pinch zoom + drag orbit via active pointers Map
   const pointers = new Map();
   let lastPinchDist = null;
+  // v7.1: 짧은 탭(드래그 아님)과 카메라 회전 드래그를 구분해 3D 미니게임 허브 부스 클릭 열기
+  let tapCandidate = null;
   renderer.domElement.addEventListener("pointerdown", function (e) {
     if (!entered) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
       const pts = Array.from(pointers.values());
       lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      tapCandidate = null; // 두 손가락 핀치는 탭 아님
+    } else if (pointers.size === 1) {
+      tapCandidate = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    } else {
+      tapCandidate = null;
     }
   });
   renderer.domElement.addEventListener("pointermove", function (e) {
@@ -4400,6 +4689,9 @@
     const prev = pointers.get(e.pointerId);
     const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (tapCandidate && tapCandidate.id === e.pointerId && !tapCandidate.moved) {
+      if (Math.hypot(e.clientX - tapCandidate.x, e.clientY - tapCandidate.y) > 7) tapCandidate.moved = true;
+    }
     if (pointers.size === 2) {
       const pts = Array.from(pointers.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -4424,8 +4716,17 @@
     pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinchDist = null;
   }
-  renderer.domElement.addEventListener("pointerup", dropPtr);
-  renderer.domElement.addEventListener("pointercancel", dropPtr);
+  renderer.domElement.addEventListener("pointerup", function (e) {
+    const tap = tapCandidate;
+    if (tap && tap.id === e.pointerId) tapCandidate = null;
+    const wasTap = !!tap && tap.id === e.pointerId && !tap.moved && pointers.size === 1;
+    dropPtr(e);
+    if (wasTap) tryOpenArcadeHubFromPointer(e.clientX, e.clientY);
+  });
+  renderer.domElement.addEventListener("pointercancel", function (e) {
+    if (tapCandidate && tapCandidate.id === e.pointerId) tapCandidate = null;
+    dropPtr(e);
+  });
   renderer.domElement.addEventListener("wheel", function (e) {
     if (photoMode) {
       if (photoView === "free") photoDist = clamp(photoDist + e.deltaY * 0.012, 4, 24);
@@ -5892,6 +6193,8 @@
       f.mesh.position.y = 0.32 + f.h * bs * s * 0.48;
     });
     fireLight.intensity = ((2.3 + Math.sin(elapsed * 9) * 0.32) * (1 + fireBoost * 0.55) * TIMES[timeIdx].lamp + 0.4 + (sitting ? 0.6 : 0) + blackoutMix * 3.2) * (superFireK > 1 ? 1.6 : 1);
+    // v7.1: 🕹️ 미니게임 허브 네온 발광 (낮 은은함 → 밤·정전 강조 → 정전 종료 시 자연 복구)
+    updateArcadeHubNeon(elapsed);
 
     // 불멍 중 모닥불 불똥 파티클
     if (sitting) {
@@ -6103,6 +6406,10 @@
       } else if (Math.hypot(npx - trainCenter.x, npz - trainCenter.z) < 4.2) {
         ctxText = "🥊 허수아비·샌드백 공격!";
         ctxAct = function () { doAttack(); };
+      } else if (Math.hypot(npx - arcadeHubSpot.x, npz - arcadeHubSpot.z) < ARCADE_HUB_INTERACT_RADIUS) {
+        // v7.1: 🕹️ 미니게임 허브 3D 부스 근접 컨텍스트 버튼
+        ctxText = "🕹️ 미니게임 허브";
+        ctxAct = function () { openArcadeHubFromWorld(); };
       }
       if (ctxAct) {
         if (contextBtn.textContent !== ctxText) contextBtn.textContent = ctxText;
@@ -7170,6 +7477,30 @@
       pushRemoteNote: pushRemoteNote,
       normalize: normalizeArcadeRecords,
       getRemoteArcade: function () { return JSON.parse(JSON.stringify(window.__REMOTE_ARCADE__ || {})); }
+    },
+    // ---- v7.1 hooks: 🕹️ 미니게임 허브 3D 부스 ----
+    arcadeHub: {
+      spot: function () { return { x: arcadeHubSpot.x, z: arcadeHubSpot.z, radius: ARCADE_HUB_INTERACT_RADIUS, deckHalfW: ARCADE_HUB_DECK_HALF_W, deckHalfD: ARCADE_HUB_DECK_HALF_D }; },
+      state: function () {
+        return {
+          nightK: arcadeHubNightK, neonK: arcadeHubNeonK,
+          neonLightIntensity: arcadeNeonLight.intensity, neonLightColorHex: arcadeNeonLight.color.getHex(),
+          glowOpacity: arcadeGlowMat.opacity,
+          machineCount: arcadeHubMachines.length, screenCount: arcadeHubScreens.length,
+          screenHexes: arcadeHubScreens.map(function (m) { return m.material.color.getHex(); }),
+          pennantCount: arcadeHubPennants.length, bulbCount: arcadeHubBulbs.length,
+          signText: arcadeHubSign.userData.text, signVisible: arcadeHubSign.visible,
+          neonStripCount: arcadeHubNeonMats.length,
+          colliders: arcadeHubColliders.map(function (c) { return { x: c.x, z: c.z, r: c.r }; })
+        };
+      },
+      group: function () { return arcadeHubGroup; },
+      machines: function () { return arcadeHubMachines; },
+      sign: function () { return arcadeHubSign; },
+      light: function () { return arcadeNeonLight; },
+      glow: function () { return arcadeGlow; },
+      openFromWorld: openArcadeHubFromWorld,
+      clickAt: tryOpenArcadeHubFromPointer
     }
   };
 
