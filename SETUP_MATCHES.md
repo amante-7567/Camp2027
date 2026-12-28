@@ -1,32 +1,17 @@
-# ⚽ 승부예측 일정 자동 갱신 가이드 (v8.0 · football-data.org 무료 API + GitHub Actions)
+# ⚽ 승부예측 일정 자동 갱신 가이드 (v8.1 · ESPN 키리스 공개 API + GitHub Actions)
 
 승부예측은 루트의 **`matches.json`** 파일을 읽어 경기 카드를 보여 줍니다.
-배포 직후에는 기본 **샘플 일정**(`"source": "sample"` — 화면에 `샘플 일정` 배지 표시)이 들어 있어서
-API 키 없이도 예측·배당·정산을 바로 체험할 수 있어요.
+v8.1부터는 **API 키가 전혀 필요 없습니다** — ESPN 공개 API에서 2026-27 EPL(`eng.1`) · 라리가(`esp.1`)의
+**실제 순위표(1~20위)와 예정/최근 종료 경기**를 바로 받아 `matches.json`(`"source": "espn"`)에 채워 두었고,
+화면에는 **`실시간 일정 (ESPN)`** 배지가 표시됩니다. (샘플 `"source": "sample"` 이면 `샘플 일정` 배지)
 
-실제 EPL · 라리가 순위와 일정으로 자동 갱신하려면 아래 4단계만 따라 하면 됩니다.
-(모두 무료 · CORS 걱정 없음 — GitHub Actions 서버에서 스크립트가 대신 받아 `matches.json`에 커밋합니다.)
+> GitHub Actions(서버)가 2시간마다 `node scripts/fetch-matches.mjs` 를 실행해 `matches.json` 을 자동 갱신·커밋합니다.
+> **Secret 등록은 필요 없습니다!**
 
 ---
 
-## 1단계: football-data.org 무료 가입 & API 키 발급
-1. https://www.football-data.org/ 접속 → **Get a free API token** 클릭
-2. 이메일 주소만 입력하면 가입 완료(무료 티어: EPL(PL) · 라리가(PD) 포함 12개 리그 · 분당 10회 제한)
-3. 받은 메일함에서 확인 링크를 누르면 **API Token** 이 발급됩니다 (예: `a1b2c3d4e5f6...` 32자리)
-4. 키는 비밀번호처럼 보관하세요. (코드·저장소에 직접 적지 않고 아래 Secret에만 넣습니다)
-
-> 무료 티어는 분당 10회 / 하루 100회 정도의 요청 한도가 있습니다.
-> 이 워크플로는 2시간마다 4회 요청(PL·PD 각각 순위+경기)만 사용하므로 한도 안에서 충분합니다.
-
-## 2단계: GitHub 저장소에 Secret 등록
-1. 코드를 올린 GitHub 저장소 페이지로 이동
-2. 상단 **Settings** → 왼쪽 **Secrets and variables** → **Actions** 클릭
-3. **New repository secret** 버튼 클릭
-4. 이름(Name): **`FOOTBALL_DATA_API_KEY`** (정확히 이 이름!)
-5. 값(Secret): 1단계에서 받은 API Token 붙여넣기 → **Add secret**
-
-## 3단계: 저장소 파일 배치 확인
-zip(`campsite-3d-v8.zip`)을 풀어 나온 파일을 저장소 루트에 올리면 아래 구조가 됩니다.
+## 1단계: 저장소 파일 배치 확인
+zip(`campsite-3d-v8.1.zip`)을 풀어 나온 파일을 저장소 루트에 올리면 아래 구조가 됩니다.
 
 ```
 index.html · style.css · app.js · arcade.js · predictions.js · lotto.js · multiplayer.js · config.js
@@ -41,34 +26,55 @@ scripts/fetch-matches.mjs
 - `scripts/fetch-matches.mjs` 와 `.github/workflows/update-matches.yml` 이 있어야 자동 갱신이 동작합니다.
   (웹사이트 실행 자체에는 필요 없고, 자동 갱신에만 필요합니다.)
 
-## 4단계: 첫 실행하기
+## 2단계: 첫 실행하기 (선택 — 이미 실제 일정이 들어 있어요)
 1. 저장소 상단 **Actions** 탭 클릭
-2. 왼쪽 목록에서 **Update matches.json (EPL · LaLiga)** 선택
+2. 왼쪽 목록에서 **Update matches.json (EPL · LaLiga · ESPN keyless)** 선택
 3. 오른쪽 **Run workflow** 버튼 → **Run workflow** 한 번 더 클릭 (수동 실행)
-4. 1~2분 뒤 초록색 체크가 뜨면 성공! 저장소의 `matches.json`이 실제 일정으로 바뀌고,
-   `source`가 `"football-data.org"`로, 화면의 `샘플 일정` 배지가 사라집니다.
+4. 1~2분 뒤 초록색 체크가 뜨면 성공! 저장소의 `matches.json` 이 최신 실제 일정으로 바뀝니다.
 5. 이후로는 **2시간마다 자동 실행**되고, 내용이 바뀐 경우에만 자동 커밋·푸시됩니다.
    (`git push` 권한 오류가 나면 Settings → Actions → General → Workflow permissions 에서
    **Read and write permissions** 를 선택하세요. 워크플로 파일에 `permissions: contents: write` 도 들어 있습니다.)
+
+## ESPN 공개 API (키 불필요)
+- EPL 순위: `https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings`
+- 라리가 순위: `https://site.api.espn.com/apis/v2/sports/soccer/esp.1/standings`
+- EPL 경기: `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=YYYYMMDD`
+- 라리가 경기: `https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=YYYYMMDD`
+- 오늘(KST) 기준 **-7일 ~ +14일**을 하루씩 조회합니다.
+  (ESPN scoreboard 는 `dates=YYYYMMDD-YYYYMMDD` 범위 질의를 HTTP 400 으로 거부해서, 하루씩 요청해 합칩니다.)
+- 리그마다 **다가오는 4경기(가까운 순 · `SCHEDULED`/`IN_PLAY`) + 최근 종료 4경기(`FINISHED`, 최신순)** 를 `matches.json` 에 담습니다.
+- 팀 한글명은 스크립트 안 `TEAM_KO` 표(2026-27 EPL·라리가 20팀씩 — 승격팀 Ipswich·Coventry·Hull City·Málaga·Racing Santander·Deportivo 포함)로 바꾸고,
+  표에 없는 팀은 ESPN `displayName`/`shortDisplayName` 그대로 표시합니다.
 
 ---
 
 ## 로컬에서 직접 실행 / 문제 해결
 ```bash
-# Node.js 18 이상 필요
-FOOTBALL_DATA_API_KEY=발급받은키 node scripts/fetch-matches.mjs
-# → 루트의 matches.json 갱신 (변경 없으면 그대로)
+# Node.js 18 이상 필요 · API 키 없이 바로 실행!
+node scripts/fetch-matches.mjs
+# → 루트의 matches.json 갱신 (순위·일정이 그대로면 updatedAt 유지 = "변경 없음")
 
 # 다른 경로에 저장
-FOOTBALL_DATA_API_KEY=발급받은키 node scripts/fetch-matches.mjs --out /tmp/matches.json
+node scripts/fetch-matches.mjs --out /tmp/matches.json
+
+# 기준 시각 고정 (테스트용)
+node scripts/fetch-matches.mjs --now 2026-12-28T12:00:00Z --quiet
 ```
-- `HTTP 403` / `401` : Secret 이름이 `FOOTBALL_DATA_API_KEY` 인지, 키 앞뒤 공백이 없는지 확인하세요.
-- `HTTP 429` : 무료 한도(분당 10회) 초과 — 잠시 뒤 수동 실행하세요.
-- `matches.json` 이 바뀌지 않음 : 주말/주중에 경기가 없거나 이미 최신이면 정상입니다.
+- `matches.json` 이 바뀌지 않음 : 순위·일정이 그대로면 정상입니다. (다음 경기까지 기다리면 됩니다)
+- ESPN 응답 실패(HTTP 4xx/5xx · 네트워크 차단) : 잠시 뒤 다시 실행하세요. 스크립트는 일부 날짜가 비어도 나머지로 계속 진행합니다.
 - API 키 없이도 친구들과 놀고 싶다면: 앱 안 **⚽ 승부예측 → 🛠️ 관리** 탭에서
   경기를 직접 추가하고 결과(`홈 승`/`무`/`원정 승`)를 수동 입력할 수 있습니다(로컬 + `camp_state.manual_matches` 연동).
 
-## 배당 규칙 (순위 기반 차등)
+## (선택) 레거시 보조 — football-data.org 무료 API
+ESPN 대신 예전처럼 football-data.org v4 를 쓰고 싶을 때만:
+1. https://www.football-data.org/ 에서 무료 API Token 발급
+2. GitHub 저장소 **Settings → Secrets and variables → Actions → New repository secret** 에
+   이름 **`FOOTBALL_DATA_API_KEY`** 로 값 등록
+3. 워크플로 실행 명령을 `node scripts/fetch-matches.mjs --source football-data` 로 바꾸고 실행
+   (로컬: `FOOTBALL_DATA_API_KEY=키 node scripts/fetch-matches.mjs --source football-data`)
+- 기본 소스는 언제나 ESPN(키리스)이며, `--source football-data` + 키를 명시한 경우에만 football-data.org 응답을 변환합니다.
+
+## 배당 규칙 (순위 기반 차등 — v8.0과 100% 동일)
 `gap = awayRank - homeRank` (양수면 홈팀이 더 높은 순위 = 강팀), 순위가 없으면 기본 10위.
 
 | 상황 | 홈 승 | 무 | 원정 승 |

@@ -1,5 +1,5 @@
 /* =========================================================
- * 우리만의 3D 캠핑장 아지트 v8.0 · ⚽ 승부예측 (predictions.js)
+ * 우리만의 3D 캠핑장 아지트 v8.1 · ⚽ 승부예측 (predictions.js)
  *   - EPL(프리미어리그) · 라리가 1부 순위 기반 차등 배당
  *   - 경기 시작 10분 전 자동 마감 · 무료(0) / 20 / 50 / 100 / 200 / 🔥 올인(최대 1,000코인) 베팅
  *   - 100코인 이상·올인은 인라인 확인 팝업("정말 N코인을 걸까요? 실패 시 전액 소멸!")으로 오터치 방지
@@ -7,7 +7,10 @@
  *   - 친구 분포(승 N · 무 N · 패 N) · 랭킹(적중 수·적중률·획득 코인·연승) · 칭호 [🔮 축구 도사]
  *   - 🛠️ 관리 탭: 수동 경기 추가 · 결과 입력(로컬 + camp_state.manual_matches)
  *   - Supabase 신규 테이블(camp_match_picks) 미적용(404/42P01) 시 "DB 테이블 미적용 · 로컬 체험 모드" 폴백
- *   - 일정: matches.json 자동 로드(fetch 불가/실패 시 내장 샘플 사용 · source==="sample" 이면 "샘플 일정" 배지)
+ *   - 일정: matches.json 자동 로드(fetch 불가/실패 시 내장 샘플 사용 · source==="sample" 이면 "샘플 일정" 배지 ·
+ *           source==="espn" 이면 "실시간 일정 (ESPN)" 배지)
+ *   - v8.1 카드 UX: ① 승무패 선택(큼직한 둥근 사각 카드 · 선택 시 초록/시안 강조 · 배당 수치 강조) ↔
+ *                   구분선 · ② 베팅 코인 (선택 · 미선택 시 무료)(작은 알약(pill) 칩 · 골드/앰버 강조 · 올인 주황-빨강 그라데이션) 분리
  * ========================================================= */
 (function () {
   "use strict";
@@ -655,6 +658,13 @@
     show("predictions-sync-badge", state.dbMode === "live");
     var src = state.matchesData && state.matchesData.source;
     show("predictions-sample-badge", src === "sample");
+    // v8.1: ESPN 실제 일정 배지 ("실시간 일정 (ESPN)")
+    var isLive = src === "espn" || src === "football-data.org";
+    var liveEl = el("predictions-live-badge");
+    if (liveEl) {
+      liveEl.textContent = src === "espn" ? "실시간 일정 (ESPN)" : "EPL · 라리가 실제 일정";
+      show("predictions-live-badge", isLive);
+    }
   }
   function setTab(tab) {
     if (["list", "mine", "rank", "admin"].indexOf(tab) < 0) tab = "list";
@@ -751,26 +761,40 @@
       return card;
     }
 
-    // 예측 선택 (홈 승 / 무 / 원정 승)
+    // ① 승무패 선택 — 큼직한 둥근 사각 카드 · 선택 시 초록/시안 강조 · 배당 수치(1.4x) 별도 강조
     var draft = draftFor(m.id);
+    var pickStep = mk("div", "pred-step pred-pick-step");
+    pickStep.setAttribute("data-role", "pick-step");
+    pickStep.appendChild(mk("div", "pred-step-label pred-pick-label", "① 승무패 선택"));
     var oddsRow = mk("div", "pred-odds-row");
     PICK_KEYS.forEach(function (pk) {
-      var btn = mk("button", "pred-odds-btn" + (draft.pick === pk ? " active" : ""), PICK_LABELS[pk] + " " + fmtX(odds[ODDS_FIELD[pk]]));
+      var btn = mk("button", "pred-odds-btn" + (draft.pick === pk ? " active" : ""));
       btn.type = "button";
       btn.setAttribute("data-pick", pk);
       btn.setAttribute("data-odds", String(odds[ODDS_FIELD[pk]]));
+      btn.appendChild(mk("span", "pred-odds-pick", PICK_LABELS[pk] + " "));
+      btn.appendChild(mk("span", "pred-odds-mult", fmtX(odds[ODDS_FIELD[pk]])));
       btn.onclick = function () { draftFor(m.id).pick = pk; render(); };
       oddsRow.appendChild(btn);
     });
-    card.appendChild(oddsRow);
+    pickStep.appendChild(oddsRow);
+    card.appendChild(pickStep);
 
-    // 베팅 옵션: 무료 0 / 20 / 50 / 100 / 200 / 🔥 올인
+    // 얇은 구분선 — ① 승무패 선택과 ② 베팅 코인 영역을 시각적으로 분리
+    var stepDivider = mk("div", "pred-step-divider");
+    stepDivider.setAttribute("data-role", "step-divider");
+    card.appendChild(stepDivider);
+
+    // ② 베팅 코인 (선택 · 미선택 시 무료) — 작고 납작한 알약(pill) 칩 · 골드/앰버 강조 · 🔥 올인은 주황-빨강 그라데이션
     var coins = coinsNow();
+    var betStep = mk("div", "pred-step pred-bet-step");
+    betStep.setAttribute("data-role", "bet-step");
+    betStep.appendChild(mk("div", "pred-step-label pred-bet-label", "② 베팅 코인 (선택 · 미선택 시 무료)"));
     var betRow = mk("div", "pred-bet-row");
     BET_OPTIONS.forEach(function (o) {
       var amt = betAmountOf(o.key, coins);
-      var lbl = o.key === "allin" ? ("🔥 올인 (" + fmtNum(amt) + ")") : o.label;
-      var btn = mk("button", "pred-bet-btn" + (draft.betKey === o.key ? " active" : ""), lbl);
+      var lbl = o.key === "allin" ? ("🔥 올인 (" + fmtNum(amt) + ")") : (o.key === "0" ? "무료" : ("🪙 " + o.label));
+      var btn = mk("button", "pred-bet-btn" + (o.key === "allin" ? " pred-bet-allin" : "") + (draft.betKey === o.key ? " active" : ""), lbl);
       btn.type = "button";
       btn.setAttribute("data-bet", o.key);
       var disabled = o.key === "allin" ? (coins <= 0) : (amt > coins);
@@ -782,7 +806,8 @@
       };
       betRow.appendChild(btn);
     });
-    card.appendChild(betRow);
+    betStep.appendChild(betRow);
+    card.appendChild(betStep);
 
     // 예상 보상 미리보기
     var rewardTxt = "승부를 고르면 예상 보상을 보여 드려요!";
@@ -1066,7 +1091,7 @@
   // ---------- test/debug hooks ----------
   function _test() {
     return {
-      VERSION: "8.0",
+      VERSION: "8.1",
       TITLE_ID: TITLE_ID,
       LOCK_BEFORE_MS: LOCK_BEFORE_MS,
       ALLIN_CAP: ALLIN_CAP,
@@ -1109,6 +1134,8 @@
       localReason: function () { return state.localReason; },
       localBadge: function () { var e = el("predictions-local-badge"); return !!(e && !e.classList.contains("hidden")); },
       sampleBadge: function () { var e = el("predictions-sample-badge"); return !!(e && !e.classList.contains("hidden")); },
+      liveBadge: function () { var e = el("predictions-live-badge"); return !!(e && !e.classList.contains("hidden")); },
+      liveBadgeText: function () { var e = el("predictions-live-badge"); return e ? e.textContent : ""; },
       syncBadge: function () { var e = el("predictions-sync-badge"); return !!(e && !e.classList.contains("hidden")); },
       confirmText: function () { return el("predictions-confirm-text") ? el("predictions-confirm-text").textContent : ""; },
       confirmVisible: function () { var e = el("predictions-confirm"); return !!(e && !e.classList.contains("hidden")); },
@@ -1120,7 +1147,7 @@
   }
 
   window.Predictions = {
-    VERSION: "8.0",
+    VERSION: "8.1",
     init: init,
     open: open,
     close: function () { if (host && host.closeModal) host.closeModal("predictions-modal"); },

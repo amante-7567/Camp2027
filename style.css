@@ -2292,6 +2292,7 @@ body.arcade-active .arcade-touch-controls { display: grid; }
 .v8-badge.local { background: rgba(255, 170, 60, 0.16); border-color: rgba(255, 179, 71, 0.65); color: #ffd699; }
 .v8-badge.sample { background: rgba(125, 211, 252, 0.14); border-color: rgba(125, 211, 252, 0.55); color: #bae6fd; }
 .v8-badge.sync { background: rgba(134, 239, 172, 0.14); border-color: rgba(134, 239, 172, 0.55); color: #bbf7d0; }
+.v8-badge.espn { background: rgba(74, 222, 128, 0.16); border-color: rgba(74, 222, 128, 0.62); color: #bbf7d0; box-shadow: 0 0 10px rgba(74, 222, 128, 0.18); }
 .v8-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
 .v8-tab {
   min-height: 36px; padding: 4px 2px; border-radius: 11px;
@@ -2340,19 +2341,48 @@ body.arcade-active .arcade-touch-controls { display: grid; }
 .pred-mypick.won { background: rgba(134, 239, 172, 0.16); border-color: rgba(134, 239, 172, 0.6); color: #bbf7d0; }
 .pred-mypick.lost { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.4); color: #fecaca; }
 .pred-locked { text-align: center; font-size: 11px; font-weight: 800; color: rgba(255, 244, 224, 0.55); padding: 6px 0 2px; }
-.pred-odds-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 5px; }
+/* v8.1 카드 UX: ① 승무패 선택(큼직한 둥근 사각 카드 · 초록/시안 활성) ↔ ② 베팅 코인(알약 pill 칩 · 골드/앰버 활성 · 올인 주황-빨강 그라데이션) 구분 */
+.pred-step { margin-bottom: 6px; }
+.pred-step-label {
+  display: flex; align-items: center; gap: 5px; margin: 0 0 5px;
+  font-size: 10.5px; font-weight: 900; letter-spacing: 0.01em; line-height: 1.2;
+}
+.pred-pick-label { color: #86efac; }
+.pred-bet-label { color: #ffd166; }
+.pred-step-divider { height: 1px; margin: 2px 0 8px; border-radius: 999px; background: linear-gradient(90deg, rgba(255, 209, 102, 0.05), rgba(255, 209, 102, 0.5), rgba(255, 209, 102, 0.05)); }
+.pred-odds-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .pred-odds-btn {
-  min-height: 40px; padding: 4px 2px; border-radius: 11px; font-size: 11.5px; font-weight: 900; font-family: inherit; cursor: pointer;
-  border: 1px solid rgba(255, 244, 224, 0.24); background: rgba(255, 255, 255, 0.07); color: #fff6e8;
+  min-height: 54px; padding: 6px 4px; border-radius: 16px; font-family: inherit; cursor: pointer; line-height: 1.15;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 1.5px solid rgba(255, 244, 224, 0.28); background: rgba(255, 255, 255, 0.07); color: #fff6e8;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
-.pred-odds-btn.active { background: rgba(255, 209, 102, 0.28); border-color: #ffd166; color: #ffe066; box-shadow: 0 0 10px rgba(255, 209, 102, 0.35); }
-.pred-bet-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 5px; }
+.pred-odds-btn:active { transform: scale(0.97); }
+.pred-odds-pick { font-size: 12.5px; font-weight: 900; }
+.pred-odds-mult { font-size: 14px; font-weight: 900; color: #ffe38a; letter-spacing: 0.01em; }
+.pred-odds-btn.active {
+  background: linear-gradient(180deg, rgba(74, 222, 128, 0.34), rgba(34, 211, 238, 0.22));
+  border-color: #4ade80; color: #ecfdf5;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.45), inset 0 0 0 1px rgba(34, 211, 238, 0.35);
+}
+.pred-odds-btn.active .pred-odds-pick { color: #dcfce7; }
+.pred-odds-btn.active .pred-odds-mult { color: #a7f3d0; text-shadow: 0 0 8px rgba(74, 222, 128, 0.65); }
+.pred-bet-step {
+  margin-top: 0; margin-bottom: 6px; padding: 8px 8px 9px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 209, 102, 0.10), rgba(22, 16, 8, 0.38));
+  border: 1px solid rgba(255, 209, 102, 0.30);
+}
+.pred-bet-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
 .pred-bet-btn {
-  min-height: 32px; padding: 3px 1px; border-radius: 9px; font-size: 9.5px; font-weight: 900; font-family: inherit; cursor: pointer;
-  border: 1px solid rgba(255, 244, 224, 0.2); background: rgba(255, 255, 255, 0.06); color: #fff6e8; line-height: 1.15;
+  min-height: 30px; padding: 3px 2px; border-radius: 999px; font-size: 9.5px; font-weight: 900; font-family: inherit; cursor: pointer;
+  border: 1px solid rgba(255, 209, 102, 0.34); background: rgba(255, 209, 102, 0.08); color: #ffedb8; line-height: 1.15;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
-.pred-bet-btn.active { background: rgba(251, 146, 60, 0.3); border-color: #fb923c; color: #ffe1b8; }
-.pred-bet-btn.disabled, .pred-bet-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.pred-bet-btn:active { transform: scale(0.96); }
+.pred-bet-btn.active { background: rgba(255, 209, 102, 0.36); border-color: #ffd166; color: #1c1506; box-shadow: 0 0 10px rgba(255, 209, 102, 0.45); }
+.pred-bet-btn.pred-bet-allin { background: rgba(251, 146, 60, 0.14); border-color: rgba(251, 146, 60, 0.55); color: #ffd9a8; }
+.pred-bet-btn.pred-bet-allin.active { background: linear-gradient(135deg, #f97316, #ef4444); border-color: #fb923c; color: #fff7ed; box-shadow: 0 0 12px rgba(249, 115, 22, 0.55); }
+.pred-bet-btn.disabled, .pred-bet-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
 .pred-reward { font-size: 10.5px; font-weight: 800; color: rgba(255, 244, 224, 0.8); text-align: center; margin-bottom: 6px; line-height: 1.35; }
 .pred-submit-btn { height: 38px; font-size: 12.5px; }
 .pred-submit-btn:disabled { opacity: 0.45; cursor: not-allowed; }

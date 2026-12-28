@@ -1,193 +1,509 @@
 {
-  "source": "sample",
-  "updatedAt": "2026-12-28T12:00:00.000Z",
-  "note": "API 키 없이 바로 체험할 수 있는 기본 샘플 일정입니다. scripts/fetch-matches.mjs + GitHub Actions를 설정하면 실제 football-data.org 일정으로 자동 갱신됩니다.",
+  "source": "espn",
+  "updatedAt": "2026-12-28T13:38:41.492Z",
+  "note": "ESPN 공개 API(키 불필요)에서 자동 수집한 2026-27 EPL(eng.1) · 라리가(esp.1) 실제 순위·일정입니다. scripts/fetch-matches.mjs + GitHub Actions가 2시간마다 자동 갱신합니다.",
   "leagues": {
-    "PL": { "name": "Premier League", "short": "EPL" },
-    "PD": { "name": "LaLiga", "short": "라리가" }
+    "PL": {
+      "name": "Premier League",
+      "short": "EPL"
+    },
+    "PD": {
+      "name": "LaLiga",
+      "short": "라리가"
+    }
   },
   "standings": {
     "PL": [
-      { "rank": 1, "team": "Arsenal", "teamId": 57 },
-      { "rank": 2, "team": "Manchester City", "teamId": 65 },
-      { "rank": 3, "team": "Liverpool", "teamId": 64 },
-      { "rank": 4, "team": "Manchester United", "teamId": 66 },
-      { "rank": 5, "team": "Chelsea", "teamId": 61 },
-      { "rank": 6, "team": "Aston Villa", "teamId": 58 },
-      { "rank": 7, "team": "Newcastle United", "teamId": 67 },
-      { "rank": 8, "team": "Tottenham Hotspur", "teamId": 73 },
-      { "rank": 9, "team": "Brighton & Hove Albion", "teamId": 397 },
-      { "rank": 10, "team": "Crystal Palace", "teamId": 354 },
-      { "rank": 11, "team": "Everton", "teamId": 62 },
-      { "rank": 12, "team": "West Ham United", "teamId": 563 },
-      { "rank": 13, "team": "Fulham", "teamId": 63 },
-      { "rank": 14, "team": "Brentford", "teamId": 402 },
-      { "rank": 15, "team": "AFC Bournemouth", "teamId": 1044 },
-      { "rank": 16, "team": "Nottingham Forest", "teamId": 351 },
-      { "rank": 17, "team": "Wolverhampton Wanderers", "teamId": 76 },
-      { "rank": 18, "team": "Leeds United", "teamId": 341 },
-      { "rank": 19, "team": "Burnley", "teamId": 328 },
-      { "rank": 20, "team": "Sunderland", "teamId": 71 }
+      {
+        "rank": 1,
+        "team": "Arsenal",
+        "teamId": 359
+      },
+      {
+        "rank": 2,
+        "team": "Manchester City",
+        "teamId": 382
+      },
+      {
+        "rank": 3,
+        "team": "Brighton & Hove Albion",
+        "teamId": 331
+      },
+      {
+        "rank": 4,
+        "team": "Liverpool",
+        "teamId": 364
+      },
+      {
+        "rank": 5,
+        "team": "Aston Villa",
+        "teamId": 362
+      },
+      {
+        "rank": 6,
+        "team": "Leeds United",
+        "teamId": 357
+      },
+      {
+        "rank": 7,
+        "team": "Brentford",
+        "teamId": 337
+      },
+      {
+        "rank": 8,
+        "team": "Chelsea",
+        "teamId": 363
+      },
+      {
+        "rank": 9,
+        "team": "Hull City",
+        "teamId": 306
+      },
+      {
+        "rank": 10,
+        "team": "Newcastle United",
+        "teamId": 361
+      },
+      {
+        "rank": 11,
+        "team": "Tottenham Hotspur",
+        "teamId": 367
+      },
+      {
+        "rank": 12,
+        "team": "AFC Bournemouth",
+        "teamId": 349
+      },
+      {
+        "rank": 13,
+        "team": "Nottingham Forest",
+        "teamId": 393
+      },
+      {
+        "rank": 14,
+        "team": "Everton",
+        "teamId": 368
+      },
+      {
+        "rank": 15,
+        "team": "Sunderland",
+        "teamId": 366
+      },
+      {
+        "rank": 16,
+        "team": "Coventry City",
+        "teamId": 388
+      },
+      {
+        "rank": 17,
+        "team": "Manchester United",
+        "teamId": 360
+      },
+      {
+        "rank": 18,
+        "team": "Fulham",
+        "teamId": 370
+      },
+      {
+        "rank": 19,
+        "team": "Crystal Palace",
+        "teamId": 384
+      },
+      {
+        "rank": 20,
+        "team": "Ipswich Town",
+        "teamId": 373
+      }
     ],
     "PD": [
-      { "rank": 1, "team": "FC Barcelona", "teamId": 81 },
-      { "rank": 2, "team": "Real Madrid CF", "teamId": 86 },
-      { "rank": 3, "team": "Club Atlético de Madrid", "teamId": 78 },
-      { "rank": 4, "team": "Athletic Club", "teamId": 77 },
-      { "rank": 5, "team": "Villarreal CF", "teamId": 94 },
-      { "rank": 6, "team": "Real Betis Balompié", "teamId": 90 },
-      { "rank": 7, "team": "Real Sociedad de Fútbol", "teamId": 92 },
-      { "rank": 8, "team": "RC Celta de Vigo", "teamId": 558 },
-      { "rank": 9, "team": "Girona FC", "teamId": 298 },
-      { "rank": 10, "team": "CA Osasuna", "teamId": 79 },
-      { "rank": 11, "team": "Rayo Vallecano de Madrid", "teamId": 87 },
-      { "rank": 12, "team": "Valencia CF", "teamId": 95 },
-      { "rank": 13, "team": "RCD Mallorca", "teamId": 89 },
-      { "rank": 14, "team": "Sevilla FC", "teamId": 559 },
-      { "rank": 15, "team": "Getafe CF", "teamId": 82 },
-      { "rank": 16, "team": "RCD Espanyol de Barcelona", "teamId": 80 },
-      { "rank": 17, "team": "Deportivo Alavés", "teamId": 263 },
-      { "rank": 18, "team": "Elche CF", "teamId": 285 },
-      { "rank": 19, "team": "Levante UD", "teamId": 88 },
-      { "rank": 20, "team": "Real Oviedo", "teamId": 1048 }
+      {
+        "rank": 1,
+        "team": "Barcelona",
+        "teamId": 83
+      },
+      {
+        "rank": 2,
+        "team": "Real Madrid",
+        "teamId": 86
+      },
+      {
+        "rank": 3,
+        "team": "Atlético Madrid",
+        "teamId": 1068
+      },
+      {
+        "rank": 4,
+        "team": "Real Betis",
+        "teamId": 244
+      },
+      {
+        "rank": 5,
+        "team": "Sevilla",
+        "teamId": 243
+      },
+      {
+        "rank": 6,
+        "team": "Athletic Club",
+        "teamId": 93
+      },
+      {
+        "rank": 7,
+        "team": "Villarreal",
+        "teamId": 102
+      },
+      {
+        "rank": 8,
+        "team": "Real Sociedad",
+        "teamId": 89
+      },
+      {
+        "rank": 9,
+        "team": "Alavés",
+        "teamId": 96
+      },
+      {
+        "rank": 10,
+        "team": "Espanyol",
+        "teamId": 88
+      },
+      {
+        "rank": 11,
+        "team": "Rayo Vallecano",
+        "teamId": 101
+      },
+      {
+        "rank": 12,
+        "team": "Racing Santander",
+        "teamId": 87
+      },
+      {
+        "rank": 13,
+        "team": "Deportivo",
+        "teamId": 90
+      },
+      {
+        "rank": 14,
+        "team": "Osasuna",
+        "teamId": 97
+      },
+      {
+        "rank": 15,
+        "team": "Valencia",
+        "teamId": 94
+      },
+      {
+        "rank": 16,
+        "team": "Getafe",
+        "teamId": 2922
+      },
+      {
+        "rank": 17,
+        "team": "Celta Vigo",
+        "teamId": 85
+      },
+      {
+        "rank": 18,
+        "team": "Levante",
+        "teamId": 1538
+      },
+      {
+        "rank": 19,
+        "team": "Elche",
+        "teamId": 3751
+      },
+      {
+        "rank": 20,
+        "team": "Málaga",
+        "teamId": 99
+      }
     ]
   },
   "matches": [
     {
-      "id": "PL-1001",
-      "league": "PL",
-      "leagueName": "EPL",
-      "home": "Arsenal",
-      "away": "Everton",
-      "homeKo": "아스널",
-      "awayKo": "에버턴",
-      "homeRank": 1,
-      "awayRank": 11,
-      "kickoff": "2026-12-27T14:00:00Z",
-      "status": "FINISHED",
-      "homeScore": 3,
-      "awayScore": 0,
-      "winner": "HOME_TEAM",
-      "odds": { "home": 1.1, "draw": 2.0, "away": 2.8 }
-    },
-    {
-      "id": "PL-1002",
-      "league": "PL",
-      "leagueName": "EPL",
-      "home": "Manchester City",
-      "away": "Newcastle United",
-      "homeKo": "맨체스터 시티",
-      "awayKo": "뉴캐슬",
-      "homeRank": 2,
-      "awayRank": 7,
-      "kickoff": "2026-12-27T17:30:00Z",
-      "status": "FINISHED",
-      "homeScore": 1,
-      "awayScore": 1,
-      "winner": "DRAW",
-      "odds": { "home": 1.3, "draw": 1.9, "away": 2.2 }
-    },
-    {
-      "id": "PL-1003",
-      "league": "PL",
-      "leagueName": "EPL",
-      "home": "Arsenal",
-      "away": "Manchester United",
-      "homeKo": "아스널",
-      "awayKo": "맨체스터 유나이티드",
-      "homeRank": 1,
-      "awayRank": 4,
-      "kickoff": "2026-12-30T20:00:00Z",
-      "status": "SCHEDULED",
-      "homeScore": null,
-      "awayScore": null,
-      "winner": null,
-      "odds": { "home": 1.4, "draw": 1.8, "away": 1.9 }
-    },
-    {
-      "id": "PL-1004",
-      "league": "PL",
-      "leagueName": "EPL",
-      "home": "Chelsea",
-      "away": "Liverpool",
-      "homeKo": "첼시",
-      "awayKo": "리버풀",
-      "homeRank": 5,
-      "awayRank": 3,
-      "kickoff": "2026-12-31T17:30:00Z",
-      "status": "SCHEDULED",
-      "homeScore": null,
-      "awayScore": null,
-      "winner": null,
-      "odds": { "home": 1.5, "draw": 1.9, "away": 1.5 }
-    },
-    {
-      "id": "PD-2001",
+      "id": "PD-401882765",
       "league": "PD",
       "leagueName": "라리가",
-      "home": "Real Madrid CF",
-      "away": "Sevilla FC",
-      "homeKo": "레알 마드리드",
-      "awayKo": "세비야",
-      "homeRank": 2,
-      "awayRank": 14,
-      "kickoff": "2026-12-26T20:00:00Z",
+      "home": "Athletic Club",
+      "away": "Real Betis",
+      "homeKo": "아틀레틱 빌바오",
+      "awayKo": "레알 베티스",
+      "homeRank": 6,
+      "awayRank": 4,
+      "kickoff": "2026-12-21T20:00:00.000Z",
       "status": "FINISHED",
+      "matchday": null,
+      "homeScore": 2,
+      "awayScore": 1,
+      "winner": "HOME_TEAM",
+      "odds": {
+        "home": 1.5,
+        "draw": 1.9,
+        "away": 1.5
+      }
+    },
+    {
+      "id": "PL-401878732",
+      "league": "PL",
+      "leagueName": "EPL",
+      "home": "Newcastle United",
+      "away": "Manchester City",
+      "homeKo": "뉴캐슬",
+      "awayKo": "맨체스터 시티",
+      "homeRank": 10,
+      "awayRank": 2,
+      "kickoff": "2026-12-26T20:00:00.000Z",
+      "status": "FINISHED",
+      "matchday": null,
+      "homeScore": 1,
+      "awayScore": 2,
+      "winner": "AWAY_TEAM",
+      "odds": {
+        "home": 2.5,
+        "draw": 1.9,
+        "away": 1.2
+      }
+    },
+    {
+      "id": "PL-401878736",
+      "league": "PL",
+      "leagueName": "EPL",
+      "home": "Coventry City",
+      "away": "Chelsea",
+      "homeKo": "코번트리",
+      "awayKo": "첼시",
+      "homeRank": 16,
+      "awayRank": 8,
+      "kickoff": "2026-12-27T14:00:00.000Z",
+      "status": "FINISHED",
+      "matchday": null,
+      "homeScore": 1,
+      "awayScore": 3,
+      "winner": "AWAY_TEAM",
+      "odds": {
+        "home": 2.5,
+        "draw": 1.9,
+        "away": 1.2
+      }
+    },
+    {
+      "id": "PL-401879195",
+      "league": "PL",
+      "leagueName": "EPL",
+      "home": "Manchester United",
+      "away": "Nottingham Forest",
+      "homeKo": "맨체스터 유나이티드",
+      "awayKo": "노팅엄 포레스트",
+      "homeRank": 17,
+      "awayRank": 13,
+      "kickoff": "2026-12-27T16:30:00.000Z",
+      "status": "FINISHED",
+      "matchday": null,
       "homeScore": 2,
       "awayScore": 0,
       "winner": "HOME_TEAM",
-      "odds": { "home": 1.0, "draw": 2.1, "away": 3.0 }
+      "odds": {
+        "home": 2,
+        "draw": 1.8,
+        "away": 1.3
+      }
     },
     {
-      "id": "PD-2002",
-      "league": "PD",
-      "leagueName": "라리가",
-      "home": "FC Barcelona",
-      "away": "Villarreal CF",
-      "homeKo": "바르셀로나",
-      "awayKo": "비야레알",
-      "homeRank": 1,
-      "awayRank": 5,
-      "kickoff": "2026-12-27T20:00:00Z",
+      "id": "PL-401878735",
+      "league": "PL",
+      "leagueName": "EPL",
+      "home": "Crystal Palace",
+      "away": "Arsenal",
+      "homeKo": "크리스털 팰리스",
+      "awayKo": "아스널",
+      "homeRank": 19,
+      "awayRank": 1,
+      "kickoff": "2026-12-27T19:00:00.000Z",
       "status": "FINISHED",
-      "homeScore": 3,
-      "awayScore": 2,
-      "winner": "HOME_TEAM",
-      "odds": { "home": 1.3, "draw": 1.8, "away": 2.0 }
+      "matchday": null,
+      "homeScore": 1,
+      "awayScore": 1,
+      "winner": "DRAW",
+      "odds": {
+        "home": 3,
+        "draw": 2.2,
+        "away": 1
+      }
     },
     {
-      "id": "PD-2003",
-      "league": "PD",
-      "leagueName": "라리가",
-      "home": "Club Atlético de Madrid",
-      "away": "Real Madrid CF",
-      "homeKo": "아틀레티코 마드리드",
-      "awayKo": "레알 마드리드",
-      "homeRank": 3,
-      "awayRank": 2,
-      "kickoff": "2026-12-30T19:00:00Z",
-      "status": "SCHEDULED",
-      "homeScore": null,
-      "awayScore": null,
-      "winner": null,
-      "odds": { "home": 1.5, "draw": 1.9, "away": 1.5 }
-    },
-    {
-      "id": "PD-2004",
-      "league": "PD",
-      "leagueName": "라리가",
-      "home": "FC Barcelona",
-      "away": "Real Betis Balompié",
-      "homeKo": "바르셀로나",
-      "awayKo": "레알 베티스",
-      "homeRank": 1,
+      "id": "PL-401879190",
+      "league": "PL",
+      "leagueName": "EPL",
+      "home": "Hull City",
+      "away": "Leeds United",
+      "homeKo": "헐 시티",
+      "awayKo": "리즈",
+      "homeRank": 9,
       "awayRank": 6,
-      "kickoff": "2027-01-01T19:00:00Z",
+      "kickoff": "2026-12-29T19:30:00.000Z",
       "status": "SCHEDULED",
+      "matchday": null,
       "homeScore": null,
       "awayScore": null,
       "winner": null,
-      "odds": { "home": 1.3, "draw": 1.9, "away": 2.2 }
+      "odds": {
+        "home": 1.9,
+        "draw": 1.8,
+        "away": 1.4
+      }
+    },
+    {
+      "id": "PL-401879186",
+      "league": "PL",
+      "leagueName": "EPL",
+      "home": "Tottenham Hotspur",
+      "away": "Brighton & Hove Albion",
+      "homeKo": "토트넘",
+      "awayKo": "브라이턴",
+      "homeRank": 11,
+      "awayRank": 3,
+      "kickoff": "2026-12-29T19:30:00.000Z",
+      "status": "SCHEDULED",
+      "matchday": null,
+      "homeScore": null,
+      "awayScore": null,
+      "winner": null,
+      "odds": {
+        "home": 2.5,
+        "draw": 1.9,
+        "away": 1.2
+      }
+    },
+    {
+      "id": "PL-401879192",
+      "league": "PL",
+      "leagueName": "EPL",
+      "home": "Everton",
+      "away": "Manchester City",
+      "homeKo": "에버턴",
+      "awayKo": "맨체스터 시티",
+      "homeRank": 14,
+      "awayRank": 2,
+      "kickoff": "2026-12-29T20:15:00.000Z",
+      "status": "SCHEDULED",
+      "matchday": null,
+      "homeScore": null,
+      "awayScore": null,
+      "winner": null,
+      "odds": {
+        "home": 3,
+        "draw": 2.1,
+        "away": 1
+      }
+    },
+    {
+      "id": "PL-401878730",
+      "league": "PL",
+      "leagueName": "EPL",
+      "home": "Coventry City",
+      "away": "Brentford",
+      "homeKo": "코번트리",
+      "awayKo": "브렌트퍼드",
+      "homeRank": 16,
+      "awayRank": 7,
+      "kickoff": "2026-12-30T19:30:00.000Z",
+      "status": "SCHEDULED",
+      "matchday": null,
+      "homeScore": null,
+      "awayScore": null,
+      "winner": null,
+      "odds": {
+        "home": 2.6,
+        "draw": 2,
+        "away": 1.1
+      }
+    },
+    {
+      "id": "PD-401882750",
+      "league": "PD",
+      "leagueName": "라리가",
+      "home": "Rayo Vallecano",
+      "away": "Atlético Madrid",
+      "homeKo": "라요 바예카노",
+      "awayKo": "아틀레티코 마드리드",
+      "homeRank": 11,
+      "awayRank": 3,
+      "kickoff": "2027-01-02T13:00:00.000Z",
+      "status": "SCHEDULED",
+      "matchday": null,
+      "homeScore": null,
+      "awayScore": null,
+      "winner": null,
+      "odds": {
+        "home": 2.5,
+        "draw": 1.9,
+        "away": 1.2
+      }
+    },
+    {
+      "id": "PD-401882753",
+      "league": "PD",
+      "leagueName": "라리가",
+      "home": "Levante",
+      "away": "Valencia",
+      "homeKo": "레반테",
+      "awayKo": "발렌시아",
+      "homeRank": 18,
+      "awayRank": 15,
+      "kickoff": "2027-01-02T15:15:00.000Z",
+      "status": "SCHEDULED",
+      "matchday": null,
+      "homeScore": null,
+      "awayScore": null,
+      "winner": null,
+      "odds": {
+        "home": 1.9,
+        "draw": 1.8,
+        "away": 1.4
+      }
+    },
+    {
+      "id": "PD-401882748",
+      "league": "PD",
+      "leagueName": "라리가",
+      "home": "Real Sociedad",
+      "away": "Osasuna",
+      "homeKo": "레알 소시에다드",
+      "awayKo": "오사수나",
+      "homeRank": 8,
+      "awayRank": 14,
+      "kickoff": "2027-01-02T17:30:00.000Z",
+      "status": "SCHEDULED",
+      "matchday": null,
+      "homeScore": null,
+      "awayScore": null,
+      "winner": null,
+      "odds": {
+        "home": 1.2,
+        "draw": 1.9,
+        "away": 2.3
+      }
+    },
+    {
+      "id": "PD-401882754",
+      "league": "PD",
+      "leagueName": "라리가",
+      "home": "Espanyol",
+      "away": "Barcelona",
+      "homeKo": "에스파뇰",
+      "awayKo": "바르셀로나",
+      "homeRank": 10,
+      "awayRank": 1,
+      "kickoff": "2027-01-02T20:00:00.000Z",
+      "status": "SCHEDULED",
+      "matchday": null,
+      "homeScore": null,
+      "awayScore": null,
+      "winner": null,
+      "odds": {
+        "home": 2.6,
+        "draw": 2,
+        "away": 1.1
+      }
     }
   ]
 }

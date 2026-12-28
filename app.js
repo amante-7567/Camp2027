@@ -3366,6 +3366,16 @@
   const ARCADE_HUB_INTERACT_RADIUS = 4.5;
   const ARCADE_HUB_DECK_HALF_W = 2.2;
   const ARCADE_HUB_DECK_HALF_D = 1.75;
+  // v8.1: ⚽ 승부예측 전광판 3D 부스 — 축구장 서측 빈 잔디(울타리 x=-11, z 12~26 바로 옆 · A팀 발판/서쪽 정원/텐트 마당과 겹침 0)
+  const predictionsBoothSpot = { x: -14.6, z: 13.2 };
+  const PREDICTIONS_BOOTH_INTERACT_RADIUS = 4.5;
+  const PREDICTIONS_BOOTH_DECK_HALF_W = 2.2;
+  const PREDICTIONS_BOOTH_DECK_HALF_D = 1.75;
+  // v8.1: 🎟️ 미니로또 복권방 3D 부스 — 모닥불 광장 반대편(미니게임 허브 (-4.0, -9.0) 의 대칭 쪽 · 모든 시설/트리거와 겹침 0)
+  const lottoBoothSpot = { x: 5.4, z: -8.6 };
+  const LOTTO_BOOTH_INTERACT_RADIUS = 4.5;
+  const LOTTO_BOOTH_DECK_HALF_W = 2.2;
+  const LOTTO_BOOTH_DECK_HALF_D = 1.75;
 
   // =========================================================
   // 13. 5 Personal Yards + Tents + Level Labels (Sprite)
@@ -4676,6 +4686,579 @@
     return false;
   }
 
+  // =========================================================
+  // 7-C. v8.1: ⚽ 승부예측 전광판 3D 부스 (축구장 서측 빈 잔디)
+  //   - 나무 데크 + 축구 스타디움 스타일 아치 + 밝은 녹색/금색 발광 전광판(캔버스 텍스처 `⚽ 승부예측 · EPL · 라리가`)
+  //   - 미니 축구공 장식 + 팀 색 페넌트 + 가랜드 전구 + 밤/정전 포인트 라이트
+  //   - 기존 시설(축구장 울타리·A팀 발판·텐트 마당·서쪽 정원·소나무·미니게임 허브)과 겹침 0
+  // =========================================================
+  const predictionsBoothGroup = new THREE.Group();
+  predictionsBoothGroup.name = "predictions-booth";
+  predictionsBoothGroup.position.set(predictionsBoothSpot.x, 0, predictionsBoothSpot.z);
+  predictionsBoothGroup.rotation.y = Math.atan2(-predictionsBoothSpot.x, -predictionsBoothSpot.z); // 정면(+z)이 모닥불/중앙을 바라봄
+  predictionsBoothGroup.userData.predictionsBoothClick = true;
+  scene.add(predictionsBoothGroup);
+
+  // (1) 작은 나무 데크 바닥
+  const predBoothDeck = new THREE.Group();
+  predBoothDeck.name = "pred-booth-deck";
+  const predDeckBase = new THREE.Mesh(new THREE.BoxGeometry(PREDICTIONS_BOOTH_DECK_HALF_W * 2, 0.16, PREDICTIONS_BOOTH_DECK_HALF_D * 2), darkWoodMat);
+  predDeckBase.position.y = 0.08; predDeckBase.receiveShadow = true; predDeckBase.castShadow = true;
+  predDeckBase.name = "pred-booth-deck-base";
+  predBoothDeck.add(predDeckBase);
+  const predPlankMat = new THREE.MeshStandardMaterial({ color: 0xb8895a, roughness: 0.86 });
+  sharedMats.push(predPlankMat);
+  for (let i = 0; i < 8; i++) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(PREDICTIONS_BOOTH_DECK_HALF_W * 2 - 0.24, 0.05, 0.36), i % 2 === 0 ? woodMat : predPlankMat);
+    plank.position.set(0, 0.185, -PREDICTIONS_BOOTH_DECK_HALF_D + 0.32 + i * ((PREDICTIONS_BOOTH_DECK_HALF_D * 2 - 0.64) / 7));
+    plank.receiveShadow = true;
+    plank.name = "pred-booth-plank";
+    predBoothDeck.add(plank);
+  }
+  predictionsBoothGroup.add(predBoothDeck);
+
+  // 바닥 발광 링 (낮 은은함 → 밤·정전 강조)
+  const predGlowMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+  const predGlow = new THREE.Mesh(new THREE.RingGeometry(0.55, 2.02, 32), predGlowMat);
+  predGlow.rotation.x = -Math.PI / 2; predGlow.position.y = 0.222;
+  predGlow.name = "pred-booth-floor-glow";
+  predictionsBoothGroup.add(predGlow);
+
+  // (2) 네 기둥 + 스타디움 스타일 아치 지붕
+  const predBoothArchGroup = new THREE.Group();
+  predBoothArchGroup.name = "pred-booth-arch-group";
+  [[-1.95, -1.45], [1.95, -1.45], [-1.95, 1.45], [1.95, 1.45]].forEach(function (p) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.85, 7), darkWoodMat);
+    post.position.set(p[0], 1.425, p[1]); post.castShadow = true;
+    post.name = "pred-booth-post";
+    predBoothArchGroup.add(post);
+  });
+  const predBeamMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.6, metalness: 0.2 });
+  sharedMats.push(predBeamMat);
+  const predBeam = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.2, 0.3), predBeamMat);
+  predBeam.position.set(0, 2.9, -0.25); predBeam.castShadow = true;
+  predBeam.name = "pred-booth-arch-beam";
+  predBoothArchGroup.add(predBeam);
+  const predArchMat = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.4, metalness: 0.35, emissive: 0x8a6a00, emissiveIntensity: 0.35 });
+  sharedMats.push(predArchMat);
+  const predArch = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.13, 8, 30, Math.PI), predArchMat);
+  predArch.position.set(0, 2.78, -0.25); predArch.scale.set(1, 0.72, 1);
+  predArch.name = "pred-booth-arch";
+  predBoothArchGroup.add(predArch);
+  predictionsBoothGroup.add(predBoothArchGroup);
+
+  // (3) 밝은 녹색/금색 발광 전광판 (캔버스 텍스처로 `⚽ 승부예측 · EPL · 라리가`)
+  function drawPredictionsBoothScreen(mesh) {
+    const canvas = mesh.userData.canvas;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#07240f"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#0d3a1c"; ctx.fillRect(10, 10, W - 20, H - 20);
+    ctx.lineWidth = 12; ctx.strokeStyle = "#4ade80";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 28); ctx.stroke();
+    ctx.lineWidth = 5; ctx.strokeStyle = "#ffd166";
+    roundRect(ctx, 24, 24, W - 48, H - 48, 20); ctx.stroke();
+    ctx.fillStyle = "#4ade80"; ctx.fillRect(44, H - 70, W - 88, 6);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const mainTxt = mesh.userData.text;
+    let fs = 96;
+    do {
+      ctx.font = "900 " + fs + "px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Color Emoji', sans-serif";
+      fs -= 2;
+    } while (ctx.measureText(mainTxt).width > W - 90 && fs > 28);
+    ctx.shadowColor = "#4ade80"; ctx.shadowBlur = 18;
+    ctx.fillStyle = "#eaffd6";
+    ctx.fillText(mainTxt, W / 2, H / 2 - 20);
+    ctx.shadowBlur = 0;
+    ctx.font = "800 34px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText(mesh.userData.subText || "실시간 순위 배당 · 10분 전 마감", W / 2, H - 38);
+    mesh.userData.tex.needsUpdate = true;
+  }
+  function makePredictionsBoothScreen() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768; canvas.height = 352;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.6), mat);
+    mesh.name = "pred-booth-screen";
+    mesh.userData.text = "⚽ 승부예측 · EPL · 라리가";
+    mesh.userData.subText = "실시간 순위 배당 · 10분 전 마감";
+    mesh.userData.canvas = canvas; mesh.userData.tex = tex;
+    drawPredictionsBoothScreen(mesh);
+    mesh.position.set(0, 2.4, -0.33);
+    return mesh;
+  }
+  const predBoothScreenBezel = new THREE.Mesh(new THREE.BoxGeometry(3.85, 1.85, 0.16), new THREE.MeshStandardMaterial({ color: 0x0b1f12, roughness: 0.55, metalness: 0.25 }));
+  predBoothScreenBezel.position.set(0, 2.4, -0.42);
+  predBoothScreenBezel.name = "pred-booth-screen-bezel";
+  predictionsBoothGroup.add(predBoothScreenBezel);
+  const predBoothScreen = makePredictionsBoothScreen();
+  predictionsBoothGroup.add(predBoothScreen);
+
+  // (4) 해설 콘솔 데스크 (작은 콜라이더로만 막음)
+  const predConsoleMat = new THREE.MeshStandardMaterial({ color: 0x1f4d2b, roughness: 0.65 });
+  sharedMats.push(predConsoleMat);
+  const predConsole = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.95, 0.62), predConsoleMat);
+  predConsole.position.set(0, 0.66, -0.85); predConsole.castShadow = true;
+  predConsole.name = "pred-booth-console";
+  predictionsBoothGroup.add(predConsole);
+  const predConsoleTop = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.09, 0.72), woodMat);
+  predConsoleTop.position.set(0, 1.18, -0.85);
+  predConsoleTop.name = "pred-booth-console-top";
+  predictionsBoothGroup.add(predConsoleTop);
+  const predConsoleGlowMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+  const predConsoleGlow = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.14, 0.05), predConsoleGlowMat);
+  predConsoleGlow.position.set(0, 0.86, -0.52);
+  predConsoleGlow.name = "pred-booth-console-glow";
+  predictionsBoothGroup.add(predConsoleGlow);
+
+  // (5) 미니 축구공 장식 3개
+  function makePredSoccerBallDecor(r) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }));
+    g.add(base);
+    const patchMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(r * 0.3, 8, 6), patchMat);
+      patch.position.set(Math.cos(a) * r * 0.82, (k % 2 === 0 ? 1 : -1) * r * 0.42, Math.sin(a) * r * 0.82);
+      g.add(patch);
+    }
+    return g;
+  }
+  const predBoothBalls = [];
+  [[-1.72, 0.44, 1.18, 0.24], [1.72, 0.44, 1.18, 0.24], [1.25, 1.43, -0.85, 0.18]].forEach(function (p, i) {
+    const b = makePredSoccerBallDecor(p[3]);
+    b.position.set(p[0], p[1], p[2]);
+    b.name = "pred-booth-ball-" + (i + 1);
+    predictionsBoothGroup.add(b);
+    predBoothBalls.push(b);
+  });
+
+  // (6) 팀 색 페넌트 깃발 + 가랜드 전구
+  const predBoothPennants = [];
+  const predPennantCols = [0xef4444, 0x3b82f6, 0xffd166, 0x22c55e, 0xffffff, 0xa855f7];
+  for (let i = 0; i < 9; i++) {
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 3), new THREE.MeshBasicMaterial({ color: predPennantCols[i % predPennantCols.length], side: THREE.DoubleSide }));
+    fl.rotation.z = Math.PI; // 뾰족한 끝 아래로
+    fl.rotation.y = Math.PI / 2;
+    fl.position.set(-1.6 + i * 0.4, 2.66 - Math.abs(i - 4) * 0.035, 1.55);
+    fl.name = "pred-booth-pennant";
+    predictionsBoothGroup.add(fl);
+    predBoothPennants.push(fl);
+  }
+  const predBoothBulbs = [];
+  const predBulbCols = [0x4ade80, 0xffd166, 0x22d3ee, 0xef4444];
+  for (let i = 0; i < 7; i++) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: predBulbCols[i % predBulbCols.length] }));
+    bulb.position.set(-1.8 + i * 0.6, 2.82, 1.62);
+    bulb.name = "pred-booth-bulb";
+    predictionsBoothGroup.add(bulb);
+    predBoothBulbs.push(bulb);
+  }
+
+  // (7) 상단 3D 간판 스프라이트 `⚽ 승부예측`
+  function drawPredictionsBoothSign(sp) {
+    const canvas = sp.userData.canvas;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(8, 30, 16, 0.93)";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 44); ctx.fill();
+    ctx.lineWidth = 10; ctx.strokeStyle = "#4ade80";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 44); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = "#ffd166";
+    roundRect(ctx, 22, 22, W - 44, H - 44, 34); ctx.stroke();
+    [54, W - 54].forEach(function (cx) {
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath(); ctx.arc(cx, H / 2, 11, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    let fs = 78;
+    do {
+      ctx.font = "900 " + fs + "px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Color Emoji', sans-serif";
+      fs -= 2;
+    } while (ctx.measureText(sp.userData.text).width > W - 140 && fs > 30);
+    ctx.fillStyle = "#fff8ee";
+    ctx.fillText(sp.userData.text, W / 2, H / 2 + 4);
+    sp.userData.tex.needsUpdate = true;
+  }
+  function makePredictionsBoothSign() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768; canvas.height = 192;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.name = "pred-booth-sign";
+    sp.userData.text = "⚽ 승부예측";
+    sp.userData.canvas = canvas; sp.userData.tex = tex;
+    drawPredictionsBoothSign(sp);
+    sp.scale.set(6.0, 1.5, 1);
+    sp.position.set(0, 4.85, 0);
+    sp.renderOrder = 32;
+    return sp;
+  }
+  const predBoothSign = makePredictionsBoothSign();
+  predictionsBoothGroup.add(predBoothSign);
+
+  // (8) 작은 콜라이더 3개 (콘솔 + 뒤쪽 기둥 2개 — 데크/앞쪽은 자유 통행, 끼임 없음)
+  predictionsBoothGroup.updateMatrixWorld(true);
+  const predBoothColliders = [];
+  const PRED_BOOTH_COL_DEFS = [[0, -0.85, 0.72], [-1.95, -1.45, 0.30], [1.95, -1.45, 0.30]];
+  PRED_BOOTH_COL_DEFS.forEach(function (cd) {
+    const tmp = new THREE.Vector3(cd[0], 0, cd[1]);
+    predictionsBoothGroup.localToWorld(tmp);
+    const col = { x: tmp.x, z: tmp.z, r: cd[2], predictionsBooth: true };
+    predBoothColliders.push(col);
+    colliders.push(col);
+  });
+  predictionsBoothGroup.traverse(function (o) { if (o && o.userData) o.userData.predictionsBoothClick = true; });
+
+  // (9) 밤/정전 포인트 라이트 + 전구 발광 (낮 0.5 → 밤 2.1 → 정전 2.7)
+  const predBoothLight = new THREE.PointLight(0x86efac, 0.6, 13, 1.6);
+  predBoothLight.position.set(predictionsBoothSpot.x, 2.7, predictionsBoothSpot.z);
+  predBoothLight.name = "pred-booth-light";
+  scene.add(predBoothLight);
+  let predBoothNightK = 0;
+  let predBoothNeonK = 0;
+  function updatePredictionsBoothNeon(elapsed) {
+    const t = TIMES[timeIdx] || TIMES[0];
+    const nightK = clamp((t.lamp - 0.18) / 0.82, 0, 1); // 낮 0 · 노을 0.76 · 밤 1
+    const k = Math.max(nightK, blackoutMix); // 정전 중에는 밤이 아니어도 발광 유지
+    const pulse = 0.9 + 0.1 * Math.sin(elapsed * 2.6 + 1.2);
+    predBoothLight.intensity = (0.5 + 1.6 * k + 0.6 * blackoutMix) * pulse;
+    predBoothLight.color.setHex(k > 0.5 ? 0xffd166 : 0x86efac);
+    predGlowMat.opacity = Math.min(0.85, 0.16 + 0.44 * k);
+    for (let i = 0; i < predBoothBulbs.length; i++) {
+      predBoothBulbs[i].scale.setScalar(1 + k * (0.16 + 0.12 * Math.sin(elapsed * 3.2 + i * 0.8)));
+    }
+    predBoothNightK = nightK;
+    predBoothNeonK = k;
+  }
+
+  // (10) 승부예측 부스 열기 — 근접 컨텍스트 버튼 · 3D 부스/간판/전광판 탭 공용
+  function openPredictionsBoothFromWorld() {
+    if (!entered || photoMode) return false;
+    if (window.Predictions && typeof window.Predictions.open === "function") {
+      try { window.Predictions.open(); return true; } catch (err) {}
+    }
+    return false;
+  }
+  const predBoothRaycaster = new THREE.Raycaster();
+  const predBoothNdc = new THREE.Vector2();
+  function tryOpenPredictionsBoothFromPointer(clientX, clientY) {
+    if (!entered || photoMode) return false;
+    const pm = document.getElementById("predictions-modal");
+    if (pm && !pm.classList.contains("hidden")) return false;
+    const w = window.innerWidth || 1, h = window.innerHeight || 1;
+    predBoothNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
+    camera.updateMatrixWorld(true);
+    scene.updateMatrixWorld(true);
+    predBoothRaycaster.setFromCamera(predBoothNdc, camera);
+    const hits = predBoothRaycaster.intersectObject(predictionsBoothGroup, true);
+    for (let i = 0; i < hits.length; i++) {
+      let cur = hits[i].object, clickable = false;
+      while (cur) { if (cur.userData && cur.userData.predictionsBoothClick) { clickable = true; break; } cur = cur.parent; }
+      if (clickable) return openPredictionsBoothFromWorld();
+    }
+    return false;
+  }
+
+  // =========================================================
+  // 7-D. v8.1: 🎟️ 미니로또 복권방 3D 부스 (모닥불 광장 반대편 · 미니게임 허브 대칭 쪽)
+  //   - 나무 데크 + 골드/마젠타 스트라이프 어닝 키오스크 + 상단 발광 간판 `🎟️ 미니로또 · 20:35`
+  //   - 공중에 둥둥 뜨며 회전하는 컬러 로또 볼 4개 + 가랜드 전구 + 밤/정전 포인트 라이트
+  // =========================================================
+  const lottoBoothGroup = new THREE.Group();
+  lottoBoothGroup.name = "lotto-booth";
+  lottoBoothGroup.position.set(lottoBoothSpot.x, 0, lottoBoothSpot.z);
+  lottoBoothGroup.rotation.y = Math.atan2(-lottoBoothSpot.x, -lottoBoothSpot.z); // 정면(+z)이 모닥불/중앙을 바라봄
+  lottoBoothGroup.userData.lottoBoothClick = true;
+  scene.add(lottoBoothGroup);
+
+  // (1) 작은 나무 데크 바닥
+  const lottoBoothDeck = new THREE.Group();
+  lottoBoothDeck.name = "lotto-booth-deck";
+  const lottoDeckBase = new THREE.Mesh(new THREE.BoxGeometry(LOTTO_BOOTH_DECK_HALF_W * 2, 0.16, LOTTO_BOOTH_DECK_HALF_D * 2), darkWoodMat);
+  lottoDeckBase.position.y = 0.08; lottoDeckBase.receiveShadow = true; lottoDeckBase.castShadow = true;
+  lottoDeckBase.name = "lotto-booth-deck-base";
+  lottoBoothDeck.add(lottoDeckBase);
+  const lottoPlankMat = new THREE.MeshStandardMaterial({ color: 0xb8895a, roughness: 0.86 });
+  sharedMats.push(lottoPlankMat);
+  for (let i = 0; i < 8; i++) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(LOTTO_BOOTH_DECK_HALF_W * 2 - 0.24, 0.05, 0.36), i % 2 === 0 ? woodMat : lottoPlankMat);
+    plank.position.set(0, 0.185, -LOTTO_BOOTH_DECK_HALF_D + 0.32 + i * ((LOTTO_BOOTH_DECK_HALF_D * 2 - 0.64) / 7));
+    plank.receiveShadow = true;
+    plank.name = "lotto-booth-plank";
+    lottoBoothDeck.add(plank);
+  }
+  lottoBoothGroup.add(lottoBoothDeck);
+
+  // 바닥 발광 링 (마젠타)
+  const lottoGlowMat = new THREE.MeshBasicMaterial({ color: 0xff5fd2, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+  const lottoGlow = new THREE.Mesh(new THREE.RingGeometry(0.55, 2.02, 32), lottoGlowMat);
+  lottoGlow.rotation.x = -Math.PI / 2; lottoGlow.position.y = 0.222;
+  lottoGlow.name = "lotto-booth-floor-glow";
+  lottoBoothGroup.add(lottoGlow);
+
+  // (2) 네 기둥 + 골드/마젠타 스트라이프 어닝 지붕
+  const lottoBoothRoof = new THREE.Group();
+  lottoBoothRoof.name = "lotto-booth-roof";
+  [[-1.95, -1.5], [1.95, -1.5], [-1.95, 1.5], [1.95, 1.5]].forEach(function (p) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.7, 7), darkWoodMat);
+    post.position.set(p[0], 1.35, p[1]); post.castShadow = true;
+    post.name = "lotto-booth-post";
+    lottoBoothRoof.add(post);
+  });
+  const lottoRoofBase = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.16, 3.7), new THREE.MeshStandardMaterial({ color: 0x6b1d5c, roughness: 0.75 }));
+  lottoRoofBase.position.y = 2.82; lottoRoofBase.castShadow = true;
+  lottoRoofBase.name = "lotto-booth-canopy";
+  lottoBoothRoof.add(lottoRoofBase);
+  for (let i = 0; i < 8; i++) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.95), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xffd166 : 0xff3fc8, roughness: 0.8 }));
+    stripe.position.set(-1.925 + i * 0.55, 2.8, 2.05);
+    stripe.rotation.x = 0.26;
+    stripe.name = "lotto-booth-stripe";
+    lottoBoothRoof.add(stripe);
+  }
+  lottoBoothGroup.add(lottoBoothRoof);
+
+  // (3) 복권방 키오스크 카운터 + 행운 티켓 3장
+  const lottoCounterMat = new THREE.MeshStandardMaterial({ color: 0x7a1d63, roughness: 0.6 });
+  sharedMats.push(lottoCounterMat);
+  const lottoCounter = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.95, 0.68), lottoCounterMat);
+  lottoCounter.position.set(0, 0.56, -0.72); lottoCounter.castShadow = true;
+  lottoCounter.name = "lotto-booth-counter";
+  lottoBoothGroup.add(lottoCounter);
+  const lottoGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.45, metalness: 0.3 });
+  sharedMats.push(lottoGoldMat);
+  const lottoCounterTop = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.1, 0.78), lottoGoldMat);
+  lottoCounterTop.position.set(0, 1.08, -0.72);
+  lottoCounterTop.name = "lotto-booth-counter-top";
+  lottoBoothGroup.add(lottoCounterTop);
+  [0xffd166, 0xff5fd2, 0x4de3ff].forEach(function (c, i) {
+    const ticket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.04), new THREE.MeshBasicMaterial({ color: c }));
+    ticket.position.set(-0.9 + i * 0.9, 1.24, -0.42);
+    ticket.rotation.y = -0.2 + i * 0.2;
+    ticket.name = "lotto-booth-ticket";
+    lottoBoothGroup.add(ticket);
+  });
+
+  // (4) 상단 발광 간판 `🎟️ 미니로또 · 20:35` (캔버스 텍스처 마퀴 보드 + 스프라이트 간판)
+  function drawLottoBoothMarquee(mesh) {
+    const canvas = mesh.userData.canvas;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#2b0a24"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#3d0f33"; ctx.fillRect(8, 8, W - 16, H - 16);
+    ctx.lineWidth = 10; ctx.strokeStyle = "#ffd166";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 26); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = "#ff5fd2";
+    roundRect(ctx, 20, 20, W - 40, H - 40, 18); ctx.stroke();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    let fs = 86;
+    do {
+      ctx.font = "900 " + fs + "px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Color Emoji', sans-serif";
+      fs -= 2;
+    } while (ctx.measureText(mesh.userData.text).width > W - 80 && fs > 26);
+    ctx.shadowColor = "#ff5fd2"; ctx.shadowBlur = 16;
+    ctx.fillStyle = "#fff3c4";
+    ctx.fillText(mesh.userData.text, W / 2, H / 2 + 4);
+    ctx.shadowBlur = 0;
+    mesh.userData.tex.needsUpdate = true;
+  }
+  function makeLottoBoothMarquee() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768; canvas.height = 160;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.72, 0.14), mat);
+    mesh.name = "lotto-booth-marquee";
+    mesh.userData.text = "🎟️ 미니로또 · 20:35";
+    mesh.userData.canvas = canvas; mesh.userData.tex = tex;
+    drawLottoBoothMarquee(mesh);
+    mesh.position.set(0, 3.42, -0.4);
+    return mesh;
+  }
+  const lottoBoothMarquee = makeLottoBoothMarquee();
+  lottoBoothGroup.add(lottoBoothMarquee);
+
+  function drawLottoBoothSign(sp) {
+    const canvas = sp.userData.canvas;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(34, 8, 28, 0.93)";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 44); ctx.fill();
+    ctx.lineWidth = 10; ctx.strokeStyle = "#ffd166";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 44); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = "#ff5fd2";
+    roundRect(ctx, 22, 22, W - 44, H - 44, 34); ctx.stroke();
+    [54, W - 54].forEach(function (cx) {
+      ctx.fillStyle = "#ff5fd2";
+      ctx.beginPath(); ctx.arc(cx, H / 2, 11, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    let fs = 76;
+    do {
+      ctx.font = "900 " + fs + "px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Color Emoji', sans-serif";
+      fs -= 2;
+    } while (ctx.measureText(sp.userData.text).width > W - 140 && fs > 26);
+    ctx.fillStyle = "#fff8ee";
+    ctx.fillText(sp.userData.text, W / 2, H / 2 + 4);
+    sp.userData.tex.needsUpdate = true;
+  }
+  function makeLottoBoothSign() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768; canvas.height = 192;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.name = "lotto-booth-sign";
+    sp.userData.text = "🎟️ 미니로또 · 20:35";
+    sp.userData.canvas = canvas; sp.userData.tex = tex;
+    drawLottoBoothSign(sp);
+    sp.scale.set(6.4, 1.6, 1);
+    sp.position.set(0, 4.7, 0);
+    sp.renderOrder = 32;
+    return sp;
+  }
+  const lottoBoothSign = makeLottoBoothSign();
+  lottoBoothGroup.add(lottoBoothSign);
+
+  // (5) 공중에 둥둥 뜨며 회전하는 컬러 로또 볼 4개 (번호 7 · 18 · 26 · 37)
+  const lottoBoothBalls = [];
+  const LOTTO_BOOTH_BALL_DEFS = [
+    { number: 7, colorHex: 0xffd166, baseY: 3.35 },
+    { number: 18, colorHex: 0x4da3ff, baseY: 3.95 },
+    { number: 26, colorHex: 0xff5a5a, baseY: 3.55 },
+    { number: 37, colorHex: 0x4ade80, baseY: 4.15 }
+  ];
+  function makeLottoBoothBall(def, idx) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128; canvas.height = 128;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#" + ("000000" + def.colorHex.toString(16)).slice(-6);
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(64, 64, 46, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#1a1024";
+      ctx.font = "900 54px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(def.number), 64, 68);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 12), mat);
+    mesh.name = "lotto-booth-ball-" + (idx + 1);
+    mesh.userData.number = def.number;
+    mesh.userData.colorHex = def.colorHex;
+    mesh.userData.baseY = def.baseY;
+    mesh.userData.canvas = canvas; mesh.userData.tex = tex;
+    return mesh;
+  }
+  LOTTO_BOOTH_BALL_DEFS.forEach(function (def, i) {
+    const b = makeLottoBoothBall(def, i);
+    lottoBoothGroup.add(b);
+    lottoBoothBalls.push(b);
+  });
+  function updateLottoBoothBalls(elapsed) {
+    for (let i = 0; i < lottoBoothBalls.length; i++) {
+      const b = lottoBoothBalls[i];
+      const ang = elapsed * 0.75 + i * (Math.PI / 2) + 0.4;
+      b.position.set(Math.cos(ang) * 1.65, b.userData.baseY + Math.sin(elapsed * 1.9 + i * 1.1) * 0.16, Math.sin(ang) * 1.65);
+      b.rotation.y = elapsed * 1.4 + i * 1.3;
+      b.rotation.z = Math.sin(elapsed * 1.1 + i) * 0.25;
+    }
+  }
+  updateLottoBoothBalls(0);
+
+  // (6) 가랜드 전구
+  const lottoBoothBulbs = [];
+  const lottoBulbCols = [0xffd166, 0xff5fd2, 0x4de3ff, 0xa3ff5a];
+  for (let i = 0; i < 7; i++) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: lottoBulbCols[i % lottoBulbCols.length] }));
+    bulb.position.set(-1.8 + i * 0.6, 2.6, 1.74);
+    bulb.name = "lotto-booth-bulb";
+    lottoBoothGroup.add(bulb);
+    lottoBoothBulbs.push(bulb);
+  }
+
+  // (7) 작은 콜라이더 3개 (카운터 + 뒤쪽 기둥 2개 — 데크/앞쪽은 자유 통행, 끼임 없음)
+  lottoBoothGroup.updateMatrixWorld(true);
+  const lottoBoothColliders = [];
+  const LOTTO_BOOTH_COL_DEFS = [[0, -0.72, 0.72], [-1.95, -1.5, 0.28], [1.95, -1.5, 0.28]];
+  LOTTO_BOOTH_COL_DEFS.forEach(function (cd) {
+    const tmp = new THREE.Vector3(cd[0], 0, cd[1]);
+    lottoBoothGroup.localToWorld(tmp);
+    const col = { x: tmp.x, z: tmp.z, r: cd[2], lottoBooth: true };
+    lottoBoothColliders.push(col);
+    colliders.push(col);
+  });
+  lottoBoothGroup.traverse(function (o) { if (o && o.userData) o.userData.lottoBoothClick = true; });
+
+  // (8) 밤/정전 포인트 라이트 + 전구 발광 (낮 0.5 → 밤 2.1 → 정전 2.7)
+  const lottoBoothLight = new THREE.PointLight(0xffd166, 0.6, 13, 1.6);
+  lottoBoothLight.position.set(lottoBoothSpot.x, 2.7, lottoBoothSpot.z);
+  lottoBoothLight.name = "lotto-booth-light";
+  scene.add(lottoBoothLight);
+  let lottoBoothNightK = 0;
+  let lottoBoothNeonK = 0;
+  function updateLottoBoothNeon(elapsed) {
+    updateLottoBoothBalls(elapsed);
+    const t = TIMES[timeIdx] || TIMES[0];
+    const nightK = clamp((t.lamp - 0.18) / 0.82, 0, 1);
+    const k = Math.max(nightK, blackoutMix);
+    const pulse = 0.9 + 0.1 * Math.sin(elapsed * 2.7 + 0.6);
+    lottoBoothLight.intensity = (0.5 + 1.6 * k + 0.6 * blackoutMix) * pulse;
+    lottoBoothLight.color.setHex(k > 0.5 ? 0xff5fd2 : 0xffd166);
+    lottoGlowMat.opacity = Math.min(0.85, 0.16 + 0.44 * k);
+    for (let i = 0; i < lottoBoothBulbs.length; i++) {
+      lottoBoothBulbs[i].scale.setScalar(1 + k * (0.16 + 0.12 * Math.sin(elapsed * 3.4 + i * 0.9)));
+    }
+    lottoBoothNightK = nightK;
+    lottoBoothNeonK = k;
+  }
+
+  // (9) 미니로또 부스 열기 — 근접 컨텍스트 버튼 · 3D 부스/간판/마퀴 탭 공용
+  function openLottoBoothFromWorld() {
+    if (!entered || photoMode) return false;
+    if (window.Lotto && typeof window.Lotto.open === "function") {
+      try { window.Lotto.open(); return true; } catch (err) {}
+    }
+    return false;
+  }
+  const lottoBoothRaycaster = new THREE.Raycaster();
+  const lottoBoothNdc = new THREE.Vector2();
+  function tryOpenLottoBoothFromPointer(clientX, clientY) {
+    if (!entered || photoMode) return false;
+    const lm = document.getElementById("lotto-modal");
+    if (lm && !lm.classList.contains("hidden")) return false;
+    const w = window.innerWidth || 1, h = window.innerHeight || 1;
+    lottoBoothNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
+    camera.updateMatrixWorld(true);
+    scene.updateMatrixWorld(true);
+    lottoBoothRaycaster.setFromCamera(lottoBoothNdc, camera);
+    const hits = lottoBoothRaycaster.intersectObject(lottoBoothGroup, true);
+    for (let i = 0; i < hits.length; i++) {
+      let cur = hits[i].object, clickable = false;
+      while (cur) { if (cur.userData && cur.userData.lottoBoothClick) { clickable = true; break; } cur = cur.parent; }
+      if (clickable) return openLottoBoothFromWorld();
+    }
+    return false;
+  }
+
   // 8) Pine Trees (perimeter, avoids game zones)
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f633e, roughness: 0.9, flatShading: true });
   sharedMats.push(leafMat);
@@ -5327,7 +5910,12 @@
     if (tap && tap.id === e.pointerId) tapCandidate = null;
     const wasTap = !!tap && tap.id === e.pointerId && !tap.moved && pointers.size === 1;
     dropPtr(e);
-    if (wasTap) tryOpenArcadeHubFromPointer(e.clientX, e.clientY);
+    if (wasTap) {
+      // v8.1: 미니게임 허브 · 승부예측 부스 · 미니로또 부스 순으로 탭 대상 판정 (짧은 탭만 · 드래그/핀치 제외)
+      if (tryOpenArcadeHubFromPointer(e.clientX, e.clientY)) return;
+      if (tryOpenPredictionsBoothFromPointer(e.clientX, e.clientY)) return;
+      tryOpenLottoBoothFromPointer(e.clientX, e.clientY);
+    }
   });
   renderer.domElement.addEventListener("pointercancel", function (e) {
     if (tapCandidate && tapCandidate.id === e.pointerId) tapCandidate = null;
@@ -6923,6 +7511,9 @@
     fireLight.intensity = ((2.3 + Math.sin(elapsed * 9) * 0.32) * (1 + fireBoost * 0.55) * TIMES[timeIdx].lamp + 0.4 + (sitting ? 0.6 : 0) + blackoutMix * 3.2) * (superFireK > 1 ? 1.6 : 1);
     // v7.1: 🕹️ 미니게임 허브 네온 발광 (낮 은은함 → 밤·정전 강조 → 정전 종료 시 자연 복구)
     updateArcadeHubNeon(elapsed);
+    // v8.1: ⚽ 승부예측 전광판 부스 · 🎟️ 미니로또 복권방 부스 발광/로또 볼 회전
+    updatePredictionsBoothNeon(elapsed);
+    updateLottoBoothNeon(elapsed);
 
     // 불멍 중 모닥불 불똥 파티클
     if (sitting) {
@@ -7138,6 +7729,14 @@
         // v7.1: 🕹️ 미니게임 허브 3D 부스 근접 컨텍스트 버튼
         ctxText = "🕹️ 미니게임 허브";
         ctxAct = function () { openArcadeHubFromWorld(); };
+      } else if (Math.hypot(npx - predictionsBoothSpot.x, npz - predictionsBoothSpot.z) < PREDICTIONS_BOOTH_INTERACT_RADIUS) {
+        // v8.1: ⚽ 승부예측 전광판 3D 부스 근접 컨텍스트 버튼
+        ctxText = "⚽ 승부예측";
+        ctxAct = function () { openPredictionsBoothFromWorld(); };
+      } else if (Math.hypot(npx - lottoBoothSpot.x, npz - lottoBoothSpot.z) < LOTTO_BOOTH_INTERACT_RADIUS) {
+        // v8.1: 🎟️ 미니로또 복권방 3D 부스 근접 컨텍스트 버튼
+        ctxText = "🎟️ 미니로또";
+        ctxAct = function () { openLottoBoothFromWorld(); };
       }
       if (ctxAct) {
         if (contextBtn.textContent !== ctxText) contextBtn.textContent = ctxText;
@@ -8376,6 +8975,55 @@
       glow: function () { return arcadeGlow; },
       openFromWorld: openArcadeHubFromWorld,
       clickAt: tryOpenArcadeHubFromPointer
+    },
+    // ---- v8.1 hooks: ⚽ 승부예측 전광판 · 🎟️ 미니로또 복권방 3D 부스 ----
+    predictionsBooth: {
+      spot: function () { return { x: predictionsBoothSpot.x, z: predictionsBoothSpot.z, radius: PREDICTIONS_BOOTH_INTERACT_RADIUS, deckHalfW: PREDICTIONS_BOOTH_DECK_HALF_W, deckHalfD: PREDICTIONS_BOOTH_DECK_HALF_D }; },
+      state: function () {
+        return {
+          nightK: predBoothNightK, neonK: predBoothNeonK,
+          lightIntensity: predBoothLight.intensity, lightColorHex: predBoothLight.color.getHex(),
+          glowOpacity: predGlowMat.opacity,
+          screenText: predBoothScreen.userData.text,
+          screenDrawTexts: (predBoothScreen.userData.canvas && predBoothScreen.userData.canvas._texts) ? predBoothScreen.userData.canvas._texts.map(function (t) { return t.t; }) : [],
+          signText: predBoothSign.userData.text, signVisible: predBoothSign.visible,
+          pennantCount: predBoothPennants.length, bulbCount: predBoothBulbs.length, ballCount: predBoothBalls.length,
+          colliders: predBoothColliders.map(function (c) { return { x: c.x, z: c.z, r: c.r }; })
+        };
+      },
+      group: function () { return predictionsBoothGroup; },
+      screen: function () { return predBoothScreen; },
+      sign: function () { return predBoothSign; },
+      light: function () { return predBoothLight; },
+      glow: function () { return predGlow; },
+      openFromWorld: openPredictionsBoothFromWorld,
+      clickAt: tryOpenPredictionsBoothFromPointer
+    },
+    lottoBooth: {
+      spot: function () { return { x: lottoBoothSpot.x, z: lottoBoothSpot.z, radius: LOTTO_BOOTH_INTERACT_RADIUS, deckHalfW: LOTTO_BOOTH_DECK_HALF_W, deckHalfD: LOTTO_BOOTH_DECK_HALF_D }; },
+      state: function () {
+        return {
+          nightK: lottoBoothNightK, neonK: lottoBoothNeonK,
+          lightIntensity: lottoBoothLight.intensity, lightColorHex: lottoBoothLight.color.getHex(),
+          glowOpacity: lottoGlowMat.opacity,
+          marqueeText: lottoBoothMarquee.userData.text,
+          marqueeDrawTexts: (lottoBoothMarquee.userData.canvas && lottoBoothMarquee.userData.canvas._texts) ? lottoBoothMarquee.userData.canvas._texts.map(function (t) { return t.t; }) : [],
+          signText: lottoBoothSign.userData.text, signVisible: lottoBoothSign.visible,
+          bulbCount: lottoBoothBulbs.length, ballCount: lottoBoothBalls.length,
+          ballNumbers: lottoBoothBalls.map(function (b) { return b.userData.number; }),
+          ballColors: lottoBoothBalls.map(function (b) { return b.userData.colorHex; }),
+          ballPositions: lottoBoothBalls.map(function (b) { return { x: b.position.x, y: b.position.y, z: b.position.z, ry: b.rotation.y }; }),
+          colliders: lottoBoothColliders.map(function (c) { return { x: c.x, z: c.z, r: c.r }; })
+        };
+      },
+      group: function () { return lottoBoothGroup; },
+      sign: function () { return lottoBoothSign; },
+      marquee: function () { return lottoBoothMarquee; },
+      light: function () { return lottoBoothLight; },
+      glow: function () { return lottoGlow; },
+      balls: function () { return lottoBoothBalls; },
+      openFromWorld: openLottoBoothFromWorld,
+      clickAt: tryOpenLottoBoothFromPointer
     }
   };
 
