@@ -188,7 +188,11 @@
   }
 
   // =========================================================
-  // v5: 연못 낚시 → 희귀 물고기 / 쓰레기 도감 (16종 · 확률 합 100%)
+  // v6.0: 연못 낚시 대확장 → 3개 카테고리 · 38종 도감
+  //   🐟 어류 16종 / ✨ 희귀 생물 8종 / 🤣 황당 쓰레기·보물 14종
+  //   time: "day"(낮/노을 전용) | "night"(밤 전용) | "both"(밤낮 공통)
+  //   prob = 시간대별 가중치 (day 합계 1000 · night 합계 1000 · 비율 계산으로 정확히 동작)
+  //   기존 16종 id(pirami·bungeo·ingeo·mikkuraji·leaf·can·trout·catfish·eel·sock·shoe·goldcarp·shrimp·compass·goldboot·legendcat) 모두 유지!
   // =========================================================
   const FISH_GRADES = {
     common: { id: "common", name: "일반", color: "#cbd5e1", css: "#cbd5e1", textColor: "#1b1f2a" },
@@ -196,26 +200,63 @@
     rare: { id: "rare", name: "희귀", color: "#60a5fa", css: "#60a5fa", textColor: "#0b1a33" },
     legend: { id: "legend", name: "전설", color: "#fbbf24", css: "#fbbf24", textColor: "#2b1d00" }
   };
+  const FISH_CATEGORIES = {
+    fish: { id: "fish", name: "🐟 어류", label: "어류", icon: "🐟" },
+    rare: { id: "rare", name: "✨ 희귀", label: "희귀 생물", icon: "✨" },
+    trash: { id: "trash", name: "🤣 쓰레기·보물", label: "쓰레기·보물", icon: "🤣" }
+  };
   const FISH_DEX = [
-    { id: "pirami", name: "피라미", grade: "common", icon: "🐟", min: 8, max: 18, coins: 6, xp: 8, prob: 16, desc: "냇가의 개구쟁이! 잽싸게 도망다녀요." },
-    { id: "bungeo", name: "붕어", grade: "common", icon: "🐠", min: 15, max: 30, coins: 8, xp: 10, prob: 14, desc: "연못의 터줏대감 붕어 예요." },
-    { id: "ingeo", name: "잉어", grade: "common", icon: "🎏", min: 28, max: 55, coins: 12, xp: 14, prob: 10, desc: "힘 좋은 잉어! 끌어올릴 때 묵직해요." },
-    { id: "mikkuraji", name: "미꾸라지", grade: "common", icon: "🪱", min: 8, max: 16, coins: 5, xp: 7, prob: 8, desc: "미끌미끌! 손에서 자꾸 빠져나가요." },
-    { id: "leaf", name: "젖은 낙엽", grade: "common", icon: "🍂", min: 4, max: 10, coins: 1, xp: 3, prob: 6, desc: "가을 냄새 솔솔~ 낚은 건 낙엽이에요." },
-    { id: "can", name: "빈 캔", grade: "common", icon: "🥫", min: 6, max: 12, coins: 1, xp: 3, prob: 5, desc: "누군가 버린 빈 캔... 그래도 분리수거 완료!" },
-    { id: "trout", name: "무지개송어", grade: "uncommon", icon: "🐡", min: 30, max: 52, coins: 20, xp: 22, prob: 9, desc: "비늘에 무지개빛이 번쩍이는 송어!" },
-    { id: "catfish", name: "메기", grade: "uncommon", icon: "🐟", min: 35, max: 68, coins: 24, xp: 26, prob: 7, desc: "수염이 멋진 메기 아저씨." },
-    { id: "eel", name: "장어", grade: "uncommon", icon: "🐍", min: 40, max: 80, coins: 28, xp: 30, prob: 5, desc: "꼬물꼬물 장어! 힘이 장사예요." },
-    { id: "sock", name: "낡은 양말", grade: "uncommon", icon: "🧦", min: 15, max: 30, coins: 2, xp: 6, prob: 4, desc: "한 짝만 나온 낡은 양말. 누구 거지?" },
-    { id: "shoe", name: "깨진 고무신", grade: "uncommon", icon: "🥿", min: 18, max: 28, coins: 2, xp: 6, prob: 3, desc: "짝짝이 고무신. 옛날 이야기가 담긴 듯." },
-    { id: "goldcarp", name: "황금 잉어", grade: "rare", icon: "✨", min: 55, max: 92, coins: 50, xp: 55, prob: 5, desc: "온몸이 황금빛! 보기만 해도 복이 와요." },
-    { id: "shrimp", name: "왕새우", grade: "rare", icon: "🦐", min: 18, max: 32, coins: 44, xp: 48, prob: 4, desc: "집게가 커다란 왕새우. 바비큐용은 아니에요!" },
-    { id: "compass", name: "오래된 나침반", grade: "rare", icon: "🧭", min: 8, max: 14, coins: 40, xp: 45, prob: 3, desc: "바늘은 아직 북쪽을 가리켜요. 보물지도 냄새?" },
-    { id: "goldboot", name: "황금 장화", grade: "legend", icon: "🥾", min: 28, max: 34, coins: 150, xp: 150, prob: 0.5, desc: "어부의 전설! 0.5% 확률의 황금 장화예요." },
-    { id: "legendcat", name: "전설의 메기", grade: "legend", icon: "🐉", min: 120, max: 180, coins: 150, xp: 150, prob: 0.5, desc: "연못 깊은 곳에 산다는 전설의 메기! 0.5%의 주인공." }
+    // ---- 🐟 어류 (16종) ----
+    { id: "pirami", cat: "fish", name: "피라미", grade: "common", icon: "🐟", min: 8, max: 18, coins: 6, xp: 8, prob: 130, time: "day", desc: "냇가의 개구쟁이! 잽싸게 도망다녀요." },
+    { id: "bungeo", cat: "fish", name: "붕어", grade: "common", icon: "🐠", min: 15, max: 30, coins: 8, xp: 10, prob: 120, time: "day", desc: "연못의 터줏대감 붕어 예요." },
+    { id: "ingeo", cat: "fish", name: "잉어", grade: "common", icon: "🎏", min: 28, max: 55, coins: 12, xp: 14, prob: 100, time: "day", desc: "힘 좋은 잉어! 끌어올릴 때 묵직해요." },
+    { id: "mikkuraji", cat: "fish", name: "미꾸라지", grade: "common", icon: "🪱", min: 8, max: 16, coins: 5, xp: 7, prob: 80, time: "day", desc: "미끌미끌! 손에서 자꾸 빠져나가요." },
+    { id: "songsari", cat: "fish", name: "송사리", grade: "common", icon: "🐟", min: 5, max: 11, coins: 5, xp: 6, prob: 90, time: "day", desc: "떼로 헤엄치는 작고 귀여운 송사리." },
+    { id: "bingeo", cat: "fish", name: "빙어", grade: "common", icon: "🐟", min: 7, max: 14, coins: 7, xp: 9, prob: 63, time: "day", desc: "반짝반짝 은빛 빙어! 오늘따라 유난히 차가워요." },
+    { id: "trout", cat: "fish", name: "무지개송어", grade: "uncommon", icon: "🐡", min: 30, max: 52, coins: 20, xp: 22, prob: 65, time: "day", desc: "비늘에 무지개빛이 번쩍이는 송어!" },
+    { id: "catfish", cat: "fish", name: "메기", grade: "uncommon", icon: "🐟", min: 35, max: 68, coins: 24, xp: 26, prob: 40, time: "day", desc: "수염이 멋진 메기 아저씨." },
+    { id: "gamulchi", cat: "fish", name: "가물치", grade: "uncommon", icon: "🐍", min: 40, max: 75, coins: 28, xp: 30, prob: 25, time: "day", desc: "연못의 숨은 포식자 가물치! 눈빛이 매서워요." },
+    { id: "goldcarp", cat: "fish", name: "황금 잉어", grade: "rare", icon: "✨", min: 55, max: 92, coins: 50, xp: 55, prob: 10, time: "day", desc: "온몸이 황금빛! 보기만 해도 복이 와요." },
+    { id: "kingbungeo", cat: "fish", name: "대왕 붕어", grade: "rare", icon: "🐠", min: 60, max: 98, coins: 65, xp: 70, prob: 5, time: "day", desc: "연못을 접수한 대왕 붕어! 두 팔로 겨우 안아요." },
+    { id: "eel", cat: "fish", name: "밤낚시 장어", grade: "uncommon", icon: "🐍", min: 40, max: 80, coins: 30, xp: 32, prob: 250, time: "night", desc: "달이 뜨면 나오는 꼬물꼬물 밤낚시 장어! 힘이 장사예요." },
+    { id: "fireflybass", cat: "fish", name: "반딧불이 쏘가리", grade: "rare", icon: "✨", min: 30, max: 58, coins: 55, xp: 58, prob: 150, time: "night", desc: "반딧불처럼 몸이 반짝이는 야행성 쏘가리!" },
+    { id: "glowloach", cat: "fish", name: "야광 미꾸라지", grade: "uncommon", icon: "🪱", min: 12, max: 22, coins: 22, xp: 26, prob: 200, time: "night", desc: "어둠 속에서 초록빛으로 빛나는 야광 미꾸라지!" },
+    { id: "mooncatfish", cat: "fish", name: "달빛 메기", grade: "rare", icon: "🌙", min: 45, max: 85, coins: 60, xp: 64, prob: 105, time: "night", desc: "달빛을 머금은 은은한 메기. 밤 연못의 주인공!" },
+    { id: "mooncarp", cat: "fish", name: "전설의 달빛 잉어", grade: "legend", icon: "🌙", min: 110, max: 160, coins: 160, xp: 160, prob: 5, time: "night", desc: "밤 연못 깊은 곳에 산다는 전설의 달빛 잉어! 0.5%의 주인공." },
+    // ---- ✨ 희귀 생물 (8종) ----
+    { id: "shrimp", cat: "rare", name: "왕새우", grade: "rare", icon: "🦐", min: 18, max: 32, coins: 44, xp: 48, prob: 10, time: "day", desc: "집게가 커다란 왕새우. 바비큐용은 아니에요!" },
+    { id: "rivcrab", cat: "rare", name: "민물 게", grade: "rare", icon: "🦀", min: 10, max: 20, coins: 46, xp: 50, prob: 7, time: "day", desc: "옆으로 사뿐사뿐 걷는 연못 민물 게." },
+    { id: "babyturtle", cat: "rare", name: "거북이 아기", grade: "rare", icon: "🐢", min: 12, max: 25, coins: 50, xp: 54, prob: 5, time: "day", desc: "느긋느긋 아기 거북이. 만지면 목을 쏙 숨겨요." },
+    { id: "pearlclam", cat: "rare", name: "진주 조개", grade: "rare", icon: "🦪", min: 8, max: 16, coins: 60, xp: 64, prob: 3, time: "day", desc: "입을 벌리면 반짝이는 진주가 들어 있어요!" },
+    { id: "kinggoldcarp", cat: "rare", name: "황금 잉어 왕", grade: "legend", icon: "👑", min: 90, max: 130, coins: 180, xp: 180, prob: 5, time: "day", desc: "황금 잉어들의 왕! 0.5% 확률의 연못 지배자." },
+    { id: "moonjelly", cat: "rare", name: "달빛 해파리", grade: "rare", icon: "🪼", min: 15, max: 35, coins: 58, xp: 62, prob: 25, time: "night", desc: "밤이 되면 연못에 나타나는 신비한 달빛 해파리." },
+    { id: "starshrimp", cat: "rare", name: "별빛 새우", grade: "rare", icon: "✨", min: 12, max: 24, coins: 62, xp: 66, prob: 18, time: "night", desc: "별가루를 뿌린 듯 반짝이는 별빛 새우!" },
+    { id: "legendcat", cat: "rare", name: "전설의 메기", grade: "legend", icon: "🐉", min: 120, max: 180, coins: 150, xp: 150, prob: 5, time: "night", desc: "연못 깊은 곳에 산다는 전설의 메기! 0.5%의 주인공." },
+    // ---- 🤣 황당 쓰레기·보물 (14종 · 밤낮 공통) ----
+    { id: "leaf", cat: "trash", name: "젖은 낙엽", grade: "common", icon: "🍂", min: 4, max: 10, coins: 1, xp: 3, prob: 40, time: "both", desc: "가을 냄새 솔솔~ 낚은 건 낙엽이에요." },
+    { id: "can", cat: "trash", name: "빈 캔", grade: "common", icon: "🥫", min: 6, max: 12, coins: 1, xp: 3, prob: 35, time: "both", desc: "누군가 버린 빈 캔... 그래도 분리수거 완료!" },
+    { id: "soju", cat: "trash", name: "빈 소주병", grade: "common", icon: "🍾", min: 10, max: 18, coins: 2, xp: 4, prob: 23, time: "both", desc: "어젯밤 불멍의 흔적... 빈 소주병이 낚였어요." },
+    { id: "dentedpot", cat: "trash", name: "찌그러진 냄비", grade: "common", icon: "🥘", min: 12, max: 20, coins: 2, xp: 4, prob: 18, time: "both", desc: "라면 끓이다 실수한 찌그러진 냄비. 아쉬워~" },
+    { id: "oddsock", cat: "trash", name: "잃어버린 양말 한 짝", grade: "common", icon: "🧦", min: 8, max: 14, coins: 2, xp: 5, prob: 15, time: "both", desc: "그 짝은 대체 어디로 갔을까? 잃어버린 양말 한 짝." },
+    { id: "sock", cat: "trash", name: "낡은 양말", grade: "uncommon", icon: "🧦", min: 15, max: 30, coins: 3, xp: 7, prob: 22, time: "both", desc: "한 짝만 나온 낡은 양말. 누구 거지?" },
+    { id: "shoe", cat: "trash", name: "깨진 고무신", grade: "uncommon", icon: "🥿", min: 18, max: 28, coins: 3, xp: 7, prob: 18, time: "both", desc: "짝짝이 고무신. 옛날 이야기가 담긴 듯." },
+    { id: "slipper", cat: "trash", name: "친구가 잃어버린 슬리퍼", grade: "uncommon", icon: "🩴", min: 22, max: 28, coins: 6, xp: 10, prob: 25, time: "both", desc: "아까 텐트 앞에 두고 온 그 슬리퍼! 친구가 난리 났어요." },
+    { id: "rustlantern", cat: "trash", name: "녹슨 캠핑 랜턴", grade: "uncommon", icon: "🔦", min: 18, max: 30, coins: 12, xp: 14, prob: 12, time: "both", desc: "녹슬었지만 아직 불이 들어오는 캠핑 랜턴. 반짝!" },
+    { id: "wetphone", cat: "trash", name: "물에 젖은 휴대폰", grade: "uncommon", icon: "📱", min: 12, max: 16, coins: 15, xp: 18, prob: 10, time: "both", desc: "누가 연못에 빠뜨린 휴대폰... 쌀밥에 넣어 두세요." },
+    { id: "compass", cat: "trash", name: "오래된 나침반", grade: "rare", icon: "🧭", min: 8, max: 14, coins: 40, xp: 45, prob: 8, time: "both", desc: "바늘은 아직 북쪽을 가리켜요. 보물지도 냄새?" },
+    { id: "wet50000", cat: "trash", name: "젖은 5만원권", grade: "rare", icon: "💵", min: 14, max: 18, coins: 50, xp: 55, prob: 6, time: "both", desc: "물에 불었어도 5만원은 5만원! 펴서 말려 쓰면 돼요." },
+    { id: "goldboot", cat: "trash", name: "황금 장화", grade: "legend", icon: "🥾", min: 28, max: 34, coins: 150, xp: 150, prob: 5, time: "both", desc: "어부의 전설! 0.5% 확률의 황금 장화예요." },
+    { id: "goldwool", cat: "trash", name: "황금 양털", grade: "legend", icon: "🐑", min: 20, max: 26, coins: 150, xp: 150, prob: 5, time: "both", desc: "양들이 빠뜨린 황금 양털! 0.5% 확률의 보물이에요." }
   ];
-  function fishProbSum() {
-    return FISH_DEX.reduce(function (a, f) { return a + f.prob; }, 0);
+  function fishEligibleFor(f, period) {
+    return f.time === "both" || f.time === period;
+  }
+  function fishPoolFor(period) {
+    return FISH_DEX.filter(function (f) { return fishEligibleFor(f, period); });
+  }
+  function fishProbSum(period) {
+    const p = period || "day";
+    return fishPoolFor(p).reduce(function (a, f) { return a + f.prob; }, 0);
   }
   const FISH_RARITY_THRESHOLD = { common: 0, uncommon: 1, rare: 2, legend: 3 };
   function fishById(id) {
@@ -227,6 +268,98 @@
     FISH_DEX.forEach(function (f) { if (progress.collection[f.id] && progress.collection[f.id].count > 0) n += 1; });
     return n;
   }
+
+  // ---- v6.0: 낚싯대 3단계 (코인 소비처) ----
+  const RODS = [
+    { lv: 0, id: "bamboo", icon: "🎋", name: "대나무 낚싯대", cost: 0, biteMul: 1, desc: "기본 · 입질 속도 100% · 희귀 확률 기본" },
+    { lv: 1, id: "carbon", icon: "🎣", name: "카본 낚싯대", cost: 120, biteMul: 1.25, desc: "입질 속도 +25% · 고급/희귀 확률 ↑" },
+    { lv: 2, id: "gold", icon: "🏆", name: "황금 낚싯대", cost: 350, biteMul: 1.5, desc: "입질 속도 +50% · 희귀/전설 확률 대폭 ↑" }
+  ];
+  function rodInfo(lv) {
+    const n = Math.max(0, Math.min(RODS.length - 1, Math.floor(Number(lv) || 0)));
+    return RODS[n];
+  }
+  function fishWaitRange(rodLv) {
+    const mul = rodInfo(rodLv).biteMul;
+    return { min: 1300 / mul, max: 3700 / mul, mul: mul };
+  }
+  // 낚싯대 등급별 가중치 배수 [대나무, 카본, 황금] — 낮은 등급은 줄어 상대적으로 고급/희귀 확률 ↑
+  const ROD_GRADE_MUL = {
+    common: [1, 0.85, 0.6],
+    uncommon: [1, 1.35, 1.6],
+    rare: [1, 2.2, 4.5],
+    legend: [1, 2.2, 6.0]
+  };
+  function fishGradeWeightMul(grade, rodLv, feverOn) {
+    const r = Math.max(0, Math.min(2, Math.floor(Number(rodLv) || 0)));
+    let m = (ROD_GRADE_MUL[grade] || ROD_GRADE_MUL.common)[r];
+    if (feverOn && (grade === "rare" || grade === "legend")) m *= 5; // 황금 잉어 출몰: 전설/희귀 5배
+    return m;
+  }
+  function computeFishWeights(period, rodLv, feverOn) {
+    const out = {};
+    fishPoolFor(period).forEach(function (f) {
+      out[f.id] = f.prob * fishGradeWeightMul(f.grade, rodLv, feverOn);
+    });
+    return out;
+  }
+  function rollFishDex(opts) {
+    opts = opts || {};
+    const period = opts.period || (typeof fishPeriodNow === "function" ? fishPeriodNow() : "day");
+    const rodLv = (opts.rodLv !== undefined) ? opts.rodLv : (progress.rodLv || 0);
+    const feverOn = (opts.fever !== undefined) ? !!opts.fever : (typeof fever !== "undefined" && fever && fever.type === "goldfish");
+    const rnd = (opts.rnd !== undefined) ? opts.rnd : Math.random();
+    const weights = computeFishWeights(period, rodLv, feverOn);
+    let total = 0;
+    FISH_DEX.forEach(function (f) { if (weights[f.id] !== undefined) total += weights[f.id]; });
+    let r = rnd * total;
+    for (let i = 0; i < FISH_DEX.length; i++) {
+      const f = FISH_DEX[i];
+      const w = weights[f.id];
+      if (w === undefined) continue;
+      if (r < w) return f;
+      r -= w;
+    }
+    for (let i = FISH_DEX.length - 1; i >= 0; i--) { if (weights[FISH_DEX[i].id] !== undefined) return FISH_DEX[i]; }
+    return FISH_DEX[0];
+  }
+
+  // ---- v6.0: 도감 마일스톤 보상 (10 / 20 / 30 / 38종) ----
+  const DEX_MILESTONES = [
+    { count: 10, title: "angler1", coins: 40, item: null, text: "칭호 [초보 강태공] 해금" },
+    { count: 20, title: "angler2", coins: 80, item: "aquarium", text: "칭호 [밤낚시 헌터] 해금 + 전용 텐트 소품 '대형 어항'" },
+    { count: 30, title: "angler3", coins: 150, item: null, text: "칭호 [전설의 강태공] 해금" },
+    { count: 38, title: "angler4", coins: 300, item: "goldrodstand", text: "칭호 [연못의 지배자] 해금 + 전용 텐트 소품 '황금 낚싯대 거치대'" }
+  ];
+
+  // ---- v6.0: 칭호 시스템 (조건 달성 시 자동 해금 · 원클릭 장착/해제) ----
+  const TITLES = [
+    { id: "newbie", name: "뉴비 양", desc: "기본 칭호", cond: function () { return true; } },
+    { id: "scorer", name: "득점왕", desc: "축구 총 득점 5골 이상", cond: function () { return (progress.goals || 0) >= 5; } },
+    { id: "woodchop", name: "장작 머신", desc: "장작 10초 최고 15개 이상", cond: function () { return (progress.chopBest || 0) >= 15; } },
+    { id: "firemaster", name: "불멍 장인", desc: "불멍 앉기 또는 내기 3회 이상", cond: function () { return ((progress.sitCount || 0) + (progress.betCount || 0)) >= 3; } },
+    { id: "angler1", name: "초보 강태공", desc: "도감 10종 달성", cond: function () { return dexCollectedCount() >= 10; } },
+    { id: "angler2", name: "밤낚시 헌터", desc: "도감 20종 달성", cond: function () { return dexCollectedCount() >= 20; } },
+    { id: "angler3", name: "전설의 강태공", desc: "도감 30종 달성", cond: function () { return dexCollectedCount() >= 30; } },
+    { id: "angler4", name: "연못의 지배자", desc: "도감 38종 올클리어", cond: function () { return dexCollectedCount() >= 38; } },
+    { id: "quizgenius", name: "퀴즈 천재", desc: "초성 퀴즈 3승 이상", cond: function () { return (progress.quizWins || 0) >= 3; } }
+  ];
+  function titleById(id) {
+    return TITLES.find(function (t) { return t.id === id; }) || null;
+  }
+  function formatDisplayName(name, titleId) {
+    const t = titleId ? titleById(titleId) : null;
+    const nm = String(name == null ? "" : name) || "캠퍼";
+    return t ? ("[" + t.name + "] " + nm) : nm;
+  }
+
+  // ---- v6.0: 간편 이모티콘 리액션 (숫자키 1~4 / 슬림 버튼 4개) ----
+  const EMOTES = [
+    { id: "laugh", key: "1", emoji: "😂", label: "웃김" },
+    { id: "fire", key: "2", emoji: "🔥", label: "불" },
+    { id: "clap", key: "3", emoji: "👏", label: "박수" },
+    { id: "sleep", key: "4", emoji: "💤", label: "잠" }
+  ];
 
   // =========================================================
   // v5: 초성 퀴즈 문제 풀 (55개 · 캠핑/일상)
@@ -289,7 +422,7 @@
     { cho: "ㅅㅂ", answer: "숯불", hint: "고기를 구울 때 피우는 불" }
   ];
 
-  // 개인 마당 소품 상점 (8종)
+  // 개인 마당 소품 상점 (8종 + v6.0 도감 마일스톤 전용 보상 2종)
   // slot = 마당 로컬 좌표 [x, z, rotY]
   const SHOP_ITEMS = [
     { id: "chair", name: "캠핑 의자", emoji: "🪑", cost: 40, desc: "텐트 옆 아늑한 접이식 의자", slot: [-3.1, 0.9, 1.0] },
@@ -299,14 +432,17 @@
     { id: "brazier", name: "미니 화로", emoji: "🔥", cost: 80, desc: "작지만 따뜻한 불빛 화로", slot: [3.4, -2.3, 0] },
     { id: "hammock", name: "해먹", emoji: "🛖", cost: 90, desc: "두 기둥 사이에 매달린 해먹", slot: [-3.3, -1.7, 0.35] },
     { id: "table", name: "피크닉 테이블", emoji: "🧺", cost: 110, desc: "간식 올려 두기 좋은 나무 테이블", slot: [0.9, 3.5, 0] },
-    { id: "lamp", name: "캠핑 조명 스탠드", emoji: "🏮", cost: 120, desc: "밤에 마당을 밝혀 주는 랜턴 스탠드", slot: [-1.9, 4.0, 0] }
+    { id: "lamp", name: "캠핑 조명 스탠드", emoji: "🏮", cost: 120, desc: "밤에 마당을 밝혀 주는 랜턴 스탠드", slot: [-1.9, 4.0, 0] },
+    // v6.0: 도감 마일스톤 전용 소품 (상점 구매 불가 · 도감 달성 시 자동 해금/배치)
+    { id: "aquarium", name: "대형 어항", emoji: "🐠", cost: null, dexReward: 20, desc: "도감 20종 달성 보상! 반짝이는 전용 대형 어항", slot: [2.85, 2.0, -0.4] },
+    { id: "goldrodstand", name: "황금 낚싯대 거치대", emoji: "🎣", cost: null, dexReward: 38, desc: "도감 38종 올클리어 보상! 전시용 황금 낚싯대 거치대", slot: [-2.6, 2.2, 0.3] }
   ];
 
   // =========================================================
   // 2. Persistence state
   // =========================================================
   const defaultProfile = {
-    name: "준범",
+    name: "",
     woolIdx: 0,
     faceToneIdx: 0,
     hornHat: "none",
@@ -317,7 +453,8 @@
   };
   const profile = Object.assign({}, defaultProfile, loadJSON("camp_v4_profile", {}));
   function sanitizeProfile() {
-    if (typeof profile.name !== "string" || !profile.name.trim()) profile.name = "캠퍼";
+    // v6.0: 최초 접속자는 닉네임 빈 칸으로 시작 (기본 예시 닉네임 제거 · 빈 이름 허용)
+    if (typeof profile.name !== "string") profile.name = "";
     profile.name = profile.name.trim().slice(0, 10);
     if (!WOOL_COLORS[profile.woolIdx]) profile.woolIdx = 0;
     if (!FACE_TONES[profile.faceToneIdx]) profile.faceToneIdx = 0;
@@ -350,7 +487,15 @@
     matchTarget: 5,
     collection: {},
     teamScores: { A: 0, B: 0 },
-    yardItems: []
+    yardItems: [],
+    // ---- v6.0: 낚싯대 · 도감 마일스톤 · 칭호 · 불멍/내기 횟수 ----
+    rodLv: 0,
+    rodMax: 0,
+    dexMilestones: [],
+    titles: [],
+    selectedTitle: "",
+    sitCount: 0,
+    betCount: 0
   };
   const progress = Object.assign({}, defaultProgress, loadJSON("camp_v2_progress", {}));
   if (!Array.isArray(progress.yardItems)) progress.yardItems = [];
@@ -358,9 +503,18 @@
     return SHOP_ITEMS.some(function (it) { return it.id === id; });
   });
   progress.tentLv = Math.max(1, Math.floor(progress.tentLv || 1));
-  ["coins", "xp", "logs", "fireLevelLogs", "goals", "fishCount", "fishBest", "streak", "comboBest", "trainingHits", "chopBest", "chopPlays", "quizCorrect", "quizBestStreak", "quizWins"].forEach(function (k) {
+  ["coins", "xp", "logs", "fireLevelLogs", "goals", "fishCount", "fishBest", "streak", "comboBest", "trainingHits", "chopBest", "chopPlays", "quizCorrect", "quizBestStreak", "quizWins", "rodLv", "rodMax", "sitCount", "betCount"].forEach(function (k) {
     if (typeof progress[k] !== "number" || !isFinite(progress[k])) progress[k] = defaultProgress[k];
   });
+  // v6.0: 낚싯대 레벨/마일스톤/칭호 정규화
+  progress.rodLv = Math.max(0, Math.min(RODS.length - 1, Math.floor(progress.rodLv)));
+  progress.rodMax = Math.max(progress.rodLv, Math.min(RODS.length - 1, Math.floor(progress.rodMax)));
+  if (!Array.isArray(progress.dexMilestones)) progress.dexMilestones = [];
+  progress.dexMilestones = progress.dexMilestones.map(Number).filter(function (n) { return isFinite(n); });
+  if (!Array.isArray(progress.titles)) progress.titles = [];
+  if (progress.titles.indexOf("newbie") < 0) progress.titles.unshift("newbie");
+  progress.titles = progress.titles.filter(function (id, i, arr) { return !!titleById(id) && arr.indexOf(id) === i; });
+  if (typeof progress.selectedTitle !== "string" || (progress.selectedTitle && progress.titles.indexOf(progress.selectedTitle) < 0)) progress.selectedTitle = "";
   // v5.2: 경기 목표 골 수 (0 = 자유 모드 / 3 / 5)
   if ([0, 3, 5].indexOf(progress.matchTarget) < 0) progress.matchTarget = 5;
   if (!progress.collection || typeof progress.collection !== "object") progress.collection = {};
@@ -378,7 +532,21 @@
   let notes = loadJSON("camp_v2_notes", defaultNotes);
   if (!Array.isArray(notes)) notes = defaultNotes.slice();
 
+  // v6.0: profile.__v4 경량 미러 (칭호·낚싯대 등 — DB 동기화는 multiplayer.js profileExtras가 전체 __v4를 만듦)
+  function syncProfileV4() {
+    profile.__v4 = {
+      titles: progress.titles.slice(),
+      selectedTitle: progress.selectedTitle || null,
+      rodLv: progress.rodLv || 0,
+      rodMax: progress.rodMax || 0,
+      dexMilestones: progress.dexMilestones.slice(),
+      sitCount: progress.sitCount || 0,
+      betCount: progress.betCount || 0,
+      quizWins: progress.quizWins || 0
+    };
+  }
   function saveAll() {
+    syncProfileV4();
     saveJSON("camp_v4_profile", profile);
     saveJSON("camp_v2_progress", progress);
     saveJSON("camp_v2_notes", notes);
@@ -402,6 +570,128 @@
       (progress.fishBest || 0) * SCORE_WEIGHTS.fishBest +
       (progress.comboBest || 0) * SCORE_WEIGHTS.comboBest
     );
+  }
+
+  // ---- v6.0: 칭호 해금/장착 · 도감 마일스톤 · 표시 이름 헬퍼 ----
+  function myChatName() {
+    return formatDisplayName(profile.name || "나", progress.selectedTitle || "");
+  }
+  function checkTitles(silent) {
+    if (!Array.isArray(progress.titles)) progress.titles = [];
+    if (progress.titles.indexOf("newbie") < 0) progress.titles.push("newbie");
+    const newly = [];
+    TITLES.forEach(function (t) {
+      if (progress.titles.indexOf(t.id) >= 0) return;
+      let ok = false;
+      try { ok = !!t.cond(); } catch (e) { ok = false; }
+      if (ok) { progress.titles.push(t.id); newly.push(t); }
+    });
+    if (newly.length > 0) {
+      saveAll();
+      if (!silent) {
+        newly.forEach(function (t) {
+          showToast("🏅 새 칭호 해금: [" + t.name + "] (" + t.desc + ")");
+        });
+      }
+      if (typeof renderTitleList === "function") { try { renderTitleList(); } catch (e) {} }
+      if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
+    }
+    return newly;
+  }
+  function setSelectedTitle(id) {
+    let next = id ? String(id) : "";
+    if (next && progress.titles.indexOf(next) < 0) {
+      showToast("아직 해금되지 않은 칭호예요!");
+      return false;
+    }
+    // 같은 칭호를 한 번 더 누르면 해제(원클릭 장착/해제)
+    if (next && progress.selectedTitle === next) next = "";
+    progress.selectedTitle = next;
+    saveAll();
+    refreshOwnLabelText();
+    updateOwnChatName();
+    updateHUD();
+    const rmEl = document.getElementById("rank-modal");
+    if (rmEl && !rmEl.classList.contains("hidden")) renderRankModal();
+    else if (typeof renderTitleList === "function") { try { renderTitleList(); } catch (e) {} }
+    const t = next ? titleById(next) : null;
+    showToast(t ? "🏅 칭호 장착: [" + t.name + "]" : "🏅 칭호 해제");
+    if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
+    return true;
+  }
+  function renderTitleList() {
+    const el = document.getElementById("title-list");
+    if (!el) return;
+    el.innerHTML = "";
+    TITLES.forEach(function (t) {
+      const unlocked = progress.titles.indexOf(t.id) >= 0;
+      const equipped = progress.selectedTitle === t.id;
+      const row = document.createElement("div");
+      row.className = "title-row" + (unlocked ? "" : " locked") + (equipped ? " equipped" : "");
+      row.setAttribute("data-title", t.id);
+      const lbl = document.createElement("span");
+      lbl.className = "title-label";
+      lbl.textContent = "[" + t.name + "]";
+      const ds = document.createElement("span");
+      ds.className = "title-desc";
+      ds.textContent = unlocked ? t.desc : ("🔒 " + t.desc);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "title-btn" + (equipped ? " equipped" : "");
+      btn.id = "title-btn-" + t.id;
+      btn.setAttribute("data-title-btn", t.id);
+      if (!unlocked) {
+        btn.textContent = "🔒";
+        btn.disabled = true;
+      } else if (equipped) {
+        btn.textContent = "장착 중 ✓";
+        btn.addEventListener("click", function () { setSelectedTitle(t.id); }); // 다시 누르면 해제
+      } else {
+        btn.textContent = "장착";
+        btn.addEventListener("click", function () { setSelectedTitle(t.id); });
+      }
+      row.appendChild(lbl); row.appendChild(ds); row.appendChild(btn);
+      el.appendChild(row);
+    });
+  }
+  function shopItemName(id) {
+    const it = SHOP_ITEMS.find(function (x) { return x.id === id; });
+    return it ? it.name : id;
+  }
+  function checkDexMilestones(silent) {
+    if (!Array.isArray(progress.dexMilestones)) progress.dexMilestones = [];
+    const got = dexCollectedCount();
+    let changed = false;
+    DEX_MILESTONES.forEach(function (m) {
+      if (got < m.count || progress.dexMilestones.indexOf(m.count) >= 0) return;
+      progress.dexMilestones.push(m.count);
+      progress.coins += m.coins;
+      if (progress.titles.indexOf(m.title) < 0) progress.titles.push(m.title);
+      if (m.item) {
+        if (progress.yardItems.indexOf(m.item) < 0) progress.yardItems.push(m.item);
+        if (typeof tentOwner !== "undefined" && tentOwner[2]) tentOwner[2].yard = progress.yardItems.slice();
+        if (typeof rebuildYardItems === "function" && typeof yards !== "undefined" && yards[2]) {
+          try { rebuildYardItems(2); } catch (e) {}
+        }
+      }
+      changed = true;
+      const t = titleById(m.title);
+      const msg = "🎁 도감 " + m.count + "종 달성! 칭호 [" + (t ? t.name : m.title) + "] 해금" + (m.item ? " + 🎁 " + shopItemName(m.item) : "") + " + 🪙" + m.coins;
+      if (!silent) {
+        showToast(msg);
+        addChatMessage({ kind: "system", name: "시스템", text: msg, ts: Date.now() });
+      }
+    });
+    if (changed) {
+      saveAll();
+      updateHUD();
+      if (typeof renderTitleList === "function") { try { renderTitleList(); } catch (e) {} }
+    }
+    return changed;
+  }
+  function refreshOwnLabelText() {
+    if (!playerLbl || !playerLbl.name) return;
+    playerLbl.name.textContent = formatDisplayName(profile.name || "나", progress.selectedTitle || "");
   }
 
   function checkDailyStreak() {
@@ -454,7 +744,7 @@
   }
 
   function updateHUD() {
-    document.getElementById("hud-name").textContent = profile.name || "캠퍼";
+    document.getElementById("hud-name").textContent = formatDisplayName(profile.name || "캠퍼", progress.selectedTitle || "");
     document.getElementById("hud-lv").textContent = "Lv." + getLevel();
     document.getElementById("hud-coins").textContent = "🪙 " + progress.coins;
     document.getElementById("hud-goals").textContent = "⚽ " + progress.goals;
@@ -526,7 +816,7 @@
   function updateOwnChatName() {
     const mine = lastChats.find(function (c) { return c.key === "me"; });
     if (mine) {
-      mine.name = profile.name || "나";
+      mine.name = myChatName();
       renderLastChatBar();
     }
   }
@@ -693,14 +983,12 @@
       }
     });
   }
-  // 메뉴 항목: 누르면 메뉴가 자동으로 닫힘
-  const MENU_ITEM_IDS = ["menu-chat-btn", "profile-btn", "menu-home-btn", "open-shop-btn", "open-chop-btn", "open-fish-btn", "open-codex-btn", "open-bet-btn", "open-board-btn", "open-rank-btn", "photo-btn", "time-btn", "zoom-in-btn", "zoom-out-btn", "menu-team-reset-btn", "menu-match-target-btn"];
+  // 메뉴 항목: 누르면 메뉴가 자동으로 닫힘 (v6.0: 3개 섹션 11개 항목만 유지)
+  const MENU_ITEM_IDS = ["profile-btn", "menu-home-btn", "open-shop-btn", "open-chop-btn", "open-fish-btn", "open-bet-btn", "open-board-btn", "open-rank-btn", "photo-btn", "time-btn", "menu-match-target-btn"];
   MENU_ITEM_IDS.forEach(function (id) {
     const b = document.getElementById(id);
     if (b) b.addEventListener("click", function () { closeMenu(); });
   });
-  const menuChatBtn = document.getElementById("menu-chat-btn");
-  if (menuChatBtn) menuChatBtn.addEventListener("click", function () { openChat(); });
 
   // =========================================================
   // 5. Customizer UI
@@ -800,8 +1088,8 @@
     });
   }
   nickInput.addEventListener("input", function () {
-    profile.name = nickInput.value.trim().slice(0, 10) || "캠퍼";
-    if (playerLbl) playerLbl.name.textContent = profile.name;
+    profile.name = nickInput.value.trim().slice(0, 10);
+    refreshOwnLabelText();
     updateOwnChatName();
     syncMyTentOwner();
   });
@@ -970,6 +1258,7 @@
     spawnFirework(chopSpot.x, 1.4, chopSpot.z);
     spawnRing(chopSpot.x, 0.12, chopSpot.z, 0xffe066, 0.6, 3.4, 0.6, 0.09);
     showToast("🪓 장작 " + splits + "개 완료! 공용 장작 +" + logs + " · 🪙 +" + coins);
+    checkTitles();
     if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
     updateChopUI();
   }
@@ -1013,16 +1302,103 @@
   }
 
   // =========================================================
-  // 8. Pond Fishing → 희귀 물고기 / 쓰레기 도감 (v5)
+  // 8. Pond Fishing → 38종 도감 · 낚싯대 3단계 · 마일스톤 (v6.0)
   // =========================================================
   let fishPhase = "idle"; // idle | waiting | bite
   let fishTimer = null;
   let lastFishCatch = null;
+  function fishPeriodNow() {
+    // 밤(19~05시 KST 또는 수동 밤)만 night 풀, 낮·노을은 day 풀
+    try {
+      const st = currentTimeState();
+      return st.period === "night" ? "night" : "day";
+    } catch (e) { return "day"; }
+  }
+  function updateFishTimeBadge() {
+    const el = document.getElementById("fish-time-badge");
+    if (!el) return;
+    const p = fishPeriodNow();
+    const pool = fishPoolFor(p);
+    const nightPool = fishPoolFor("night").length;
+    const dayPool = fishPoolFor("day").length;
+    if (p === "night") el.textContent = "🌙 밤 시간대 · " + nightPool + "종 출현 (낮엔 다른 " + dayPool + "종!)";
+    else el.textContent = "☀️ 낮 시간대 · " + dayPool + "종 출현 (밤엔 다른 " + nightPool + "종!)";
+    el.classList.toggle("night", p === "night");
+  }
+  function renderFishRodUI() {
+    const cur = rodInfo(progress.rodLv);
+    const nm = document.getElementById("fish-rod-name");
+    const ds = document.getElementById("fish-rod-desc");
+    if (nm) nm.textContent = cur.icon + " " + cur.name;
+    if (ds) ds.textContent = cur.desc + " · 보유 코인 🪙 " + progress.coins;
+    [0, 1, 2].forEach(function (lv) {
+      const r = RODS[lv];
+      const b = document.getElementById(["rod-equip-bamboo", "rod-equip-carbon", "rod-equip-gold"][lv]);
+      if (!b) return;
+      const owned = lv <= (progress.rodMax || 0);
+      const equipped = progress.rodLv === lv;
+      const prevOwned = lv === 0 || (lv - 1) <= (progress.rodMax || 0);
+      b.classList.toggle("equipped", equipped);
+      b.classList.toggle("owned", owned);
+      b.classList.toggle("locked", !owned);
+      if (equipped) {
+        b.textContent = r.icon + " " + r.name + " · 장착 중";
+        b.disabled = true;
+      } else if (owned) {
+        b.textContent = r.icon + " " + r.name + " · 장착";
+        b.disabled = false;
+      } else if (!prevOwned) {
+        b.textContent = "🔒 " + r.icon + " " + r.name + " (이전 단계 먼저)";
+        b.disabled = true;
+      } else {
+        b.textContent = r.icon + " " + r.name + " · 🪙 " + r.cost + " 업그레이드";
+        b.disabled = progress.coins < r.cost;
+      }
+    });
+  }
+  function buyOrEquipRod(lv) {
+    const r = RODS[lv];
+    if (!r) return false;
+    const maxOwned = progress.rodMax || 0;
+    if (lv <= maxOwned) {
+      if (progress.rodLv === lv) return true;
+      progress.rodLv = lv;
+      saveAll();
+      renderFishRodUI();
+      updateFishUI();
+      showToast("🎣 " + r.name + "으로 장착했어요!");
+      if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
+      return true;
+    }
+    if (lv !== maxOwned + 1) {
+      showToast("이전 단계 낚싯대부터 업그레이드해 주세요!");
+      return false;
+    }
+    if (progress.coins < r.cost) {
+      showToast("코인이 부족해요! (필요 🪙 " + r.cost + ")");
+      return false;
+    }
+    progress.coins -= r.cost;
+    progress.rodMax = lv;
+    progress.rodLv = lv;
+    progress.xp += 20;
+    saveAll();
+    updateHUD();
+    renderFishRodUI();
+    updateFishUI();
+    spawnFirework(pondSpot.x, 1.8, pondSpot.z);
+    spawnRing(pondSpot.x, 0.12, pondSpot.z, 0xffd166, 0.8, 4.0, 0.7, 0.1);
+    showToast("🎉 " + r.name + " 업그레이드 완료! (" + r.desc + ")");
+    if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
+    return true;
+  }
   function updateFishUI() {
     document.getElementById("fish-count").textContent = progress.fishCount;
     document.getElementById("fish-best").textContent = progress.fishBest + "cm";
     const dc = document.getElementById("fish-dex-count");
     if (dc) dc.textContent = dexCollectedCount() + " / " + FISH_DEX.length;
+    updateFishTimeBadge();
+    renderFishRodUI();
   }
   function resetFishState() {
     clearTimeout(fishTimer);
@@ -1030,16 +1406,10 @@
     document.getElementById("fish-icon").textContent = "🌊";
     document.getElementById("fish-msg").textContent = "찌를 던져 볼까요?";
     document.getElementById("fish-action-btn").textContent = "🎣 찌 던지기";
+    updateFishTimeBadge();
+    renderFishRodUI();
   }
-  function rollFishDex() {
-    let r = Math.random() * 100;
-    for (let i = 0; i < FISH_DEX.length; i++) {
-      if (r < FISH_DEX[i].prob) return FISH_DEX[i];
-      r -= FISH_DEX[i].prob;
-    }
-    return FISH_DEX[0];
-  }
-  function showFishResultCard(caught, size, isNew) {
+  function showFishResultCard(caught, size, isNew, isRecord) {
     const card = document.getElementById("fish-result-card");
     const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
     const gradeEl = document.getElementById("fish-card-grade");
@@ -1052,6 +1422,8 @@
     document.getElementById("fish-card-desc").textContent = caught.desc;
     const newEl = document.getElementById("fish-card-new");
     newEl.classList.toggle("hidden", !isNew);
+    const recEl = document.getElementById("fish-card-record");
+    if (recEl) recEl.classList.toggle("hidden", !isRecord);
     card.classList.remove("hidden");
     card.setAttribute("data-grade", caught.grade);
     const boastBtn = document.getElementById("fish-boast-btn");
@@ -1067,7 +1439,9 @@
       icon.textContent = "🎣";
       msg.textContent = "입질을 기다리는 중... 조용~";
       btn.textContent = "기다리는 중...";
-      const waitMs = 1300 + Math.random() * 2400;
+      // v6.0: 낚싯대 등급에 따라 입질 대기 속도 +25% / +50%
+      const waitMul = rodInfo(progress.rodLv).biteMul;
+      const waitMs = (1300 + Math.random() * 2400) / waitMul;
       fishTimer = setTimeout(function () {
         fishPhase = "bite";
         icon.textContent = "❗🐟❗";
@@ -1100,16 +1474,18 @@
       progress.coins += caught.coins;
       progress.xp += caught.xp;
       progress.fishCount += 1;
+      // v6.0: 대어 신기록 (기존 최고 크기 경신 시 배지 + 시스템 알림)
+      const prevBest = progress.fishBest || 0;
+      const isBigRecord = (prevBest > 0) && (size > prevBest);
       let bestText = "";
-      if (size > progress.fishBest) {
-        progress.fishBest = size;
-        bestText = " (신기록!)";
-      }
+      if (size > progress.fishBest) progress.fishBest = size;
+      if (isBigRecord) bestText = " 🎉 대어 신기록!";
+      else if (prevBest === 0 && size > 0) bestText = " (첫 기록!)";
       const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
       icon.textContent = caught.icon;
       msg.textContent = "[" + g.name + "] " + caught.name + " " + size + "cm" + bestText + " · 🪙+" + caught.coins + " · +" + caught.xp + "XP";
-      lastFishCatch = { item: caught, size: size, isNew: isNew };
-      showFishResultCard(caught, size, isNew);
+      lastFishCatch = { item: caught, size: size, isNew: isNew, isRecord: isBigRecord };
+      showFishResultCard(caught, size, isNew, isBigRecord);
       if (caught.grade === "legend") {
         spawnFirework(pondSpot.x, 1.8, pondSpot.z);
         spawnFirework(pondSpot.x + 0.8, 2.4, pondSpot.z + 0.5);
@@ -1121,6 +1497,14 @@
       } else {
         spawnBurst(pondSpot.x, 1.2, pondSpot.z, [0xffffff, 0x93c5fd], 6, 0.08);
       }
+      if (isBigRecord) {
+        const recMsg = "🎣 대어 신기록! " + caught.name + " " + size + "cm (이전 최고 " + prevBest + "cm)";
+        addChatMessage({ kind: "system", name: "시스템", text: recMsg, ts: Date.now() });
+        if (typeof window.__CAMP_SEND_SYSTEM__ === "function") { try { window.__CAMP_SEND_SYSTEM__(recMsg); } catch (e) {} }
+        showToast("🎉 대어 신기록! " + caught.name + " " + size + "cm");
+      }
+      checkDexMilestones();
+      checkTitles();
       saveAll();
       updateHUD();
       updateFishUI();
@@ -1129,40 +1513,64 @@
       if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
     }
   });
+  document.getElementById("rod-equip-bamboo").addEventListener("click", function () { buyOrEquipRod(0); });
+  document.getElementById("rod-equip-carbon").addEventListener("click", function () { buyOrEquipRod(1); });
+  document.getElementById("rod-equip-gold").addEventListener("click", function () { buyOrEquipRod(2); });
   function boastCatch() {
     if (!lastFishCatch) return;
     const caught = lastFishCatch.item;
     const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
-    const msg = "🎣 [" + g.name + "] " + caught.name + " " + lastFishCatch.size + "cm " + caught.icon + " 획득!" + (lastFishCatch.isNew ? " NEW!" : "");
+    const msg = "🎣 [" + g.name + "] " + caught.name + " " + lastFishCatch.size + "cm " + caught.icon + " 획득!" + (lastFishCatch.isNew ? " NEW!" : "") + (lastFishCatch.isRecord ? " 🎉 대어 신기록!" : "");
     setSpeech(msg, "boast");
     addBoardNote(msg, profile.name || "캠퍼", false);
     showToast("📣 자랑 완료! 채팅 말풍선 + 게시판에 공유했어요");
   }
   document.getElementById("fish-boast-btn").addEventListener("click", boastCatch);
 
-  // ---- 도감 (Codex) UI ----
-  let codexFilter = "all";
+  // ---- 도감 (Codex) UI · v6.0: 38종 · 카테고리 탭 · 낮/밤 배지 · 진행 바 ----
+  let codexFilter = "all"; // all | fish | rare | trash
+  function fishTimeBadgeText(time) {
+    if (time === "night") return "🌙 밤";
+    if (time === "both") return "☀️🌙";
+    return "☀️ 낮";
+  }
   function renderCodex() {
     const grid = document.getElementById("codex-grid");
     if (!grid) return;
     const total = FISH_DEX.length;
     const got = dexCollectedCount();
+    const pct = Math.round(got / total * 100);
     document.getElementById("codex-count").textContent = got + " / " + total;
     const fCount = document.getElementById("fish-dex-count");
     if (fCount) fCount.textContent = got + " / " + total;
-    ["all", "common", "uncommon", "rare", "legend"].forEach(function (f) {
+    const fill = document.getElementById("codex-progress-fill");
+    if (fill) fill.style.width = pct + "%";
+    const msEl = document.getElementById("codex-milestone");
+    if (msEl) {
+      const next = DEX_MILESTONES.find(function (m) { return progress.dexMilestones.indexOf(m.count) < 0; });
+      if (next) {
+        const t = titleById(next.title);
+        msEl.textContent = "🎁 다음 보상: " + next.count + "종 달성 시 칭호 [" + (t ? t.name : next.title) + "]" + (next.item ? " + " + shopItemName(next.item) : "") + " + 🪙" + next.coins + " (진행 " + got + "/" + total + ")";
+      } else {
+        msEl.textContent = "🏆 38종 도감 올클리어! 모든 마일스톤 보상 획득 완료 🎉";
+      }
+    }
+    ["all", "fish", "rare", "trash"].forEach(function (f) {
       const b = document.getElementById("codex-filter-" + f);
       if (b) b.classList.toggle("active", codexFilter === f);
     });
     grid.innerHTML = "";
     FISH_DEX.forEach(function (f) {
-      if (codexFilter !== "all" && f.grade !== codexFilter) return;
+      if (codexFilter !== "all" && f.cat !== codexFilter) return;
       const rec = progress.collection[f.id];
       const owned = !!(rec && rec.count > 0);
       const g = FISH_GRADES[f.grade];
+      const cat = FISH_CATEGORIES[f.cat] || FISH_CATEGORIES.fish;
       const card = document.createElement("div");
-      card.className = "codex-card " + f.grade + (owned ? "" : " locked");
+      card.className = "codex-card " + f.grade + " cat-" + f.cat + (owned ? "" : " locked");
       card.setAttribute("data-fish", f.id);
+      card.setAttribute("data-cat", f.cat);
+      card.setAttribute("data-time", f.time);
       const ic = document.createElement("div");
       ic.className = "codex-icon";
       ic.textContent = owned ? f.icon : "❓";
@@ -1172,18 +1580,23 @@
       const sub = document.createElement("div");
       sub.className = "codex-sub";
       sub.textContent = owned ? (g.name + " · " + rec.count + "회 · 최대 " + rec.best + "cm") : (g.name + " · 미획득");
-      card.appendChild(ic); card.appendChild(nm); card.appendChild(sub);
+      const badge = document.createElement("div");
+      badge.className = "codex-time-badge time-" + f.time;
+      badge.textContent = fishTimeBadgeText(f.time);
+      badge.setAttribute("data-time-badge", f.time);
+      const catTag = document.createElement("div");
+      catTag.className = "codex-cat-tag";
+      catTag.textContent = cat.name;
+      card.appendChild(ic); card.appendChild(nm); card.appendChild(sub); card.appendChild(badge); card.appendChild(catTag);
       grid.appendChild(card);
     });
   }
   function setCodexFilter(f) { codexFilter = f; renderCodex(); }
   document.getElementById("codex-filter-all").addEventListener("click", function () { setCodexFilter("all"); });
-  document.getElementById("codex-filter-common").addEventListener("click", function () { setCodexFilter("common"); });
-  document.getElementById("codex-filter-uncommon").addEventListener("click", function () { setCodexFilter("uncommon"); });
+  document.getElementById("codex-filter-fish").addEventListener("click", function () { setCodexFilter("fish"); });
   document.getElementById("codex-filter-rare").addEventListener("click", function () { setCodexFilter("rare"); });
-  document.getElementById("codex-filter-legend").addEventListener("click", function () { setCodexFilter("legend"); });
+  document.getElementById("codex-filter-trash").addEventListener("click", function () { setCodexFilter("trash"); });
   function openCodex() { renderCodex(); openModal("codex-modal"); }
-  document.getElementById("open-codex-btn").addEventListener("click", openCodex);
   document.getElementById("fish-open-dex-btn").addEventListener("click", openCodex);
 
   // =========================================================
@@ -1213,9 +1626,12 @@
       info.appendChild(ds);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "shop-buy" + (owned ? " owned" : "");
+      btn.className = "shop-buy" + (owned ? " owned" : "") + (it.cost == null ? " reward" : "");
       if (owned) {
         btn.textContent = "배치됨 ✓";
+        btn.disabled = true;
+      } else if (it.cost == null) {
+        btn.textContent = "🔒 도감 " + it.dexReward + "종 보상";
         btn.disabled = true;
       } else {
         btn.textContent = "🪙 " + it.cost + " 구매";
@@ -1232,6 +1648,7 @@
     const it = SHOP_ITEMS.find(function (x) { return x.id === id; });
     if (!it) return;
     if (progress.yardItems.indexOf(id) >= 0) return;
+    if (it.cost == null) return showToast("이 소품은 도감 " + it.dexReward + "종 달성 보상으로 자동 해금돼요!");
     if (progress.coins < it.cost) return showToast("코인이 부족해요! (필요 🪙 " + it.cost + ")");
     progress.coins -= it.cost;
     progress.yardItems.push(id);
@@ -1258,7 +1675,7 @@
     document.getElementById("stat-combo").textContent = "x" + progress.comboBest;
     document.getElementById("stat-tent").textContent = "Lv." + progress.tentLv;
     document.getElementById("stat-fish").textContent = progress.fishBest + "cm";
-    // v5.2: 도감 수집률 (N / 16 · %)
+    // v5.2 → v6.0: 도감 수집률 (N / 38 · %)
     const dexGot = dexCollectedCount();
     const dexPct = Math.round(dexGot / FISH_DEX.length * 100);
     document.getElementById("stat-dex").textContent = dexGot + " / " + FISH_DEX.length + " (" + dexPct + "%)";
@@ -1282,14 +1699,19 @@
     const myNorm = normNickKey(profile.name || "");
     const ranking = (remote && remote.length > 0)
       ? dedupeRankings(remote).map(function (r) {
-          return { name: r.name, score: r.score, tent: r.tent_lv, me: r.player_id === window.__CAMP_PID__ || (!!myNorm && normNickKey(r.name) === myNorm) };
+          const rv4 = (r.profile && r.profile.__v4 && typeof r.profile.__v4 === "object") ? r.profile.__v4 : {};
+          return {
+            name: r.name, score: r.score, tent: r.tent_lv,
+            title: (typeof rv4.selectedTitle === "string") ? rv4.selectedTitle : "",
+            me: r.player_id === window.__CAMP_PID__ || (!!myNorm && normNickKey(r.name) === myNorm)
+          };
         }).sort(function (a, b) { return b.score - a.score; }).slice(0, 10)
       : [
-          { name: profile.name || "나", score: getScore(), tent: progress.tentLv, me: true },
-          { name: "친구 2 (예시)", score: 290, tent: 2, me: false },
-          { name: "친구 3 (예시)", score: 215, tent: 2, me: false },
-          { name: "친구 4 (예시)", score: 130, tent: 1, me: false },
-          { name: "친구 5 (예시)", score: 85, tent: 1, me: false }
+          { name: profile.name || "나", title: progress.selectedTitle || "", score: getScore(), tent: progress.tentLv, me: true },
+          { name: "친구 2 (예시)", title: "", score: 290, tent: 2, me: false },
+          { name: "친구 3 (예시)", title: "", score: 215, tent: 2, me: false },
+          { name: "친구 4 (예시)", title: "", score: 130, tent: 1, me: false },
+          { name: "친구 5 (예시)", title: "", score: 85, tent: 1, me: false }
         ].sort(function (a, b) { return b.score - a.score; });
 
     const list = document.getElementById("rank-list");
@@ -1298,9 +1720,11 @@
       const row = document.createElement("div");
       row.className = "rank-row" + (r.me ? " me" : "");
       const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : (idx + 1) + "위";
-      row.innerHTML = "<span><strong>" + medal + "</strong> " + escapeHtml(r.name) + " · 텐트 Lv." + r.tent + "</span><strong>" + r.score + "점</strong>";
+      const disp = formatDisplayName(r.name, r.title || "");
+      row.innerHTML = "<span><strong>" + medal + "</strong> " + escapeHtml(disp) + " · 텐트 Lv." + r.tent + "</span><strong>" + r.score + "점</strong>";
       list.appendChild(row);
     });
+    renderTitleList();
   }
 
   document.getElementById("upgrade-tent-btn").addEventListener("click", function () {
@@ -1891,9 +2315,50 @@
       lantern.position.set(0.44, 1.76, 0); g.add(lantern);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.14, 4), darkWoodMat);
       cap.position.set(0.44, 1.99, 0); cap.rotation.y = Math.PI / 4; g.add(cap);
+    } else if (id === "aquarium") {
+      // v6.0: 도감 20종 보상 — 대형 어항 (반짝이는 물 + 작은 물고기들)
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 0.9), darkWoodMat);
+      stand.position.y = 0.28; g.add(stand);
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x9adbf5, transparent: true, opacity: 0.55, roughness: 0.15, metalness: 0.1 });
+      const tank = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 0.72), glassMat);
+      tank.position.y = 1.03; g.add(tank);
+      const water = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.62, 0.62), new THREE.MeshBasicMaterial({ color: 0x3b9fd8, transparent: true, opacity: 0.65 }));
+      water.position.y = 0.94; g.add(water);
+      const fishCols = [0xff8a65, 0xffd166, 0x81c784, 0xba68c8];
+      for (let i = 0; i < 4; i++) {
+        const fp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: fishCols[i] }));
+        fp.position.set(-0.48 + i * 0.32, 0.88 + (i % 2) * 0.2, (i % 2 ? 0.12 : -0.1));
+        fp.scale.set(1.5, 0.8, 0.7);
+        g.add(fp);
+      }
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.07, 0.8), darkWoodMat);
+      lid.position.y = 1.53; g.add(lid);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+      glow.position.set(0.55, 1.4, 0.2); g.add(glow);
+    } else if (id === "goldrodstand") {
+      // v6.0: 도감 38종 보상 — 황금 낚싯대 거치대
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.18, 10), stoneMat);
+      base.position.y = 0.09; g.add(base);
+      const goldMatY = new THREE.MeshStandardMaterial({ color: 0xffd166, metalness: 0.65, roughness: 0.25 });
+      [-0.28, 0.28].forEach(function (sx) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.55, 7), goldMatY);
+        post.position.set(sx, 0.85, 0); g.add(post);
+      });
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.7, 7), goldMatY);
+      bar.rotation.z = Math.PI / 2; bar.position.y = 1.6; g.add(bar);
+      // 기대어 세워 둔 황금 낚싯대
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.04, 2.35, 7), goldMatY);
+      rod.position.set(0.05, 1.35, 0.18); rod.rotation.x = -0.2; rod.rotation.z = 0.08; g.add(rod);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+      tip.position.set(0.19, 2.5, 0.42); g.add(tip);
+      const reel = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 6, 14), goldMatY);
+      reel.position.set(0.02, 1.05, 0.28); reel.rotation.y = Math.PI / 2; g.add(reel);
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.05), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+      plaque.position.set(0, 0.2, 0.4); g.add(plaque);
     } else {
       return null;
     }
+    g.name = "yard-" + id;
     return g;
   }
 
@@ -2827,7 +3292,7 @@
     playerObj.root.position.set(px, py, pz);
     playerObj.root.rotation.y = ry;
     scene.add(playerObj.root);
-    playerLbl.name.textContent = profile.name || "나";
+    playerLbl.name.textContent = formatDisplayName(profile.name || "나", progress.selectedTitle || "");
     syncOwnBubble();
     syncMyTentOwner();
   }
@@ -2883,6 +3348,7 @@
   let knockSelfT = 0, knockSelfVx = 0, knockSelfVz = 0, selfKnockCd = 0;
 
   const keys = {};
+  const EMOTE_KEY_TO_INDEX = { Digit1: 0, Numpad1: 0, Digit2: 1, Numpad2: 1, Digit3: 2, Numpad3: 2, Digit4: 3, Numpad4: 3 };
   window.addEventListener("keydown", function (e) {
     if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
     const chopModal = document.getElementById("chop-modal");
@@ -2894,6 +3360,13 @@
       return;
     }
     if (photoMode) return;
+    // v6.0: 숫자키 1~4 → 간편 이모티콘 리액션 (😂 🔥 👏 💤)
+    const emoteIdx = EMOTE_KEY_TO_INDEX[e.code];
+    if (emoteIdx !== undefined && entered && !e.repeat) {
+      e.preventDefault();
+      sendEmote(emoteIdx);
+      return;
+    }
     keys[e.code] = true;
     if (e.code === "Space" && entered) { e.preventDefault(); doJump(); }
     if ((e.code === "KeyE" || e.code === "KeyJ") && entered) { e.preventDefault(); doAttack(); }
@@ -2950,13 +3423,7 @@
     }
     camDist = clamp(camDist + e.deltaY * 0.012, CAM_MIN, CAM_MAX);
   }, { passive: true });
-
-  document.getElementById("zoom-out-btn").addEventListener("click", function () {
-    camDist = Math.min(CAM_MAX, camDist + 4.5);
-  });
-  document.getElementById("zoom-in-btn").addEventListener("click", function () {
-    camDist = Math.max(CAM_MIN, camDist - 4.5);
-  });
+  // v6.0: 메뉴의 줌 버튼 제거 — 핀치/마우스 휠로만 조절
 
   // Virtual Joystick
   const joyZone = document.getElementById("joystick-zone");
@@ -3028,9 +3495,9 @@
     chatTs = Date.now();
     playerLbl.bubble.textContent = chatText;
     playerLbl.bubble.style.display = "block";
-    pushLastChat("me", profile.name || "나", chatText, true);
+    pushLastChat("me", myChatName(), chatText, true);
     saveJSON("camp_v4_lastchat", { text: chatText });
-    if (!skipHistory) addChatMessage({ kind: chatKind, name: profile.name || "나", text: chatText, ts: chatTs });
+    if (!skipHistory) addChatMessage({ kind: chatKind, name: myChatName(), text: chatText, ts: chatTs });
   }
   function updateComboHud() {
     if (!hudComboEl) return;
@@ -3098,9 +3565,10 @@
         const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
         if (airborne) {
           const isHeader = ball.position.y > 1.35;
-          const spd = isHeader ? 24 : 28;
+          const fmulV = feverBallMul(); // v6.0: 거대 축구공 이벤트 중 파워 대폭 상승
+          const spd = (isHeader ? 24 : 28) * fmulV;
           ballState.vx = dx * spd; ballState.vz = dz * spd;
-          ballState.vy = isHeader ? 1.4 : 5.4;
+          ballState.vy = (isHeader ? 1.4 : 5.4) * (fmulV > 1 ? 1.35 : 1);
           hitstopTimer = 0.05;
           shakeTimer = 0.30; shakePower = 0.55;
           spawnRing(ball.position.x, ball.position.y, ball.position.z, 0x60a5fa, 0.35, 2.8, 0.45, 0.09);
@@ -3111,8 +3579,9 @@
           ballPower = 1.0; ballDribbleGrace = 0.28;
           ballLastKicker = { name: profile.name || "캠퍼", team: myTeam };
         } else {
-          ballState.vx = dx * 20; ballState.vz = dz * 20;
-          ballState.vy = 4.5;
+          const fmulG = feverBallMul(); // v6.0: 거대 축구공 이벤트 중 킥 파워 대폭 상승
+          ballState.vx = dx * 20 * fmulG; ballState.vz = dz * 20 * fmulG;
+          ballState.vy = 4.5 * (fmulG > 1 ? 1.35 : 1);
           hitstopTimer = 0.05;
           shakeTimer = 0.26; shakePower = 0.45;
           spawnBurst(ball.position.x - dx * 0.2, 0.18, ball.position.z - dz * 0.2, [0xd9c9a8, 0xefe6d0, 0xffffff], 12, 0.12);
@@ -3177,13 +3646,8 @@
   }
   function applyTimeVisual(period) {
     timeIdx = timeIndexForPeriod(period);
-    const t = TIMES[timeIdx];
-    scene.background.setHex(t.sky);
-    scene.fog.color.setHex(t.fog);
-    scene.fog.far = t.fogFar;
-    hemiLight.intensity = t.amb; hemiLight.color.setHex(t.ambColor);
-    sunLight.intensity = t.sun; sunLight.color.setHex(t.sunColor);
-    starMat.opacity = t.star;
+    applySceneLighting();
+    updateFishTimeBadge();
   }
   function currentTimeState() {
     const hour = getKstHour();
@@ -3224,14 +3688,315 @@
     else refreshTimeButtonUI();
   }
   document.getElementById("time-btn").addEventListener("click", function () { cycleTimeMode(); });
+
+  // =========================================================
+  // 17-C. v6.0: 깜짝 이벤트(피버 타임) · 손전등 · 이모티콘 리액션
+  //   10분 주기 · 1분(정전은 30초) 랜덤 이벤트 · 결정론적 시드 + broadcast 동기화
+  // =========================================================
+  const FEVER_PERIOD_MS = 10 * 60 * 1000;
+  const FEVER_ORDER = ["goldfish", "giantball", "blackout"];
+  const FEVER_TYPES = {
+    goldfish: { id: "goldfish", icon: "✨", name: "황금 잉어 출몰!", desc: "전설/희귀 낚시 확률 5배!", durationMs: 60000 },
+    giantball: { id: "giantball", icon: "⚽", name: "거대 축구공 등장!", desc: "축구공 2배 · 킥 파워 대폭 상승!", durationMs: 60000 },
+    blackout: { id: "blackout", icon: "🔦", name: "캠핑장 정전!", desc: "어두운 조명 · 모닥불과 손전등으로 버텨요!", durationMs: 30000 }
+  };
+  let fever = { type: null, bucket: -1, startsAt: 0, endsAt: 0, manual: false };
+  let feverClockOverride = null;
+  let lastAutoBucket = -1;
+  let blackoutMix = 0;
+  let feverSparkAcc = 0;
+  let flashlightOn = 0;
+
+  const flashlight = new THREE.PointLight(0xfff2c4, 0, 11, 1.6);
+  flashlight.position.set(0, 1.2, 0);
+  flashlight.name = "blackout-flashlight";
+  scene.add(flashlight);
+
+  // 연못 황금빛 반짝 파티클 링 (황금 잉어 출몰 이벤트 중에만 표시)
+  const goldPondGroup = new THREE.Group();
+  goldPondGroup.position.set(pondSpot.x, 0.12, pondSpot.z);
+  const goldPondRingMat = new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
+  const goldPondRing = new THREE.Mesh(new THREE.TorusGeometry(3.15, 0.09, 8, 48), goldPondRingMat);
+  goldPondRing.rotation.x = Math.PI / 2;
+  goldPondRing.name = "gold-pond-ring";
+  goldPondGroup.add(goldPondRing);
+  const goldPondRing2 = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.045, 6, 40), new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+  goldPondRing2.rotation.x = Math.PI / 2; goldPondRing2.position.y = 0.05;
+  goldPondRing2.name = "gold-pond-ring2";
+  goldPondGroup.add(goldPondRing2);
+  goldPondGroup.visible = false;
+  goldPondGroup.name = "gold-pond-fx";
+  scene.add(goldPondGroup);
+
+  function feverNowMs() { return feverClockOverride !== null ? feverClockOverride : Date.now(); }
+  function feverBucketOf(ms) { return Math.floor(ms / FEVER_PERIOD_MS); }
+  function feverTypeForBucket(bucket) {
+    // 결정론적 32-bit 해시 → 모든 기기가 같은 10분 버킷에서 같은 이벤트를 봄
+    const b = Math.floor(Number(bucket) || 0);
+    let h = Math.imul((b | 0) ^ 0x9e3779b9, 2654435761) >>> 0;
+    h = (h ^ (h >>> 15)) >>> 0;
+    h = Math.imul(h, 0x85ebca6b) >>> 0;
+    h = (h ^ (h >>> 13)) >>> 0;
+    return FEVER_ORDER[h % FEVER_ORDER.length];
+  }
+  function feverRemainingMs() { return fever.type ? Math.max(0, fever.endsAt - feverNowMs()) : 0; }
+  function feverBallMul() { return fever.type === "giantball" ? 1.6 : 1; }
+  function updateFeverBanner() {
+    const el = document.getElementById("fever-banner");
+    if (!el) return;
+    const show = !!(fever.type && entered && !photoMode);
+    if (!show) { el.classList.add("hidden"); return; }
+    const def = FEVER_TYPES[fever.type];
+    el.className = "fever-banner fever-" + fever.type;
+    el.setAttribute("data-fever", fever.type);
+    const ic = document.getElementById("fever-banner-icon");
+    const nm = document.getElementById("fever-banner-name");
+    const ds = document.getElementById("fever-banner-desc");
+    const tm = document.getElementById("fever-banner-time");
+    const fill = document.getElementById("fever-bar-fill");
+    const rem = feverRemainingMs();
+    const pct = Math.max(0, Math.min(100, rem / def.durationMs * 100));
+    if (ic) ic.textContent = def.icon;
+    if (nm) nm.textContent = def.name;
+    if (ds) ds.textContent = def.desc;
+    if (tm) tm.textContent = "남은 시간 " + Math.ceil(rem / 1000) + "초";
+    if (fill) fill.style.width = pct.toFixed(1) + "%";
+  }
+  function startFever(type, opts) {
+    if (!FEVER_TYPES[type]) return false;
+    opts = opts || {};
+    const nowMs = feverNowMs();
+    const def = FEVER_TYPES[type];
+    const prevType = fever.type;
+    fever = {
+      type: type,
+      bucket: (typeof opts.bucket === "number") ? opts.bucket : feverBucketOf(nowMs),
+      startsAt: (typeof opts.startsAt === "number") ? opts.startsAt : nowMs,
+      endsAt: (typeof opts.endsAt === "number") ? opts.endsAt : (nowMs + def.durationMs),
+      manual: !!opts.manual
+    };
+    if (type === "giantball") ball.scale.setScalar(2.0);
+    else ball.scale.setScalar(1.0);
+    goldPondGroup.visible = (type === "goldfish");
+    if (opts.announce !== false && (entered || opts.manual) && (prevType !== type || opts.manual)) {
+      showToast(def.icon + " 깜짝 이벤트: " + def.name + " (" + Math.round(def.durationMs / 1000) + "초)");
+      addChatMessage({ kind: "system", name: "시스템", text: def.icon + " [깜짝 이벤트] " + def.name + " — " + def.desc, ts: Date.now() });
+    }
+    updateFeverBanner();
+    if (opts.broadcast !== false && typeof window.__CAMP_SEND_FEVER__ === "function") {
+      try {
+        window.__CAMP_SEND_FEVER__({ type: type, bucket: fever.bucket, startsAt: fever.startsAt, endsAt: fever.endsAt, manual: fever.manual });
+      } catch (e) {}
+    }
+    return true;
+  }
+  function triggerFever(type, opts) {
+    let t = type;
+    if (!t || !FEVER_TYPES[t]) t = FEVER_ORDER[Math.floor(Math.random() * FEVER_ORDER.length)];
+    const merged = Object.assign({ manual: true, broadcast: true }, opts || {});
+    const nowMs = feverNowMs();
+    const def = FEVER_TYPES[t];
+    if (merged.bucket === undefined) merged.bucket = feverBucketOf(nowMs);
+    if (merged.startsAt === undefined) merged.startsAt = nowMs;
+    if (merged.endsAt === undefined) merged.endsAt = nowMs + def.durationMs;
+    return startFever(t, merged);
+  }
+  function endFever() {
+    if (!fever.type) return false;
+    fever = { type: null, bucket: fever.bucket, startsAt: 0, endsAt: 0, manual: false };
+    ball.scale.setScalar(1.0);
+    goldPondGroup.visible = false;
+    updateFeverBanner();
+    return true;
+  }
+  function applyRemoteFever(p) {
+    if (!p || typeof p !== "object" || !FEVER_TYPES[p.type]) return false;
+    const def = FEVER_TYPES[p.type];
+    const nowMs = feverNowMs();
+    const endsAt = (typeof p.endsAt === "number" && isFinite(p.endsAt)) ? p.endsAt : (nowMs + def.durationMs);
+    if (endsAt <= nowMs) return false;
+    if (fever.type === p.type && Math.abs(fever.endsAt - endsAt) < 120) return false;
+    const startsAt = (typeof p.startsAt === "number") ? p.startsAt : nowMs;
+    if (fever.type && startsAt < fever.startsAt && !p.manual) return false;
+    startFever(p.type, { bucket: p.bucket, startsAt: startsAt, endsAt: endsAt, manual: !!p.manual, broadcast: false, announce: true });
+    return true;
+  }
+  function tickFever(dt) {
+    const nowMs = feverNowMs();
+    const bucket = feverBucketOf(nowMs);
+    if (bucket !== lastAutoBucket) {
+      const first = lastAutoBucket < 0;
+      lastAutoBucket = bucket;
+      // 새 10분 버킷의 자동 이벤트 (결정론적 시드 — 방 전체 동일)
+      const type = feverTypeForBucket(bucket);
+      const def = FEVER_TYPES[type];
+      const bStart = bucket * FEVER_PERIOD_MS;
+      const bEnds = bStart + def.durationMs;
+      if (!fever.manual && (!fever.type || first) && nowMs < bEnds && fever.type !== type) {
+        startFever(type, { bucket: bucket, startsAt: bStart, endsAt: bEnds, manual: false, broadcast: true, announce: !first });
+      }
+    }
+    if (fever.type && nowMs >= fever.endsAt) endFever();
+    // blackoutMix 부드러운 전환 (정전 종료 시 원래 KST 조명으로 매끄럽게 복구)
+    const targetMix = (fever.type === "blackout") ? 1 : 0;
+    if (blackoutMix !== targetMix) {
+      const step = dt * 3.2;
+      if (blackoutMix < targetMix) blackoutMix = Math.min(targetMix, blackoutMix + step);
+      else blackoutMix = Math.max(targetMix, blackoutMix - step);
+      applySceneLighting();
+    }
+    // 손전등 (캐릭터 앞 작은 포인트 라이트)
+    flashlightOn = blackoutMix;
+    if (flashlightOn > 0) {
+      const p = playerObj.root.position, ry = playerObj.root.rotation.y;
+      flashlight.position.set(p.x + Math.sin(ry) * 0.9, p.y + 1.15, p.z + Math.cos(ry) * 0.9);
+      flashlight.intensity = 2.8 * flashlightOn;
+    } else {
+      flashlight.intensity = 0;
+    }
+    // 황금 잉어 출몰: 연못 주변 황금빛 반짝 파티클
+    if (fever.type === "goldfish") {
+      goldPondRing.rotation.z += dt * 1.2;
+      goldPondRing2.rotation.z -= dt * 1.6;
+      goldPondRingMat.opacity = 0.6 + 0.3 * Math.sin(performance.now() * 0.006);
+      feverSparkAcc += dt;
+      if (feverSparkAcc >= 0.09) {
+        feverSparkAcc = 0;
+        const a = Math.random() * Math.PI * 2;
+        const rr = Math.random() * 2.7;
+        const sp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? 0xffd54a : 0xfff2a8 }));
+        sp.position.set(pondSpot.x + Math.cos(a) * rr, 0.3 + Math.random() * 0.7, pondSpot.z + Math.sin(a) * rr);
+        sp.name = "gold-sparkle";
+        scene.add(sp);
+        particles.push({ mesh: sp, vx: (Math.random() - 0.5) * 0.5, vy: 1.0 + Math.random() * 0.9, vz: (Math.random() - 0.5) * 0.5, gravity: -0.5, life: 0.85, max: 0.85, spin: 5 });
+      }
+    }
+    if (fever.type === "giantball" && ball.scale.x !== 2) ball.scale.setScalar(2.0);
+    if (fever.type !== "giantball" && ball.scale.x !== 1) ball.scale.setScalar(1.0);
+    updateFeverBanner();
+  }
+
+  function applySceneLighting() {
+    const t = TIMES[timeIdx] || TIMES[0];
+    const m = blackoutMix;
+    function lerpHex(a, b, k) {
+      const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+      const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+      const r = Math.round(ar + (br - ar) * k), g = Math.round(ag + (bg - ag) * k), bl = Math.round(ab + (bb - ab) * k);
+      return (r << 16) | (g << 8) | bl;
+    }
+    scene.background.setHex(lerpHex(t.sky, 0x05070f, m));
+    scene.fog.color.setHex(lerpHex(t.fog, 0x05070f, m));
+    scene.fog.far = t.fogFar * (1 - 0.35 * m);
+    hemiLight.intensity = t.amb * (1 - 0.78 * m);
+    hemiLight.color.setHex(t.ambColor);
+    sunLight.intensity = t.sun * (1 - 0.9 * m);
+    sunLight.color.setHex(t.sunColor);
+    starMat.opacity = Math.max(t.star, m);
+  }
+
+  // ---- v6.0: 간편 이모티콘 리액션 (3D Sprite — 머리 위 2초 둥실) ----
+  const EMOTE_DURATION_MS = 2000;
+  const activeEmotes = [];
+  function makeEmoteSprite(emoji) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128; canvas.height = 128;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.font = "96px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      try { ctx.fillText(emoji, 64, 70); } catch (e) {}
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(0.55, 0.55, 1); // 시작은 작게 → 둥실 커지며 사라짐
+    sp.renderOrder = 45;
+    sp.name = "emote-sprite";
+    sp.userData.emoji = emoji;
+    sp.userData.tex = tex;
+    return sp;
+  }
+  function spawnEmoteSprite(emoji, getPos, ownerKey) {
+    if (!emoji) return null;
+    const p0 = getPos();
+    if (!p0) return null;
+    const sp = makeEmoteSprite(emoji);
+    sp.position.set(p0.x, p0.y + 2.55, p0.z);
+    scene.add(sp);
+    const rec = { sprite: sp, emoji: emoji, owner: ownerKey || "me", startMs: performance.now(), durationMs: EMOTE_DURATION_MS, getPos: getPos, last: { x: p0.x, y: p0.y, z: p0.z } };
+    activeEmotes.push(rec);
+    return rec;
+  }
+  function updateEmotes(nowMs) {
+    for (let i = activeEmotes.length - 1; i >= 0; i--) {
+      const e = activeEmotes[i];
+      const age = (nowMs - e.startMs) / e.durationMs;
+      if (age >= 1) {
+        scene.remove(e.sprite);
+        try { if (e.sprite.material && e.sprite.material.dispose) e.sprite.material.dispose(); } catch (err) {}
+        try { if (e.sprite.userData.tex && e.sprite.userData.tex.dispose) e.sprite.userData.tex.dispose(); } catch (err) {}
+        activeEmotes.splice(i, 1);
+        continue;
+      }
+      const cur = e.getPos();
+      if (cur) e.last = cur;
+      const ease = 1 - Math.pow(1 - age, 2);
+      e.sprite.position.set(e.last.x, e.last.y + 2.55 + ease * 1.15, e.last.z);
+      const sc = 0.55 + ease * 0.75;
+      e.sprite.scale.set(sc, sc, 1);
+      e.sprite.material.opacity = age < 0.68 ? 1 : Math.max(0, 1 - (age - 0.68) / 0.32);
+    }
+  }
+  function sendEmote(idx) {
+    if (!entered || photoMode) return false;
+    const e = EMOTES[idx];
+    if (!e) return false;
+    spawnEmoteSprite(e.emoji, function () { const p = playerObj.root.position; return { x: p.x, y: p.y, z: p.z }; }, "me");
+    if (typeof window.__CAMP_SEND_EMOTE__ === "function") {
+      try { window.__CAMP_SEND_EMOTE__({ emoji: e.emoji, key: e.key, emoteId: e.id, name: profile.name || "캠퍼" }); } catch (err) {}
+    }
+    return true;
+  }
+  function spawnRemoteEmote(pid, emoji) {
+    if (!emoji) return null;
+    return spawnEmoteSprite(String(emoji).slice(0, 4), function () {
+      if (typeof window.__CAMP_REMOTE_POS__ === "function") {
+        try { return window.__CAMP_REMOTE_POS__(pid); } catch (err) { return null; }
+      }
+      return null;
+    }, "p:" + pid);
+  }
+  function applyRemoteEmote(p) {
+    if (!p || typeof p !== "object" || !p.emoji) return false;
+    return !!spawnRemoteEmote(p.id || "friend", p.emoji);
+  }
+  for (let ei = 0; ei < 4; ei++) {
+    (function (idx) {
+      const eb = document.getElementById("emote-btn-" + idx);
+      if (eb) eb.addEventListener("click", function () { sendEmote(idx); });
+    })(ei);
+  }
   document.getElementById("enter-btn").addEventListener("click", function () {
-    profile.name = nickInput.value.trim().slice(0, 10) || "캠퍼";
+    const nm = nickInput.value.trim().slice(0, 10);
+    if (!nm) {
+      showToast("닉네임을 입력해 주세요! (처음 정한 닉네임을 계속 사용해요)");
+      return;
+    }
+    profile.name = nm;
     checkDailyStreak();
     saveAll();
     refreshPlayerModel();
     updateHUD();
     updateOwnChatName();
-    if (chatText) pushLastChat("me", profile.name || "나", chatText, true);
+    checkDexMilestones(true);
+    checkTitles(true);
+    if (chatText) pushLastChat("me", myChatName(), chatText, true);
     entered = true;
     entryOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
@@ -3259,6 +4024,7 @@
     const p = playerObj.root.position;
     if (Math.hypot(p.x, p.z) > 6.2) { showToast("🔥 모닥불 근처에서 앉을 수 있어요!"); return; }
     sitting = true;
+    progress.sitCount = (progress.sitCount || 0) + 1;
     preSitCamDist = camDist;
     const ang = Math.atan2(p.x, p.z);
     const benchAng = Math.round((ang - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4;
@@ -3268,6 +4034,8 @@
     pVy = 0; grounded = true; jumpsUsed = 0; flipTimer = 0; knockSelfT = 0;
     camPitch = 0.27;
     const fp = firePanelEl(); if (fp) fp.classList.remove("hidden");
+    checkTitles();
+    saveAll();
     showToast("🔥 불멍 모드! 모닥불을 바라보며 쉬어 가요~");
   }
   function standUp() {
@@ -3316,6 +4084,9 @@
       face.textContent = diceMode === 6 ? ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"][diceFinal - 1] : String(diceFinal);
       document.getElementById("dice-result").textContent = "🎉 결과: " + diceFinal + " (1~" + diceMode + ")";
       document.getElementById("dice-share-btn").classList.remove("hidden");
+      progress.betCount = (progress.betCount || 0) + 1;
+      checkTitles();
+      saveAll();
     }
   }
 
@@ -3374,6 +4145,9 @@
     }
     ladderData = { names: names, outs: resOut, rungs: rungs, rows: rows, results: results };
     ladderShared = false;
+    progress.betCount = (progress.betCount || 0) + 1;
+    checkTitles();
+    saveAll();
     ladderRevealSeq += 1;
     const shareBtn = document.getElementById("ladder-share-btn");
     if (shareBtn) { shareBtn.classList.add("hidden"); shareBtn.disabled = false; shareBtn.textContent = "📣 채팅+게시판 박제"; }
@@ -3449,9 +4223,9 @@
     const myName = profile.name || "캠퍼";
     // 1) 채팅: 말풍선·마지막 대화 바(짧게) + 채팅창 전체 요약(boast) + 실시간 broadcast
     setSpeech(summary.slice(0, 36), "boast", true);
-    addChatMessage({ kind: "boast", name: myName, text: summary, ts: Date.now() });
+    addChatMessage({ kind: "boast", name: myChatName(), text: summary, ts: Date.now() });
     if (typeof window.__CAMP_SEND_CHAT__ === "function") {
-      try { window.__CAMP_SEND_CHAT__(myName, summary, "boast"); } catch (e) {}
+      try { window.__CAMP_SEND_CHAT__(myChatName(), summary, "boast"); } catch (e) {}
     }
     // 2) 게시판(localStorage + 실시간 camp_notes insert)에 영구 박제
     addBoardNote(summary, myName, false);
@@ -3505,7 +4279,9 @@
       progress.quizCorrect = (progress.quizCorrect || 0) + 1;
       if (quizStreak > (progress.quizBestStreak || 0)) progress.quizBestStreak = quizStreak;
       progress.coins += 6; progress.xp += 10;
+      progress.betCount = (progress.betCount || 0) + 1;
       saveAll(); updateHUD(); updateQuizUI();
+      checkTitles();
       msg.textContent = "🎉 정답! '" + quizCurrent.answer + "' · 🪙+6 · +10XP (" + quizStreak + "연속 정답!)";
       msg.style.color = "#86efac";
       document.getElementById("quiz-check-btn").textContent = "다음 문제 ▶";
@@ -3588,6 +4364,7 @@
       progress.coins += 15; progress.xp += 20;
       progress.quizWins = (progress.quizWins || 0) + 1;
       saveAll(); updateHUD();
+      checkTitles();
       if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
     }
     addChatMessage({ kind: "system", name: "시스템", text: "🎉 " + winnerName + "님이 가장 먼저 정답! \"" + answer + "\" (+15코인, +20XP)", ts: Date.now() });
@@ -3891,8 +4668,7 @@
     showToast("🧹 A팀 vs B팀 스코어를 초기화했어요!");
   }
   document.getElementById("team-reset-btn").addEventListener("click", openResetConfirm);
-  const menuTeamResetBtn = document.getElementById("menu-team-reset-btn");
-  if (menuTeamResetBtn) menuTeamResetBtn.addEventListener("click", openResetConfirm);
+  // v6.0: 메뉴의 '팀 스코어 초기화' 항목 제거 — 스코어보드 옆 Reset 버튼으로만 진입
   document.getElementById("reset-confirm-cancel").addEventListener("click", closeResetConfirm);
   document.getElementById("reset-confirm-ok").addEventListener("click", confirmResetScores);
   document.getElementById("match-target-3").addEventListener("click", function () { setMatchTarget(3); });
@@ -3991,6 +4767,7 @@
     progress.xp += 20;
     progress.teamScores[team] += 1;
     saveAll(); updateHUD(); updateTeamHUD();
+    checkTitles();
     const scorer = (ballLastKicker && ballLastKicker.name) ? ballLastKicker.name : (profile.name || "캠퍼");
     showGoalBanner("GOAL! " + scorer, TEAMS[team].name + " +1  ·  " + progress.teamScores.A + " : " + progress.teamScores.B);
     const gx = side * PITCH_HALF_W;
@@ -4081,7 +4858,7 @@
       f.mesh.scale.set(bs, bs * s, bs);
       f.mesh.position.y = 0.32 + f.h * bs * s * 0.48;
     });
-    fireLight.intensity = (2.3 + Math.sin(elapsed * 9) * 0.32) * (1 + fireBoost * 0.55) * TIMES[timeIdx].lamp + 0.4 + (sitting ? 0.6 : 0);
+    fireLight.intensity = (2.3 + Math.sin(elapsed * 9) * 0.32) * (1 + fireBoost * 0.55) * TIMES[timeIdx].lamp + 0.4 + (sitting ? 0.6 : 0) + blackoutMix * 3.2;
 
     // 불멍 중 모닥불 불똥 파티클
     if (sitting) {
@@ -4111,6 +4888,9 @@
     }
     updateChopTimers(dt);
     updateDiceRoll(now, dt);
+    // v6.0: 깜짝 이벤트(피버) 틱 + 이모티콘 Sprite 업데이트
+    tickFever(dt);
+    updateEmotes(performance.now());
     // v5.2: 1분마다 한국시간(KST) 재확인 → 자동 모드 시간대 전환
     kstCheckAcc += dt;
     if (kstCheckAcc >= 60) { kstCheckAcc = 0; tickKstAuto(false); }
@@ -4316,7 +5096,7 @@
       // 드리블은 느린 공에만 (빠르게 날아오는 파워킥·발리슛 공은 맞고 튕겨나가는 넉백 대상)
       if (entered && !photoMode && ballResetCooldown <= 0 && bdist < 1.05 && playerObj.root.position.y < 1.2 && bdist > 0.001 && ballSpdNow < 9 && ballPower <= 0) {
         const nx = bdx / bdist, nz = bdz / bdist;
-        const kickPow = isSprinting ? 9.2 : 7.8;
+        const kickPow = (isSprinting ? 9.2 : 7.8) * feverBallMul();
         ballState.vx = nx * kickPow; ballState.vz = nz * kickPow; ballState.vy = 2.6;
         ball.position.x += nx * 0.16; ball.position.z += nz * 0.16;
         ballLastKicker = { name: profile.name || "캠퍼", team: myTeam };
@@ -4563,6 +5343,8 @@
       else { o.lbl.anchor.style.opacity = "0"; o.lbl.anchor.style.display = "none"; }
     });
     if (!photoMode) spotLabels.forEach(function (s) { placeLabel(s.x, s.y, s.z, s.lbl); });
+    // v6.0: 깜짝 이벤트 배너(남은 시간) 업데이트
+    updateFeverBanner();
   }
 
   // =========================================================
@@ -4620,6 +5402,34 @@
       if (!SHOP_ITEMS.some(function (x) { return x.id === id; })) return;
       if (progress.yardItems.indexOf(id) < 0) progress.yardItems.push(id);
     });
+    // v6.0: 낚싯대 · 칭호 · 도감 마일스톤 · 불멍/내기 횟수 복원·병합
+    const srvRodMaxRaw = num(v4.rodMax) !== null ? v4.rodMax : (num(v4.rodLv) !== null ? v4.rodLv : null);
+    if (srvRodMaxRaw !== null) {
+      const srvRodMax = Math.max(0, Math.min(RODS.length - 1, Math.floor(srvRodMaxRaw)));
+      if (srvRodMax > (progress.rodMax || 0)) progress.rodMax = srvRodMax;
+    }
+    if (num(v4.rodLv) !== null) {
+      const srvRod = Math.max(0, Math.min(RODS.length - 1, Math.floor(v4.rodLv)));
+      if (srvRod > progress.rodMax) progress.rodMax = srvRod;
+      if (srvRod > (progress.rodLv || 0)) progress.rodLv = srvRod;
+    }
+    if (Array.isArray(v4.titles)) {
+      v4.titles.forEach(function (t) {
+        if (typeof t === "string" && titleById(t) && progress.titles.indexOf(t) < 0) progress.titles.push(t);
+      });
+    }
+    if (progress.titles.indexOf("newbie") < 0) progress.titles.unshift("newbie");
+    if (typeof v4.selectedTitle === "string" && v4.selectedTitle && !progress.selectedTitle && progress.titles.indexOf(v4.selectedTitle) >= 0) {
+      progress.selectedTitle = v4.selectedTitle;
+    }
+    if (Array.isArray(v4.dexMilestones)) {
+      v4.dexMilestones.forEach(function (n) {
+        const c = Math.floor(Number(n) || 0);
+        if (c > 0 && progress.dexMilestones.indexOf(c) < 0) progress.dexMilestones.push(c);
+      });
+    }
+    maxInto("sitCount", num(v4.sitCount));
+    maxInto("betCount", num(v4.betCount));
     // 양 프로필(외형) 복원 — 닉네임은 내 입장 닉네임 유지
     const profKeys = ["woolIdx", "faceToneIdx", "hornHat", "glasses", "neck", "face", "accentIdx"];
     const hasLook = profKeys.some(function (k) { return prof[k] !== undefined; });
@@ -4641,7 +5451,10 @@
     updateHUD();
     updateTeamHUD();
     if (profChanged) renderCustomizerUI();
+    checkDexMilestones(true);
+    checkTitles(true);
     refreshPlayerModel();
+    refreshOwnLabelText();
     if (teamChanged) updateTeamHUD();
     return true;
   }
@@ -4691,6 +5504,7 @@
         chatTs: chatTs,
         chatKind: chatKind,
         team: myTeam,
+        title: progress.selectedTitle || "",
         teamScores: { A: progress.teamScores.A, B: progress.teamScores.B },
         profile: Object.assign({}, profile),
         progress: Object.assign({}, progress),
@@ -4762,9 +5576,68 @@
       addChatMessage({ kind: "system", name: "시스템", text: "⚽ GOAL! " + (scorer || "친구") + " · " + tm.name + " +1", ts: Date.now() });
     },
     showGoalBanner: showGoalBanner,
+    // ---- v6.0 realtime hooks ----
+    formatDisplayName: formatDisplayName,
+    applyRemoteFever: applyRemoteFever,
+    applyRemoteEmote: applyRemoteEmote,
+    pushRemoteSystem: function (text) {
+      const t = String(text || "").trim().slice(0, 80);
+      if (!t) return;
+      addChatMessage({ kind: "system", name: "시스템", text: t, ts: Date.now() });
+      showToast(t.slice(0, 60));
+    },
     getTeam: function () { return myTeam; },
     getTeamColorHex: function (team) { return team && TEAMS[team] ? TEAMS[team].colorHex : null; },
     getTeamCss: function (team) { return team && TEAMS[team] ? TEAMS[team].css : null; }
+  };
+
+  // =========================================================
+  // 20-B. v6.0: 테스트/놀이용 내부 훅 (window.__CAMP_TEST__)
+  //   일반 플레이어 화면에는 아무 버튼도 노출하지 않고 콘솔/훅으로만 즉시 트리거
+  // =========================================================
+  window.__CAMP_TEST__ = {
+    triggerFever: triggerFever,
+    endFever: endFever,
+    applyRemoteFever: applyRemoteFever,
+    feverState: function () {
+      return {
+        type: fever.type, bucket: fever.bucket, startsAt: fever.startsAt, endsAt: fever.endsAt, manual: fever.manual,
+        remaining: feverRemainingMs(), blackoutMix: blackoutMix, flashlightOn: flashlightOn,
+        flashlightIntensity: flashlight.intensity, goldPondVisible: goldPondGroup.visible, ballScale: ball.scale.x
+      };
+    },
+    setFeverClock: function (ms) { feverClockOverride = (ms === null || ms === undefined) ? null : ms; },
+    feverNow: feverNowMs,
+    feverBucketOf: feverBucketOf,
+    feverTypeForBucket: feverTypeForBucket,
+    FEVER_TYPES: FEVER_TYPES,
+    FEVER_ORDER: FEVER_ORDER,
+    FEVER_PERIOD_MS: FEVER_PERIOD_MS,
+    getFeverBanner: function () {
+      const el = document.getElementById("fever-banner");
+      return {
+        hidden: el.classList.contains("hidden"), cls: el.className,
+        name: document.getElementById("fever-banner-name").textContent,
+        time: document.getElementById("fever-banner-time").textContent,
+        fill: document.getElementById("fever-bar-fill").style.width
+      };
+    },
+    sendEmote: sendEmote,
+    activeEmotes: activeEmotes,
+    computeFishWeights: computeFishWeights,
+    fishPeriodNow: fishPeriodNow,
+    fishWaitRange: fishWaitRange,
+    RODS: RODS,
+    rodInfo: rodInfo,
+    buyOrEquipRod: buyOrEquipRod,
+    FISH_DEX: FISH_DEX,
+    FISH_CATEGORIES: FISH_CATEGORIES,
+    DEX_MILESTONES: DEX_MILESTONES,
+    TITLES: TITLES,
+    setSelectedTitle: setSelectedTitle,
+    checkTitles: checkTitles,
+    formatDisplayName: formatDisplayName,
+    checkDexMilestones: checkDexMilestones
   };
 
   // ---- Init ----
@@ -4774,7 +5647,11 @@
   updateTeamHUD();
   applyOwnLabelTeam();
   applyTimeMode();
-  if (chatText) pushLastChat("me", profile.name || "나", chatText, true);
+  checkDexMilestones(true);
+  checkTitles(true);
+  refreshOwnLabelText();
+  updateFishUI();
+  if (chatText) pushLastChat("me", myChatName(), chatText, true);
   renderChatHistory();
   updateChatBadge();
   syncOwnBubble();

@@ -79,7 +79,14 @@
         return;
       }
     }
-    const name = (nickInput ? nickInput.value : "").trim().slice(0, 10) || "캠퍼";
+    const name = (nickInput ? nickInput.value : "").trim().slice(0, 10);
+    // v6.0: 빈 닉네임 입장 차단 (기본 예시 닉네임 제거 — 처음 정한 닉네임을 계속 사용)
+    if (!name) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (window.__CAMP__) window.__CAMP__.showToast("닉네임을 입력해 주세요! (처음 정한 닉네임을 계속 사용해요)");
+      return;
+    }
     const changed = ensureIdentity(name);
     if (!hasConfig) return;
     if (!joined) {
@@ -122,6 +129,13 @@
 
   // remote playerId -> rec (동일 player_id는 최신 세션 1개만 표시)
   const remotePlayers = new Map();
+  // v6.0: 원격 아바타의 현재 3D 위치 (이모티콘 Sprite가 머리 위를 따라가는 데 사용)
+  window.__CAMP_REMOTE_POS__ = function (id) {
+    const rec = remotePlayers.get(id);
+    if (!rec || !rec.mesh) return null;
+    const p = rec.mesh.root.position;
+    return { x: p.x, y: p.y, z: p.z };
+  };
   // presence key(sessionId) -> { playerId, sessionId, sessionTs, name }
   const presenceSessions = new Map();
   const TENT_SLOTS = [0, 1, 3, 4]; // 텐트 2번은 내 텐트
@@ -263,7 +277,15 @@
         fishBest: pr.fishBest || 0,
         streak: pr.streak || 1,
         lastCheckIn: pr.lastCheckIn || "",
-        trainingHits: pr.trainingHits || 0
+        trainingHits: pr.trainingHits || 0,
+        // ---- v6.0: 낚싯대 · 칭호 · 도감 마일스톤 · 불멍/내기 횟수 ----
+        rodLv: pr.rodLv || 0,
+        rodMax: pr.rodMax || 0,
+        dexMilestones: Array.isArray(pr.dexMilestones) ? pr.dexMilestones.slice() : [],
+        titles: Array.isArray(pr.titles) ? pr.titles.slice() : [],
+        selectedTitle: pr.selectedTitle || null,
+        sitCount: pr.sitCount || 0,
+        betCount: pr.betCount || 0
       }
     });
   }
@@ -354,6 +376,13 @@
       face: prof.face || "smile",
       accentIdx: prof.accentIdx | 0
     };
+  }
+  function remoteDisplayName(name, titleId) {
+    const camp = window.__CAMP__;
+    if (titleId && camp && typeof camp.formatDisplayName === "function") {
+      try { return camp.formatDisplayName(name, titleId); } catch (e) {}
+    }
+    return name;
   }
 
   // =========================================================
@@ -470,6 +499,9 @@
     const teamCol = teamColorOf(team);
     const pKey = JSON.stringify(prof) + "|" + (team || "");
     const name = String(data.name || prof.name || "친구").slice(0, 10);
+    // v6.0: 상대가 장착한 칭호 id (닉네임 라벨/채팅 이름에 [칭호] 표시)
+    const title = (typeof data.title === "string") ? data.title : "";
+    const dispName = remoteDisplayName(name, title);
     const x = typeof data.x === "number" ? data.x : 0;
     const y = typeof data.y === "number" ? data.y : 0;
     const z = typeof data.z === "number" ? data.z : 4;
@@ -510,14 +542,14 @@
       const m = buildRemoteMesh(prof);
       m.root.position.set(x, y, z);
       camp.scene.add(m.root);
-      const lbl = camp.mkLabel(name, "");
+      const lbl = camp.mkLabel(dispName, "");
       applyLabelTeam(lbl, team);
       rec = {
         mesh: m, lbl: lbl, profileKey: pKey,
         tx: x, ty: y, tz: z, trot: rot,
         chat: "", chatTs: 0, waving: !!data.waving, attacking: !!data.attacking, sprint: !!data.sprint,
         grounded: y < 0.08, moving: false, walkPhase: 0,
-        name: name, accentIdx: prof.accentIdx | 0, tentLv: tentLv, yard: yard, yardKey: yardKey,
+        name: name, title: title, accentIdx: prof.accentIdx | 0, tentLv: tentLv, yard: yard, yardKey: yardKey,
         sessionId: sid, sessionTs: sts, lastSeen: now,
         team: team,
         knock: { t: 0, vx: 0, vz: 0, ox: 0, oz: 0, cd: 0 }
@@ -526,7 +558,7 @@
       if (chat) {
         rec.chat = chat;
         rec.chatTs = chatTs;
-        camp.pushRemoteChat(id, name, chat, chatKind);
+        camp.pushRemoteChat(id, dispName, chat, chatKind);
       }
       tentChanged = true;
     } else {
@@ -536,7 +568,7 @@
         rec.mesh.root.position.set(rec.tx, rec.ty, rec.tz);
         camp.scene.add(rec.mesh.root);
         rec.profileKey = pKey;
-        rec.lbl.name.textContent = name;
+        rec.lbl.name.textContent = remoteDisplayName(name, title);
         rec.lbl.name.classList.remove("nick-team-a", "nick-team-b");
         applyLabelTeam(rec.lbl, team);
         rec.team = team;
@@ -553,13 +585,17 @@
       rec.lastSeen = now;
       if (name !== rec.name) {
         rec.name = name;
-        rec.lbl.name.textContent = name;
+        rec.lbl.name.textContent = remoteDisplayName(name, title);
         tentChanged = true;
+      }
+      if (title !== (rec.title || "")) {
+        rec.title = title;
+        rec.lbl.name.textContent = remoteDisplayName(name, title);
       }
       if (chat && (chat !== rec.chat || (chatTs && chatTs !== rec.chatTs))) {
         rec.chat = chat;
         rec.chatTs = chatTs || rec.chatTs;
-        camp.pushRemoteChat(id, name, chat, chatKind);
+        camp.pushRemoteChat(id, remoteDisplayName(name, title), chat, chatKind);
       }
       if (tentLv !== rec.tentLv || yardKey !== rec.yardKey) {
         rec.tentLv = tentLv;
@@ -685,6 +721,31 @@
         const camp = window.__CAMP__;
         if (camp && typeof camp.applyRemoteQuizWin === "function") camp.applyRemoteQuizWin(p);
       })
+      // ---- v6.0: 깜짝 이벤트(피버) · 이모티콘 리액션 · 시스템 알림 ----
+      .on("broadcast", { event: "fever" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteFever === "function") camp.applyRemoteFever(p);
+      })
+      .on("broadcast", { event: "emote" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteEmote === "function") camp.applyRemoteEmote(p);
+      })
+      .on("broadcast", { event: "sys" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.pushRemoteSystem === "function") camp.pushRemoteSystem(p.text);
+      })
       .on("presence", { event: "sync" }, function () {
         if (gen !== channelGen) return;
         onPresenceSync();
@@ -790,6 +851,21 @@
       const p = payload || {};
       channel.send({ type: "broadcast", event: "quiz_win", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, roundId: p.roundId, winnerId: p.winnerId || playerId, winnerName: p.winnerName || "캠퍼", answer: p.answer, ts: p.ts || Date.now() } });
     };
+    // ---- v6.0 훅: 깜짝 이벤트 · 이모티콘 · 시스템 알림 ----
+    window.__CAMP_SEND_FEVER__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const p = payload || {};
+      channel.send({ type: "broadcast", event: "fever", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, type: p.type, bucket: p.bucket, startsAt: p.startsAt, endsAt: p.endsAt, manual: !!p.manual } });
+    };
+    window.__CAMP_SEND_EMOTE__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const p = payload || {};
+      channel.send({ type: "broadcast", event: "emote", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, emoji: String(p.emoji || "😂").slice(0, 4), key: String(p.key || "1").slice(0, 2), emoteId: String(p.emoteId || "").slice(0, 12), name: String(p.name || "캠퍼").slice(0, 12), ts: Date.now() } });
+    };
+    window.__CAMP_SEND_SYSTEM__ = function (text) {
+      if (!joined || standby || !channel) return;
+      channel.send({ type: "broadcast", event: "sys", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, text: String(text || "").slice(0, 80) } });
+    };
     window.__CAMP_POST_NOTE__ = async function (author, text) {
       if (!joined || standby) return;
       try { await sb.from("camp_notes").insert({ author: String(author || "캠퍼").slice(0, 20), text: String(text || "").slice(0, 200), likes: 0 }); } catch (err) {}
@@ -863,6 +939,7 @@
                 attacking: st.attacking,
                 sitting: !!st.sitting,
                 team: st.team || null,
+                title: st.title || "",
                 chat: st.chat,
                 chatTs: st.chatTs || 0,
                 chatKind: st.chatKind || "me",

@@ -3,13 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v5.2 🐑</title>
-  <link rel="stylesheet" href="style.css?v=5.2" />
+  <title>우리만의 3D 캠핑장 아지트 v6.0 🐑</title>
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
   <div id="scene-wrap"></div>
   <div id="labels-layer"></div>
   <div id="toast" class="toast"></div>
+
+  <!-- v6.0: 깜짝 이벤트(피버 타임) 컴팩트 상단 배너 -->
+  <div id="fever-banner" class="fever-banner hidden" role="status" aria-live="polite">
+    <span id="fever-banner-icon" class="fever-banner-icon">✨</span>
+    <span id="fever-banner-name" class="fever-banner-name">황금 잉어 출몰!</span>
+    <span id="fever-banner-desc" class="fever-banner-desc">전설/희귀 낚시 확률 5배!</span>
+    <span id="fever-banner-time" class="fever-banner-time">60초</span>
+    <div class="fever-banner-bar"><div id="fever-bar-fill" class="fever-bar-fill"></div></div>
+  </div>
 
   <!-- GOAL! Banner -->
   <div id="goal-banner" class="goal-banner hidden">
@@ -37,11 +46,12 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v5.2</h1>
-      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 프리셋 원클릭 꾸미기</p>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v6.0</h1>
+      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 낚시 도감 38종 · 프리셋 원클릭 꾸미기</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
-      <input id="nick-input" class="text-input" type="text" maxlength="10" placeholder="예: 준범" />
+      <input id="nick-input" class="text-input" type="text" maxlength="10" placeholder="예: 민수 (처음 정한 닉네임을 계속 써 주세요!)" autocomplete="off" />
+      <div id="nick-hint" class="nick-hint">폰·PC에서 같은 닉네임으로 들어오면 내 텐트가 그대로 이어져요.</div>
 
       <div id="room-code-wrap" style="display:none;">
         <label class="field-label" for="room-code-input">입장 코드 (친구 전용)</label>
@@ -138,7 +148,20 @@
       <div class="stat-grid">
         <div class="stat-box"><div class="lbl">잡은 수</div><div class="val" id="fish-count">0</div></div>
         <div class="stat-box"><div class="lbl">최대 크기</div><div class="val" id="fish-best">0cm</div></div>
-        <div class="stat-box"><div class="lbl">도감</div><div class="val" id="fish-dex-count">0 / 16</div></div>
+        <div class="stat-box"><div class="lbl">도감</div><div class="val" id="fish-dex-count">0 / 38</div></div>
+      </div>
+      <div id="fish-time-badge" class="fish-time-badge">☀️ 낮 시간대 · 30종 출현</div>
+      <div id="fish-rod-box" class="fish-rod-box">
+        <div class="fish-rod-head">
+          <span class="fish-rod-title">🎣 내 낚싯대</span>
+          <strong id="fish-rod-name" class="fish-rod-name">🎋 대나무 낚싯대</strong>
+        </div>
+        <div id="fish-rod-desc" class="fish-rod-desc">기본 · 입질 속도 100% · 희귀 확률 기본</div>
+        <div class="fish-rod-row" id="fish-rod-row">
+          <button id="rod-equip-bamboo" class="rod-btn" type="button">🎋 대나무</button>
+          <button id="rod-equip-carbon" class="rod-btn" type="button">🎣 카본 (🪙 120)</button>
+          <button id="rod-equip-gold" class="rod-btn" type="button">🏆 황금 (🪙 350)</button>
+        </div>
       </div>
       <div class="fish-stage">
         <div class="fish-icon" id="fish-icon">🌊</div>
@@ -148,6 +171,7 @@
         <div class="fish-card-top">
           <span id="fish-card-grade" class="grade-badge">일반</span>
           <span id="fish-card-new" class="new-badge hidden">NEW!</span>
+          <span id="fish-card-record" class="record-badge hidden">🎉 대어 신기록!</span>
         </div>
         <div class="fish-card-main">
           <div id="fish-card-icon" class="fish-card-icon">🐟</div>
@@ -166,20 +190,21 @@
     </div>
   </div>
 
-  <!-- Codex Modal -->
+  <!-- Codex Modal (v6.0: 38종 · 카테고리 탭 · 낮/밤 배지 · 진행 바) -->
   <div id="codex-modal" class="overlay hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">📖 물고기 · 쓰레기 도감</h2>
+        <h2 class="modal-title">📖 낚시 도감 (38종)</h2>
         <button class="close-btn" data-close="codex-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">연못에서 잡은 생물과 물건을 모아 보세요! 수집 현황 <strong id="codex-count">0 / 16</strong></p>
-      <div id="codex-filter-row" class="codex-filter-row">
-        <button id="codex-filter-all" class="chip-btn" type="button">전체</button>
-        <button id="codex-filter-common" class="chip-btn" type="button">일반</button>
-        <button id="codex-filter-uncommon" class="chip-btn" type="button">고급</button>
-        <button id="codex-filter-rare" class="chip-btn" type="button">희귀</button>
-        <button id="codex-filter-legend" class="chip-btn" type="button">전설</button>
+      <p class="modal-sub">연못에서 잡은 생물과 물건을 모아 보세요! 수집 현황 <strong id="codex-count">0 / 38</strong></p>
+      <div class="codex-progress"><div id="codex-progress-fill" class="codex-progress-fill"></div></div>
+      <div id="codex-milestone" class="codex-milestone"></div>
+      <div id="codex-filter-row" class="codex-filter-row codex-cat-row">
+        <button id="codex-filter-all" class="chip-btn active" type="button">전체</button>
+        <button id="codex-filter-fish" class="chip-btn" type="button">🐟 어류</button>
+        <button id="codex-filter-rare" class="chip-btn" type="button">✨ 희귀</button>
+        <button id="codex-filter-trash" class="chip-btn" type="button">🤣 쓰레기·보물</button>
       </div>
       <div id="codex-grid" class="codex-grid"></div>
     </div>
@@ -209,7 +234,7 @@
       <div class="stat-grid play">
         <div class="stat-box"><div class="lbl">⚽ 총 득점</div><div class="val" id="stat-goals">0</div></div>
         <div class="stat-box"><div class="lbl">🪓 장작 최고</div><div class="val" id="stat-chop">0</div></div>
-        <div class="stat-box"><div class="lbl">📖 도감 수집률</div><div class="val" id="stat-dex">0 / 16</div></div>
+        <div class="stat-box"><div class="lbl">📖 도감 수집률</div><div class="val" id="stat-dex">0 / 38</div></div>
       </div>
       <div class="stat-grid play">
         <div class="stat-box"><div class="lbl">🏆 초성 퀴즈 승리</div><div class="val" id="stat-quizwins">0</div></div>
@@ -231,6 +256,9 @@
         <div class="note-body" id="tent-upgrade-desc">코인을 모아 텐트를 계속 업그레이드할 수 있어요!</div>
         <button id="upgrade-tent-btn" class="primary-btn" style="margin-top:10px; height:42px; font-size:14px;" type="button">텐트 업그레이드</button>
       </div>
+
+      <div class="field-label" style="margin-top:8px;">🏅 내 칭호 (해금된 칭호를 원클릭 장착/해제)</div>
+      <div id="title-list" class="title-list"></div>
 
       <div class="field-label" style="margin-top:8px;">5인 캠퍼 랭킹 (점수 기준)</div>
       <div id="rank-list"></div>
@@ -298,7 +326,7 @@
       </div>
       <p class="modal-sub">참가자(2~5명)와 결과 항목을 쉼표로 구분해 입력하세요. 같은 인원수만큼 결과를 적으면 돼요.</p>
       <label class="field-label" for="ladder-names">참가자 이름</label>
-      <input id="ladder-names" class="text-input" type="text" maxlength="80" placeholder="예: 준범, 친구 2, 친구 3" />
+      <input id="ladder-names" class="text-input" type="text" maxlength="80" placeholder="예: 민수, 친구 2, 친구 3" />
       <label class="field-label" for="ladder-outcomes">결과 항목</label>
       <input id="ladder-outcomes" class="text-input" type="text" maxlength="100" placeholder="예: 커피 사기, 설거지, 면제" />
       <button id="ladder-build-btn" class="primary-btn" type="button">🪜 사다리 만들고 결과 보기!</button>
@@ -412,6 +440,14 @@
     <div class="hud-bottom">
       <button id="context-btn" class="hidden" type="button"></button>
 
+      <!-- v6.0: 간편 이모티콘 리액션 (숫자키 1~4 로도 가능) -->
+      <div id="emote-bar" class="emote-bar" aria-label="간편 이모티콘 리액션">
+        <button id="emote-btn-0" class="emote-btn" type="button" data-emote="0" aria-label="웃음 이모티콘">😂</button>
+        <button id="emote-btn-1" class="emote-btn" type="button" data-emote="1" aria-label="불 이모티콘">🔥</button>
+        <button id="emote-btn-2" class="emote-btn" type="button" data-emote="2" aria-label="박수 이모티콘">👏</button>
+        <button id="emote-btn-3" class="emote-btn" type="button" data-emote="3" aria-label="잠 이모티콘">💤</button>
+      </div>
+
       <div class="controls-row">
         <div id="joystick-zone" aria-label="이동 조이스틱">
           <div id="joystick-knob"></div>
@@ -449,25 +485,32 @@
       <span class="hud-menu-title">☰ 캠핑장 메뉴</span>
       <button id="menu-close-btn" class="close-btn" type="button" aria-label="메뉴 닫기">✕</button>
     </div>
-    <div class="hud-menu-grid">
-      <button id="menu-chat-btn" class="menu-item" type="button"><span class="menu-emoji">💬</span><span>채팅</span></button>
-      <button id="profile-btn" class="menu-item" type="button"><span class="menu-emoji">🎨</span><span>꾸미기</span></button>
-      <button id="open-shop-btn" class="menu-item" type="button"><span class="menu-emoji">⛺</span><span>내 텐트 · 소품 상점</span></button>
-      <button id="open-chop-btn" class="menu-item" type="button"><span class="menu-emoji">🪓</span><span>장작 패기</span></button>
-      <button id="open-fish-btn" class="menu-item" type="button"><span class="menu-emoji">🎣</span><span>낚시</span></button>
-      <button id="open-codex-btn" class="menu-item" type="button"><span class="menu-emoji">📖</span><span>낚시 도감</span></button>
-      <button id="open-bet-btn" class="menu-item" type="button"><span class="menu-emoji">🎲</span><span>내기 (주사위·사다리·초성)</span></button>
-      <button id="open-board-btn" class="menu-item" type="button"><span class="menu-emoji">📝</span><span>게시판</span></button>
-      <button id="open-rank-btn" class="menu-item" type="button"><span class="menu-emoji">🏆</span><span>랭킹</span></button>
-      <button id="photo-btn" class="menu-item" type="button"><span class="menu-emoji">📷</span><span>포토존</span></button>
-      <button id="time-btn" class="menu-item" type="button"><span id="time-btn-icon" class="menu-emoji">🕒</span><span id="time-btn-label">자동 · 13시 낮</span></button>
-      <button id="menu-match-target-btn" class="menu-item" type="button"><span class="menu-emoji">🎯</span><span id="menu-match-target-label">경기 목표: 선착순 5골</span></button>
-      <div class="menu-zoom-row">
-        <button id="zoom-out-btn" class="menu-item" type="button" aria-label="시야 넓히기">－ 줌</button>
-        <button id="zoom-in-btn" class="menu-item" type="button" aria-label="확대">＋ 줌</button>
+    <!-- v6.0: 3개 섹션으로 압축 정리 (총 11개 항목) -->
+    <div class="menu-section" data-section="play">
+      <div class="menu-section-title">🎮 놀이 / 활동</div>
+      <div class="hud-menu-grid">
+        <button id="open-chop-btn" class="menu-item" type="button"><span class="menu-emoji">🪓</span><span>장작 패기</span></button>
+        <button id="open-fish-btn" class="menu-item" type="button"><span class="menu-emoji">🎣</span><span>낚시</span></button>
+        <button id="open-bet-btn" class="menu-item" type="button"><span class="menu-emoji">🎲</span><span>내기 (주사위·사다리·초성)</span></button>
+        <button id="photo-btn" class="menu-item" type="button"><span class="menu-emoji">📷</span><span>포토존</span></button>
       </div>
-      <button id="menu-team-reset-btn" class="menu-item" type="button"><span class="menu-emoji">🔄</span><span>팀 스코어 초기화</span></button>
-      <button id="menu-home-btn" class="menu-item" type="button"><span class="menu-emoji">🏠</span><span>내 닉네임 · 입장 화면</span></button>
+    </div>
+    <div class="menu-section" data-section="camp">
+      <div class="menu-section-title">⛺ 캠핑장</div>
+      <div class="hud-menu-grid">
+        <button id="open-shop-btn" class="menu-item" type="button"><span class="menu-emoji">⛺</span><span>내 텐트 · 상점</span></button>
+        <button id="open-board-btn" class="menu-item" type="button"><span class="menu-emoji">📝</span><span>게시판</span></button>
+        <button id="open-rank-btn" class="menu-item" type="button"><span class="menu-emoji">🏆</span><span>랭킹</span></button>
+        <button id="profile-btn" class="menu-item" type="button"><span class="menu-emoji">🎨</span><span>꾸미기</span></button>
+      </div>
+    </div>
+    <div class="menu-section menu-section-settings" data-section="settings">
+      <div class="menu-section-title">⚙️ 설정</div>
+      <div class="hud-menu-settings-row">
+        <button id="time-btn" class="menu-item menu-item-small" type="button"><span id="time-btn-icon" class="menu-emoji">🕒</span><span id="time-btn-label">자동 · 13시 낮</span></button>
+        <button id="menu-match-target-btn" class="menu-item menu-item-small" type="button"><span class="menu-emoji">🎯</span><span id="menu-match-target-label">경기 목표: 선착순 5골</span></button>
+        <button id="menu-home-btn" class="menu-item menu-item-small" type="button"><span class="menu-emoji">🏠</span><span>나가기</span></button>
+      </div>
     </div>
   </nav>
 
@@ -486,9 +529,9 @@
   </aside>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=5.2"></script>
+  <script src="config.js?v=6"></script>
   <script src="three.min.js"></script>
-  <script src="app.js?v=5.2"></script>
-  <script src="multiplayer.js?v=5.2"></script>
+  <script src="app.js?v=6"></script>
+  <script src="multiplayer.js?v=6"></script>
 </body>
 </html>
