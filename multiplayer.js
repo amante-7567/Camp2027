@@ -292,7 +292,9 @@
         bait: (pr.bait && typeof pr.bait === "object") ? { worm: pr.bait.worm || 0, shrimp: pr.bait.shrimp || 0, golden: pr.bait.golden || 0 } : { worm: 0, shrimp: 0, golden: 0 },
         items: (pr.items && typeof pr.items === "object") ? { firework: pr.items.firework || 0, superwood: pr.items.superwood || 0 } : { firework: 0, superwood: 0 },
         bestCatch: pr.bestCatch || null,
-        firstDiscovery: pr.firstDiscovery || null
+        firstDiscovery: pr.firstDiscovery || null,
+        // ---- v7.0: 미니게임 허브 기록 (기존 JSONB · 추가 SQL 없음) ----
+        arcade: (pr.arcade && typeof pr.arcade === "object") ? JSON.parse(JSON.stringify(pr.arcade)) : {}
       }
     });
   }
@@ -772,6 +774,23 @@
         const camp = window.__CAMP__;
         if (camp && typeof camp.applyRemoteSuperfire === "function") camp.applyRemoteSuperfire(p);
       })
+      // ---- v7.0: 미니게임 허브 기록(arcade) · 게시판 글(note) 실시간 동기화 ----
+      .on("broadcast", { event: "arcade" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteArcade === "function") camp.applyRemoteArcade(p);
+      })
+      .on("broadcast", { event: "note" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.pushRemoteNote === "function") camp.pushRemoteNote(p);
+      })
       .on("presence", { event: "sync" }, function () {
         if (gen !== channelGen) return;
         onPresenceSync();
@@ -814,6 +833,8 @@
             try { await restorePlayerRow(); } catch (err) {}
             try { await syncPlayerRow(); } catch (err) {}
             try { await Promise.all([fetchNotes(), fetchPlayers(), fetchCampState(), fetchPresenceState()]); } catch (err) {}
+            // v7.0: 접속 시 내 미니게임 허브 기록을 broadcast("arcade")로 알려 실시간 Top 3를 즉시 채움
+            try { if (typeof window.__CAMP_SEND_ARCADE__ === "function") window.__CAMP_SEND_ARCADE__(); } catch (err) {}
           })();
         }
       });
@@ -906,6 +927,18 @@
     window.__CAMP_POST_NOTE__ = async function (author, text) {
       if (!joined || standby) return;
       try { await sb.from("camp_notes").insert({ author: String(author || "캠퍼").slice(0, 20), text: String(text || "").slice(0, 200), likes: 0 }); } catch (err) {}
+    };
+    // ---- v7.0 훅: 미니게임 허브 기록 broadcast(arcade) · 게시판 즉시 반영 broadcast(note) ----
+    window.__CAMP_SEND_ARCADE__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const st = camp.getState();
+      const p = payload || {};
+      const arc = (p.arcade && typeof p.arcade === "object") ? p.arcade : (st.arcade || (st.progress && st.progress.arcade) || {});
+      channel.send({ type: "broadcast", event: "arcade", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, name: String(st.name || "캠퍼").slice(0, 10), arcade: JSON.parse(JSON.stringify(arc)), ts: Date.now() } });
+    };
+    window.__CAMP_SEND_NOTE__ = function (author, text) {
+      if (!joined || standby || !channel) return;
+      channel.send({ type: "broadcast", event: "note", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, author: String(author || "캠퍼").slice(0, 20), text: String(text || "").slice(0, 200), ts: Date.now() } });
     };
     window.__CAMP_REMOTE_TARGETS__ = function () {
       const arr = [];

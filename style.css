@@ -1947,3 +1947,124 @@ body.photo-mode #standby-banner { display: none !important; }
 .fire-mini-btn.superwood:disabled { opacity: 0.45; }
 .celebrate-card { text-align: center; }
 .celebrate-card .confirm-btn-row { margin-top: 12px; }
+
+/* ============================================================
+   v7.0 additions · 🕹️ 미니게임 허브 (2D Canvas 3종) · 텐트 레벨업 발견성 개선
+   ============================================================ */
+/* 텐트 레벨업 가능 알림 점 (코인 >= 다음 레벨 비용일 때만 표시) */
+.icon-btn.menu-btn { position: relative; }
+.menu-item { position: relative; }
+.menu-btn.has-upgrade-dot::after,
+.menu-item.has-upgrade-dot::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff4d5a;
+  border: 1.5px solid #fff6e8;
+  box-shadow: 0 0 8px rgba(255, 77, 90, 0.9);
+  animation: tentDotPulse 1.3s ease-in-out infinite;
+  pointer-events: none;
+}
+.menu-item.has-upgrade-dot::after { top: 3px; right: 3px; width: 8px; height: 8px; }
+@keyframes tentDotPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: 0.72; } }
+
+/* 내 텐트 근처 플로팅 원클릭 레벨업 버튼 */
+#tent-upgrade-float-btn {
+  pointer-events: auto;
+  align-self: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 209, 102, 0.75);
+  background: linear-gradient(180deg, #ffd166 0%, #f59e0b 100%);
+  color: #2b1d00;
+  font-size: 13px;
+  font-weight: 800;
+  font-family: inherit;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  margin-bottom: 4px;
+  animation: popIn 0.16s ease;
+}
+#tent-upgrade-float-btn.hidden { display: none; }
+#tent-upgrade-float-btn.short { opacity: 0.6; filter: saturate(0.7); }
+
+/* 상점 모달 최상단 큰 텐트 레벨업 카드 */
+.shop-tent-card {
+  border: 1px solid rgba(255, 209, 102, 0.5);
+  background: linear-gradient(180deg, rgba(255, 156, 84, 0.18), rgba(255, 209, 102, 0.08));
+  margin-bottom: 12px;
+}
+.shop-tent-upgrade-btn {
+  margin-top: 10px;
+  height: 46px;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.shop-tent-upgrade-btn.affordable { box-shadow: 0 0 14px rgba(255, 209, 102, 0.45); }
+
+/* 🕹️ 미니게임 허브 모달 */
+.arcade-modal-card { max-width: 700px; }
+.arcade-king-line {
+  font-size: 12px; font-weight: 800; color: #ffe066; text-align: center;
+  padding: 7px 10px; margin-bottom: 10px; border-radius: 12px;
+  border: 1px solid rgba(255, 209, 102, 0.35); background: rgba(255, 209, 102, 0.08);
+}
+.arcade-sum-king { font-size: 11.5px; font-weight: 800; color: #ffe066; text-align: center; margin: -2px 0 10px; }
+.arcade-hub-cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 620px) { .arcade-hub-cards { grid-template-columns: 1fr 1fr 1fr; } }
+.arcade-game-card {
+  border: 1px solid var(--border-soft); border-radius: 16px; padding: 12px;
+  background: rgba(255, 255, 255, 0.055); display: flex; flex-direction: column; gap: 6px;
+}
+.arcade-game-head { display: flex; align-items: center; gap: 6px; }
+.arcade-game-emoji { font-size: 20px; }
+.arcade-game-name { font-size: 15px; font-weight: 800; color: #fff6e8; }
+.arcade-game-desc { font-size: 11.5px; line-height: 1.45; color: var(--text-sub); }
+.arcade-game-controls { font-size: 10.5px; color: rgba(255, 244, 224, 0.55); }
+.arcade-game-best { font-size: 12px; color: #ffd699; }
+.arcade-game-best strong { color: #ffe066; }
+.arcade-top3 { display: flex; flex-direction: column; gap: 3px; min-height: 46px; justify-content: center;
+  padding: 6px 8px; border-radius: 11px; background: rgba(0, 0, 0, 0.22); }
+.arcade-rank-row { font-size: 11.5px; font-weight: 700; color: #fff3e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arcade-rank-row.me { color: #86efac; }
+.arcade-rank-empty { font-size: 10.5px; color: rgba(255, 244, 224, 0.55); text-align: center; }
+.arcade-start-btn { margin-top: 4px; height: 38px; font-size: 13px; font-weight: 800; }
+.arcade-stage-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.arcade-stage-title { font-size: 15px; font-weight: 800; color: #ffe066; flex: 1; }
+.arcade-stage-hud { font-size: 12px; font-weight: 800; color: #fff3e0; white-space: nowrap; }
+.arcade-back-btn { height: 32px; min-height: 32px; padding: 0 10px; font-size: 11.5px; }
+#arcade-stage-view.hidden { display: none; }
+.arcade-canvas {
+  display: block; width: 100%; height: auto; aspect-ratio: 640 / 420;
+  border-radius: 14px; border: 1px solid rgba(255, 244, 224, 0.2);
+  background: #101a2c; touch-action: none; cursor: pointer;
+}
+.arcade-help { font-size: 11px; color: var(--text-sub); text-align: center; margin-top: 6px; min-height: 15px; }
+.arcade-touch-controls { display: none; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.arcade-touch-btn {
+  min-height: 42px; border-radius: 12px; border: 1px solid rgba(255, 244, 224, 0.25);
+  background: rgba(255, 255, 255, 0.09); color: #fff6e8; font-size: 12.5px; font-weight: 800; font-family: inherit; cursor: pointer;
+  touch-action: none;
+}
+.arcade-touch-btn:active { background: rgba(255, 156, 84, 0.4); }
+.arcade-touch-btn.hidden { display: none; }
+body.arcade-active .arcade-touch-controls { display: grid; }
+@media (min-width: 769px) { body.arcade-active .arcade-touch-controls { display: none; } }
+.arcade-result {
+  margin-top: 9px; padding: 10px 12px; border-radius: 13px;
+  border: 1px solid rgba(255, 209, 102, 0.4); background: rgba(255, 209, 102, 0.08);
+  font-size: 12px; line-height: 1.7; color: #fff3e0; white-space: normal;
+}
+.arcade-result.hidden { display: none; }
+.arcade-result .arc-final { font-size: 14px; font-weight: 900; color: #ffe066; }
+.arcade-result .arc-cap { font-size: 10.5px; color: #ffb347; font-weight: 800; }
+.arcade-result .arc-bonus { color: #86efac; font-weight: 700; }
+.arcade-result .arc-sep { opacity: 0.4; }
+.arcade-stage-actions { display: flex; gap: 8px; margin-top: 10px; }
+.arcade-stage-actions .primary-btn, .arcade-stage-actions .secondary-btn { flex: 1; height: 40px; font-size: 13px; }
+.arcade-stage-actions .primary-btn.hidden { display: none; }

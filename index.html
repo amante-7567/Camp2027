@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v6.5 🐑</title>
-  <link rel="stylesheet" href="style.css?v=6.5" />
+  <title>우리만의 3D 캠핑장 아지트 v7.0 🐑</title>
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <div id="scene-wrap"></div>
@@ -52,8 +52,8 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v6.5</h1>
-      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 380종 변종 도감 · 4개 낚시 포인트 · 미끼 상성 · 프리셋 원클릭 꾸미기</p>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v7.0</h1>
+      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 380종 변종 도감 · 🕹️ 미니게임 허브 3종 · 프리셋 원클릭 꾸미기</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
       <input id="nick-input" class="text-input" type="text" maxlength="10" placeholder="예: 민수 (처음 정한 닉네임을 계속 써 주세요!)" autocomplete="off" />
@@ -269,6 +269,15 @@
         <button class="close-btn" data-close="shop-modal" type="button">✕</button>
       </div>
       <p class="modal-sub">코인으로 구매한 소품·소모품은 바로 쓸 수 있어요! (보유 코인: <strong id="shop-coins">0</strong> 🪙)</p>
+      <!-- v7.0: 상점 모달 최상단 큰 텐트 레벨업 카드 (소품/소모품 탭 위) -->
+      <div id="shop-tent-card" class="note-card shop-tent-card">
+        <div class="note-head">
+          <span>⛺ 내 텐트 레벨업</span>
+          <strong id="shop-tent-tier-label" style="color:#ffd099;">Lv.1 기본 텐트</strong>
+        </div>
+        <div class="note-body" id="shop-tent-upgrade-desc">코인을 모아 텐트를 계속 업그레이드할 수 있어요!</div>
+        <button id="shop-tent-upgrade-btn" class="primary-btn shop-tent-upgrade-btn" type="button">⬆ 텐트 레벨업</button>
+      </div>
       <!-- v6.5: 상점 2탭 [⛺ 소품] / [🎒 소모품·미끼] -->
       <div id="shop-tabs" class="shop-tabs" role="tablist">
         <button id="shop-tab-props" class="shop-tab active" type="button" role="tab" aria-selected="true">⛺ 소품</button>
@@ -305,6 +314,14 @@
         <div class="stat-box"><div class="lbl">보유 코인</div><div class="val" id="stat-coins">0</div></div>
       </div>
 
+      <!-- v7.0: 🕹️ 미니게임 허브 최고 기록 요약 -->
+      <div class="field-label" style="margin-top:2px;">🕹️ 미니게임 허브 최고 기록</div>
+      <div class="stat-grid play">
+        <div class="stat-box"><div class="lbl">💩 갈매기똥 피하기</div><div class="val" id="arcade-sum-poop">기록 없음</div></div>
+        <div class="stat-box"><div class="lbl">🦌 고라니 잡기</div><div class="val" id="arcade-sum-elk">기록 없음</div></div>
+        <div class="stat-box"><div class="lbl">🐑 양 Run</div><div class="val" id="arcade-sum-run">기록 없음</div></div>
+      </div>
+      <div id="arcade-sum-king" class="arcade-sum-king">👑 미니게임 허브 종합 1위: 아직 기록 없음</div>
       <div class="note-card" style="margin-bottom:12px;">
         <div class="note-head">
           <span>내 텐트 등급 (Lv.6+ 무한 레벨업)</span>
@@ -509,6 +526,8 @@
 
     <div class="hud-bottom">
       <button id="context-btn" class="hidden" type="button"></button>
+      <!-- v7.0: 내 텐트 근처에서 자동으로 나타나는 원클릭 레벨업 플로팅 버튼 -->
+      <button id="tent-upgrade-float-btn" class="tent-upgrade-float hidden" type="button"></button>
 
       <!-- v6.0: 간편 이모티콘 리액션 (숫자키 1~4 로도 가능) -->
       <div id="emote-bar" class="emote-bar" aria-label="간편 이모티콘 리액션">
@@ -563,6 +582,7 @@
         <button id="open-fish-btn" class="menu-item" type="button"><span class="menu-emoji">🎣</span><span>낚시</span></button>
         <button id="open-bet-btn" class="menu-item" type="button"><span class="menu-emoji">🎲</span><span>내기 (주사위·사다리·초성)</span></button>
         <button id="photo-btn" class="menu-item" type="button"><span class="menu-emoji">📷</span><span>포토존</span></button>
+        <button id="open-arcade-btn" class="menu-item" type="button"><span class="menu-emoji">🕹️</span><span>미니게임 허브</span></button>
       </div>
     </div>
     <div class="menu-section" data-section="camp">
@@ -599,10 +619,71 @@
     </form>
   </aside>
 
+  <!-- v7.0: 🕹️ 미니게임 허브 (2D Canvas 미니게임 3종 · 실시간 Top 3 랭킹 · 내 양 캐릭터 외형 반영) -->
+  <div id="arcade-modal" class="overlay hidden">
+    <div class="modal-card arcade-modal-card">
+      <div class="modal-head">
+        <h2 id="arcade-modal-title" class="modal-title">🕹️ 미니게임 허브</h2>
+        <button class="close-btn" data-close="arcade-modal" type="button">✕</button>
+      </div>
+      <div id="arcade-hub-view">
+        <p class="modal-sub">🐑 내 양 캐릭터 그대로 3개 미니게임에 도전! 판당 코인 상한선이 있고, PB·1위 탈환·일일 3판 미션 보너스는 상한선과 별도로 지급돼요. 1위를 탈환하면 채팅+게시판에 자동 박제!</p>
+        <div id="arcade-king-line" class="arcade-king-line">👑 종합 1위: 아직 기록 없음</div>
+        <div id="arcade-hub-cards" class="arcade-hub-cards">
+          <div id="arcade-card-poop" class="arcade-game-card" data-game="poop">
+            <div class="arcade-game-head"><span class="arcade-game-emoji">💩</span><span id="arcade-name-poop" class="arcade-game-name">갈매기똥 피하기</span></div>
+            <div class="arcade-game-desc">하늘에서 쏟아지는 갈매기똥·바위·통나무를 피해 오래 살아남기! 빠른 똥은 빨간 <strong>!</strong> 경고 뒤 낙하, 캠핑 모자 방패는 1회 피격 무시.</div>
+            <div class="arcade-game-controls">PC ←/→ · A/D &nbsp;|&nbsp; 모바일 화면 좌/우 터치(유지)</div>
+            <div class="arcade-game-best">내 최고 기록: <strong id="arcade-best-poop">아직 없음</strong></div>
+            <div class="arcade-top3" id="arcade-top-poop"></div>
+            <button id="arcade-start-poop" class="primary-btn arcade-start-btn" type="button">▶ 게임 시작</button>
+          </div>
+          <div id="arcade-card-elk" class="arcade-game-card" data-game="elk">
+            <div class="arcade-game-head"><span class="arcade-game-emoji">🦌</span><span id="arcade-name-elk" class="arcade-game-name">고라니 잡기</span></div>
+            <div class="arcade-game-desc">20초 동안 3×3 캠핑장 오브젝트에서 튀어나오는 고라니를 잡기! 일반 +10점 · 황금 +30점 · 우리 양 친구는 -20점(콤보 초기화) 함정!</div>
+            <div class="arcade-game-controls">PC 마우스 클릭 &nbsp;|&nbsp; 모바일 터치</div>
+            <div class="arcade-game-best">내 최고 기록: <strong id="arcade-best-elk">아직 없음</strong></div>
+            <div class="arcade-top3" id="arcade-top-elk"></div>
+            <button id="arcade-start-elk" class="primary-btn arcade-start-btn" type="button">▶ 게임 시작</button>
+          </div>
+          <div id="arcade-card-run" class="arcade-game-card" data-game="run">
+            <div class="arcade-game-head"><span class="arcade-game-emoji">🐑</span><span id="arcade-name-run" class="arcade-game-name">양 Run</span></div>
+            <div class="arcade-game-desc">무한 스크롤 횡스크롤 러닝! 2단 점프로 낭떠러지를 건너고 슬라이드로 공중 장애물을 회피. 자석·거대화 로켓(5초 무적 파괴) 아이템!</div>
+            <div class="arcade-game-controls">PC Space/↑ 점프(2단) · ↓ 슬라이드 &nbsp;|&nbsp; 모바일 왼쪽 탭 점프 · 오른쪽 탭 슬라이드</div>
+            <div class="arcade-game-best">내 최고 기록: <strong id="arcade-best-run">아직 없음</strong></div>
+            <div class="arcade-top3" id="arcade-top-run"></div>
+            <button id="arcade-start-run" class="primary-btn arcade-start-btn" type="button">▶ 게임 시작</button>
+          </div>
+        </div>
+      </div>
+      <div id="arcade-stage-view" class="hidden">
+        <div class="arcade-stage-head">
+          <span id="arcade-stage-title" class="arcade-stage-title">미니게임</span>
+          <span id="arcade-stage-hud" class="arcade-stage-hud"></span>
+          <button id="arcade-back-btn" class="secondary-btn arcade-back-btn" type="button">← 목록</button>
+        </div>
+        <canvas id="arcade-canvas" class="arcade-canvas" width="640" height="420"></canvas>
+        <div id="arcade-help" class="arcade-help"></div>
+        <div id="arcade-touch-controls" class="arcade-touch-controls">
+          <button id="arcade-touch-left" class="arcade-touch-btn" type="button">◀ 좌</button>
+          <button id="arcade-touch-right" class="arcade-touch-btn" type="button">우 ▶</button>
+          <button id="arcade-touch-jump" class="arcade-touch-btn" type="button">⬆ 점프</button>
+          <button id="arcade-touch-slide" class="arcade-touch-btn" type="button">⬇ 슬라이드</button>
+        </div>
+        <div id="arcade-result" class="arcade-result hidden"></div>
+        <div class="arcade-stage-actions">
+          <button id="arcade-retry-btn" class="primary-btn hidden" type="button">🔄 다시 도전</button>
+          <button id="arcade-hub-btn" class="secondary-btn" type="button">🕹️ 목록으로</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=6.5"></script>
+  <script src="config.js?v=7"></script>
   <script src="three.min.js"></script>
-  <script src="app.js?v=6.5"></script>
-  <script src="multiplayer.js?v=6.5"></script>
+  <script src="arcade.js?v=7"></script>
+  <script src="app.js?v=7"></script>
+  <script src="multiplayer.js?v=7"></script>
 </body>
 </html>
