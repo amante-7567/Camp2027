@@ -7,17 +7,108 @@
   const roomWrap = document.getElementById("room-code-wrap");
   const roomInput = document.getElementById("room-code-input");
   const entrySub = document.getElementById("entry-sub");
+  const nickInput = document.getElementById("nick-input");
+  const standbyBanner = document.getElementById("standby-banner");
+  const standbyMsg = document.getElementById("standby-msg");
+  const standbyReconnectBtn = document.getElementById("standby-reconnect-btn");
 
-  // Stable device player ID (v3와 동일한 키 → 기존 camp_players 행과 그대로 연결됨)
-  let playerId = localStorage.getItem("camp_v3_pid");
-  if (!playerId) {
-    playerId = "p_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    try { localStorage.setItem("camp_v3_pid", playerId); } catch (e) {}
+  // =========================================================
+  // v5.1 · 닉네임 기반 결정론적 player_id (폰·PC 1인 통합)
+  // =========================================================
+  function normalizeNick(name) {
+    return String(name == null ? "" : name).trim().toLowerCase().replace(/\s+/g, " ");
   }
+  function derivePlayerId(name) {
+    const norm = normalizeNick(name) || "캠퍼";
+    let h1 = 0x811c9dc5 >>> 0;
+    let h2 = 0x9e3779b9 >>> 0;
+    for (let i = 0; i < norm.length; i++) {
+      const c = norm.charCodeAt(i);
+      h1 ^= c; h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= (c + i * 31); h2 = Math.imul(h2, 0x85ebca6b) >>> 0; h2 = (h2 ^ (h2 >>> 13)) >>> 0;
+    }
+    h1 = (h1 ^ (h1 >>> 16)) >>> 0; h1 = Math.imul(h1, 0x85ebca6b) >>> 0; h1 = (h1 ^ (h1 >>> 13)) >>> 0; h1 = Math.imul(h1, 0xc2b2ae35) >>> 0; h1 = (h1 ^ (h1 >>> 16)) >>> 0;
+    h2 = (h2 ^ (h2 >>> 16)) >>> 0; h2 = Math.imul(h2, 0x27d4eb2f) >>> 0; h2 = (h2 ^ (h2 >>> 15)) >>> 0;
+    const hex = function (n) { return ("00000000" + (n >>> 0).toString(16)).slice(-8); };
+    return "u_" + hex(h1) + hex(h2);
+  }
+  let sessionSeq = 0;
+  function makeSessionId() {
+    sessionSeq += 1;
+    return "s_" + Date.now().toString(36) + "_" + sessionSeq.toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+  }
+  function savedNickname() {
+    try {
+      const p = JSON.parse(localStorage.getItem("camp_v4_profile") || "{}");
+      return (p && typeof p.name === "string" && p.name.trim()) ? p.name.trim().slice(0, 10) : "캠퍼";
+    } catch (e) { return "캠퍼"; }
+  }
+
+  let myName = savedNickname();
+  let playerId = derivePlayerId(myName);
+  let sessionId = makeSessionId();
+  let sessionTs = Date.now();
+  let latestOtherSessionTs = 0; // 대기 전환 시 감지한 다른 기기 세션 ts
+  let standby = false;
+  let joined = false;
   window.__CAMP_PID__ = playerId;
+  window.__CAMP_UTIL__ = { normalizeNick: normalizeNick, derivePlayerId: derivePlayerId, makeSessionId: makeSessionId };
+
+  function ensureIdentity(name) {
+    const n = String(name || "").trim().slice(0, 10) || "캠퍼";
+    myName = n;
+    const pid = derivePlayerId(n);
+    if (pid !== playerId) {
+      playerId = pid;
+      window.__CAMP_PID__ = playerId;
+      return true;
+    }
+    return false;
+  }
+
+  // Validate room code BEFORE the app's enter handler runs (document capture phase)
+  document.addEventListener("click", function (e) {
+    const t = e.target;
+    if (!t || t.id !== "enter-btn") return;
+    if (hasConfig && cfg.ROOM_CODE) {
+      const code = (roomInput ? roomInput.value : "").trim();
+      if (code !== cfg.ROOM_CODE) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        if (window.__CAMP__) window.__CAMP__.showToast("입장 코드가 맞지 않아요!");
+        return;
+      }
+    }
+    const name = (nickInput ? nickInput.value : "").trim().slice(0, 10) || "캠퍼";
+    const changed = ensureIdentity(name);
+    if (!hasConfig) return;
+    if (!joined) {
+      startRealtime();
+    } else if (changed) {
+      // 같은 탭에서 닉네임을 바꾼 경우: 새 닉네임 기반 player_id로 재연결 (대기 전환 아님)
+      rejoinAsNewIdentity();
+    }
+  }, true);
 
   if (!hasConfig) {
     if (netStatusEl) netStatusEl.textContent = "⚪ 로컬";
+    window.__CAMP_NET__ = {
+      getPlayerId: function () { return playerId; },
+      getSessionId: function () { return sessionId; },
+      getSessionTs: function () { return sessionTs; },
+      getChannelGen: function () { return 0; },
+      isStandby: function () { return false; },
+      isJoined: function () { return false; },
+      isSubscribed: function () { return false; },
+      remoteCount: function () { return 0; },
+      remoteIds: function () { return []; },
+      getRemote: function () { return null; },
+      getOfflineFriends: function () { return []; },
+      presenceCount: function () { return 0; },
+      refreshPlayers: function () { return Promise.resolve(); },
+      reconnectHere: function () {},
+      enterStandby: function () {}
+    };
     return;
   }
 
@@ -28,29 +119,104 @@
 
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   const channelName = "camp-" + (cfg.ROOM_CODE || "default");
-  const channel = sb.channel(channelName, { config: { presence: { key: playerId } } });
 
-  // remote id -> rec
+  // remote playerId -> rec (동일 player_id는 최신 세션 1개만 표시)
   const remotePlayers = new Map();
+  // presence key(sessionId) -> { playerId, sessionId, sessionTs, name }
+  const presenceSessions = new Map();
   const TENT_SLOTS = [0, 1, 3, 4]; // 텐트 2번은 내 텐트
-  const slotOwner = {};            // slot -> playerId
-  let joined = false;
+  let offlineFriends = [];          // camp_players에서 온 오프라인 친구 (닉네임 중복 제거 · 점수순 최대 4)
+  let channel = null;
+  let channelGen = 0;
+  let sendAcc = 0;
+  let hooksInstalled = false;
+  const appliedTentSig = {};
 
-  // Validate room code BEFORE the app's enter handler runs (document capture phase)
-  document.addEventListener("click", function (e) {
-    const t = e.target;
-    if (!t || t.id !== "enter-btn") return;
-    if (!cfg.ROOM_CODE) return;
-    const code = (roomInput ? roomInput.value : "").trim();
-    if (code !== cfg.ROOM_CODE) {
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      if (window.__CAMP__) window.__CAMP__.showToast("입장 코드가 맞지 않아요!");
-      return;
+  // =========================================================
+  // Tents: 온라인 친구 → 오프라인 친구(camp_players) → 빈 텐트 자리
+  // =========================================================
+  function tentSigOf(owner) {
+    if (owner.empty) return "empty|" + (owner.accentIdx || 0);
+    return (owner.offline ? "off|" : "on|") + owner.name + "|" + owner.lv + "|" + (owner.yard || []).join(",") + "|" + (owner.accentIdx || 0);
+  }
+  function applyTentOwner(slot, owner) {
+    const camp = window.__CAMP__;
+    if (!camp || typeof camp.setTentOwner !== "function") return;
+    const sig = tentSigOf(owner);
+    if (appliedTentSig[slot] === sig) return;
+    appliedTentSig[slot] = sig;
+    if (owner.empty) {
+      camp.setTentOwner(slot, { empty: true, accentIdx: owner.accentIdx });
+    } else {
+      camp.setTentOwner(slot, {
+        name: owner.name,
+        lv: owner.lv,
+        yard: owner.yard || [],
+        accentIdx: owner.accentIdx,
+        offline: !!owner.offline
+      });
     }
-    if (!joined) startRealtime();
-  }, true);
+  }
+  function rebalanceTents() {
+    if (!joined) return;
+    const online = [];
+    remotePlayers.forEach(function (rec, id) {
+      online.push({
+        pid: id,
+        norm: normalizeNick(rec.name),
+        name: rec.name,
+        lv: rec.tentLv,
+        yard: rec.yard || [],
+        accentIdx: rec.accentIdx
+      });
+    });
+    const onlineNorms = {};
+    online.forEach(function (o) { onlineNorms[o.norm] = true; });
+    const myNorm = normalizeNick(myName);
+    const offline = offlineFriends.filter(function (f) {
+      return f.norm !== myNorm && !onlineNorms[f.norm];
+    });
+    let oi = 0, fi = 0;
+    TENT_SLOTS.forEach(function (slot) {
+      if (oi < online.length) {
+        const o = online[oi++];
+        applyTentOwner(slot, { empty: false, offline: false, name: o.name, lv: o.lv, yard: o.yard, accentIdx: o.accentIdx });
+      } else if (fi < offline.length) {
+        const f = offline[fi++];
+        applyTentOwner(slot, { empty: false, offline: true, name: f.name, lv: f.lv, yard: f.yard, accentIdx: f.accentIdx });
+      } else {
+        applyTentOwner(slot, { empty: true, accentIdx: slot % 6 });
+      }
+    });
+  }
+  function buildOfflineFriends(rows) {
+    const myNorm = normalizeNick(myName);
+    const byNorm = new Map();
+    (rows || []).forEach(function (row) {
+      if (!row || typeof row !== "object") return;
+      const prof = (row.profile && typeof row.profile === "object") ? row.profile : {};
+      const v4 = (prof.__v4 && typeof prof.__v4 === "object") ? prof.__v4 : {};
+      const name = String(row.name || prof.name || "").trim().slice(0, 10) || "캠퍼";
+      const norm = normalizeNick(name);
+      if (!norm || norm === myNorm || row.player_id === playerId) return;
+      const lv = Math.max(1, Math.floor(Number(v4.tentLv) || Number(row.tent_lv) || 1));
+      const yardRaw = Array.isArray(v4.props) ? v4.props : (Array.isArray(v4.yard) ? v4.yard : []);
+      const yard = yardRaw.filter(function (v) { return typeof v === "string"; });
+      const accentIdx = (typeof prof.accentIdx === "number" && isFinite(prof.accentIdx)) ? Math.max(0, prof.accentIdx | 0) : 0;
+      const score = Number(row.score) || 0;
+      const ts = Date.parse(row.updated_at || "") || 0;
+      const entry = { pid: row.player_id || norm, norm: norm, name: name, lv: lv, yard: yard, accentIdx: accentIdx, score: score, ts: ts };
+      const prev = byNorm.get(norm);
+      if (!prev || score > prev.score || (score === prev.score && ts > prev.ts)) byNorm.set(norm, entry);
+    });
+    return Array.from(byNorm.values()).sort(function (a, b) {
+      return (b.score - a.score) || (b.ts - a.ts);
+    }).slice(0, 4);
+  }
 
+  // =========================================================
+  // Small helpers
+  // =========================================================
   function teamColorOf(team) {
     return (team && window.__CAMP__ && typeof window.__CAMP__.getTeamColorHex === "function") ? window.__CAMP__.getTeamColorHex(team) : null;
   }
@@ -71,23 +237,40 @@
     const col = st.collection || {};
     let dexCount = 0;
     Object.keys(col).forEach(function (k) { if (col[k] && col[k].count > 0) dexCount += 1; });
+    const yard = Array.isArray(st.yardItems) ? st.yardItems.slice() : [];
+    const pr = st.progress || {};
     return Object.assign({}, prof, {
       team: st.team || null,
       __v4: {
         tentLv: st.tentLv,
-        yard: st.yardItems,
-        comboBest: st.progress.comboBest || 0,
-        chopBest: st.chopBest || 0,
-        quizCorrect: st.quizCorrect || 0,
+        yard: yard,
+        props: yard.slice(),
+        comboBest: pr.comboBest || 0,
+        chopBest: pr.chopBest || 0,
+        chopPlays: pr.chopPlays || 0,
+        quizCorrect: pr.quizCorrect || 0,
+        quizBestStreak: pr.quizBestStreak || 0,
+        quizWins: pr.quizWins || 0,
+        matchTarget: (typeof pr.matchTarget === "number" ? pr.matchTarget : 5),
         fishDexCount: dexCount,
-        collection: col
+        collection: col,
+        coins: pr.coins || 0,
+        xp: pr.xp || 0,
+        logs: pr.logs || 0,
+        fireLevelLogs: pr.fireLevelLogs || 0,
+        goals: pr.goals || 0,
+        fishCount: pr.fishCount || 0,
+        fishBest: pr.fishBest || 0,
+        streak: pr.streak || 1,
+        lastCheckIn: pr.lastCheckIn || "",
+        trainingHits: pr.trainingHits || 0
       }
     });
   }
 
   async function syncPlayerRow() {
     const camp = window.__CAMP__;
-    if (!camp || !joined) return;
+    if (!camp || !joined || standby) return;
     const st = camp.getState();
     try {
       await sb.from("camp_players").upsert({
@@ -106,6 +289,16 @@
     }
   }
   window.__CAMP_SYNC__ = function () { syncPlayerRow(); };
+
+  async function restorePlayerRow() {
+    const camp = window.__CAMP__;
+    if (!camp || typeof camp.applyServerProfile !== "function") return false;
+    try {
+      const { data } = await sb.from("camp_players").select("*").eq("player_id", playerId).maybeSingle();
+      if (data && typeof data === "object") return !!camp.applyServerProfile(data);
+    } catch (err) {}
+    return false;
+  }
 
   async function fetchNotes() {
     const camp = window.__CAMP__;
@@ -127,12 +320,16 @@
     } catch (err) {}
   }
 
-  async function fetchRankings() {
+  async function fetchPlayers() {
     const camp = window.__CAMP__;
     if (!camp) return;
     try {
-      const { data } = await sb.from("camp_players").select("*").order("score", { ascending: false }).limit(10);
-      if (data) camp.setRemoteRankings(data);
+      const { data } = await sb.from("camp_players").select("*").order("score", { ascending: false }).limit(100);
+      if (Array.isArray(data)) {
+        camp.setRemoteRankings(data);
+        offlineFriends = buildOfflineFriends(data);
+        rebalanceTents();
+      }
     } catch (err) {}
   }
 
@@ -159,12 +356,110 @@
     };
   }
 
-  function assignSlot(id) {
-    for (let i = 0; i < TENT_SLOTS.length; i++) {
-      const s = TENT_SLOTS[i];
-      if (!slotOwner[s]) { slotOwner[s] = id; return s; }
+  // =========================================================
+  // Presence: 세션(sessionId) 단위 추적 → 같은 player_id는 최신 세션만 표시
+  // =========================================================
+  function isNewerSession(ts, sid) {
+    const tsv = typeof ts === "number" && isFinite(ts) ? ts : 0;
+    if (tsv !== sessionTs) return tsv > sessionTs;
+    return String(sid || "") > String(sessionId);
+  }
+  function ingestPresenceState(state, replace) {
+    const next = new Map();
+    Object.keys(state || {}).forEach(function (key) {
+      const arr = state[key];
+      if (!Array.isArray(arr)) return;
+      arr.forEach(function (p) {
+        if (!p) return;
+        const pid = p.player_id || key;
+        const sid = p.session_id || key;
+        const sts = typeof p.session_ts === "number" ? p.session_ts : 0;
+        next.set(key, { playerId: pid, sessionId: sid, sessionTs: sts, name: p.name || "" });
+        if (pid === playerId && sid !== sessionId && isNewerSession(sts, sid)) enterStandby(sts);
+      });
+    });
+    if (replace) {
+      presenceSessions.clear();
+      next.forEach(function (v, k) { presenceSessions.set(k, v); });
+    } else {
+      next.forEach(function (v, k) { presenceSessions.set(k, v); });
     }
-    return undefined;
+  }
+  function onPresenceSync() {
+    if (!channel || typeof channel.presenceState !== "function") return;
+    try { ingestPresenceState(channel.presenceState() || {}, true); } catch (err) {}
+  }
+  function onPresenceJoin(ev) {
+    if (!ev) return;
+    const list = Array.isArray(ev.newPresences) ? ev.newPresences : [];
+    list.forEach(function (p) {
+      if (!p) return;
+      const key = p.presence_ref || ev.key || p.session_id;
+      const pid = p.player_id || key;
+      const sid = p.session_id || key;
+      const sts = typeof p.session_ts === "number" ? p.session_ts : 0;
+      if (key) presenceSessions.set(key, { playerId: pid, sessionId: sid, sessionTs: sts, name: p.name || "" });
+      if (pid === playerId && sid !== sessionId && isNewerSession(sts, sid)) enterStandby(sts);
+    });
+  }
+  function onPresenceLeave(ev) {
+    if (!ev) return;
+    const list = Array.isArray(ev.leftPresences) ? ev.leftPresences : [];
+    let handled = false;
+    list.forEach(function (p) {
+      const key = (p && p.presence_ref) || ev.key;
+      if (!key) return;
+      handled = true;
+      handlePresenceKeyLeft(key, p && p.player_id);
+    });
+    if (!handled && ev.key) handlePresenceKeyLeft(ev.key, null);
+  }
+  function handlePresenceKeyLeft(key, pidHint) {
+    const info = presenceSessions.get(key);
+    presenceSessions.delete(key);
+    const pid = (info && info.playerId) || pidHint || key;
+    if (!pid || pid === playerId) return;
+    const rec = remotePlayers.get(pid);
+    if (!rec) return;
+    // 같은 사람의 다른 세션이 아직 presence에 살아 있으면 아바타 유지
+    let otherAlive = false;
+    presenceSessions.forEach(function (v) { if (v.playerId === pid && v.sessionId !== rec.sessionId) otherAlive = true; });
+    if (otherAlive) return;
+    const isRecSession = !!rec.sessionId && (rec.sessionId === key || (!!info && rec.sessionId === info.sessionId));
+    const legacyKey = key === pid; // 구버전(v5) presence key = playerId
+    if (isRecSession || legacyKey) removeRemoteAvatar(pid);
+  }
+  function fetchPresenceState() {
+    if (!channel || typeof channel.presenceState !== "function") return;
+    try { const st = channel.presenceState(); if (st) ingestPresenceState(st, true); } catch (err) {}
+  }
+
+  function setStandbyUI(on) {
+    if (standbyBanner) standbyBanner.classList.toggle("hidden", !on);
+    if (standbyMsg) standbyMsg.textContent = "다른 기기에서 접속해 이 기기는 대기 중이에요";
+  }
+  function enterStandby(newerTs) {
+    if (typeof newerTs === "number" && isFinite(newerTs) && newerTs > latestOtherSessionTs) latestOtherSessionTs = newerTs;
+    if (standby) return;
+    standby = true;
+    setStandbyUI(true);
+    const camp = window.__CAMP__;
+    if (camp && typeof camp.showToast === "function") camp.showToast("다른 기기에서 접속해 이 기기는 대기 중이에요");
+  }
+  function leaveStandby() {
+    standby = false;
+    setStandbyUI(false);
+  }
+
+  // =========================================================
+  // Remote avatars (1인 1아바타 · 최신 세션만 반영)
+  // =========================================================
+  function isStaleFromRemote(p) {
+    if (!p || !p.session_id) return false;
+    const rec = remotePlayers.get(p.id);
+    if (!rec || !rec.sessionId || rec.sessionId === p.session_id) return false;
+    const sts = typeof p.session_ts === "number" ? p.session_ts : 0;
+    return sts < rec.sessionTs;
   }
 
   function upsertRemoteAvatar(id, data) {
@@ -180,9 +475,13 @@
     const z = typeof data.z === "number" ? data.z : 4;
     const rot = typeof data.rot === "number" ? data.rot : 0;
     const chat = data.chat ? String(data.chat).slice(0, 36) : "";
+    const chatTs = typeof data.chatTs === "number" ? data.chatTs : 0;
+    const chatKind = data.chatKind || "me";
     const tentLv = Math.max(1, Math.floor(data.tentLv || 1));
     const yard = Array.isArray(data.yard) ? data.yard.filter(function (v) { return typeof v === "string"; }) : [];
     const yardKey = yard.join(",");
+    const sid = typeof data.session_id === "string" ? data.session_id : "";
+    const sts = typeof data.session_ts === "number" ? data.session_ts : 0;
     const now = Date.now();
 
     function buildRemoteMesh(profileObj) {
@@ -192,6 +491,21 @@
     }
 
     let rec = remotePlayers.get(id);
+    if (rec) {
+      // 같은 사람의 구 세션 패킷은 무시 (최신 세션 1개만 표시)
+      if (sid && rec.sessionId) {
+        if (sid !== rec.sessionId) {
+          if (sts < rec.sessionTs || (sts === rec.sessionTs && sid < rec.sessionId)) return;
+          rec.sessionId = sid;
+          rec.sessionTs = sts;
+        }
+      } else if (sid && !rec.sessionId) {
+        rec.sessionId = sid;
+        rec.sessionTs = sts;
+      }
+    }
+
+    let tentChanged = false;
     if (!rec) {
       const m = buildRemoteMesh(prof);
       m.root.position.set(x, y, z);
@@ -201,23 +515,20 @@
       rec = {
         mesh: m, lbl: lbl, profileKey: pKey,
         tx: x, ty: y, tz: z, trot: rot,
-        chat: "", waving: !!data.waving, attacking: !!data.attacking, sprint: !!data.sprint,
+        chat: "", chatTs: 0, waving: !!data.waving, attacking: !!data.attacking, sprint: !!data.sprint,
         grounded: y < 0.08, moving: false, walkPhase: 0,
-        name: name, accentIdx: prof.accentIdx | 0, tentLv: tentLv, yardKey: yardKey,
-        slot: assignSlot(id), tentKey: "", lastSeen: now,
+        name: name, accentIdx: prof.accentIdx | 0, tentLv: tentLv, yard: yard, yardKey: yardKey,
+        sessionId: sid, sessionTs: sts, lastSeen: now,
         team: team,
         knock: { t: 0, vx: 0, vz: 0, ox: 0, oz: 0, cd: 0 }
       };
       remotePlayers.set(id, rec);
-      if (rec.slot !== undefined) {
-        const tk = name + "|" + tentLv + "|" + yardKey + "|" + rec.accentIdx;
-        rec.tentKey = tk;
-        camp.setRemoteTent(rec.slot, name, tentLv, yard, rec.accentIdx);
-      }
       if (chat) {
         rec.chat = chat;
-        camp.pushRemoteChat(id, name, chat);
+        rec.chatTs = chatTs;
+        camp.pushRemoteChat(id, name, chat, chatKind);
       }
+      tentChanged = true;
     } else {
       if (rec.profileKey !== pKey) {
         camp.scene.remove(rec.mesh.root);
@@ -226,9 +537,13 @@
         camp.scene.add(rec.mesh.root);
         rec.profileKey = pKey;
         rec.lbl.name.textContent = name;
-        rec.accentIdx = prof.accentIdx | 0;
-        rec.team = team;
+        rec.lbl.name.classList.remove("nick-team-a", "nick-team-b");
         applyLabelTeam(rec.lbl, team);
+        rec.team = team;
+        if ((prof.accentIdx | 0) !== rec.accentIdx) {
+          rec.accentIdx = prof.accentIdx | 0;
+          tentChanged = true;
+        }
       }
       rec.tx = x; rec.ty = y; rec.tz = z; rec.trot = rot;
       rec.waving = !!data.waving;
@@ -239,21 +554,21 @@
       if (name !== rec.name) {
         rec.name = name;
         rec.lbl.name.textContent = name;
+        tentChanged = true;
       }
-      if (chat && chat !== rec.chat) {
+      if (chat && (chat !== rec.chat || (chatTs && chatTs !== rec.chatTs))) {
         rec.chat = chat;
-        camp.pushRemoteChat(id, name, chat);
+        rec.chatTs = chatTs || rec.chatTs;
+        camp.pushRemoteChat(id, name, chat, chatKind);
       }
-      rec.tentLv = tentLv;
-      rec.yardKey = yardKey;
-      if (rec.slot !== undefined) {
-        const tk = name + "|" + tentLv + "|" + yardKey + "|" + rec.accentIdx;
-        if (tk !== rec.tentKey) {
-          rec.tentKey = tk;
-          camp.setRemoteTent(rec.slot, name, tentLv, yard, rec.accentIdx);
-        }
+      if (tentLv !== rec.tentLv || yardKey !== rec.yardKey) {
+        rec.tentLv = tentLv;
+        rec.yard = yard;
+        rec.yardKey = yardKey;
+        tentChanged = true;
       }
     }
+    if (tentChanged) rebalanceTents();
     updateOnlineBadge();
   }
 
@@ -263,11 +578,8 @@
     if (!rec || !camp) return;
     camp.scene.remove(rec.mesh.root);
     if (rec.lbl && rec.lbl.anchor && rec.lbl.anchor.parentNode) rec.lbl.anchor.parentNode.removeChild(rec.lbl.anchor);
-    if (rec.slot !== undefined) {
-      if (slotOwner[rec.slot] === id) delete slotOwner[rec.slot];
-      camp.clearRemoteTent(rec.slot);
-    }
     remotePlayers.delete(id);
+    rebalanceTents();
     updateOnlineBadge();
   }
 
@@ -277,53 +589,209 @@
     netStatusEl.style.color = "#86efac";
   }
 
-  function startRealtime() {
-    joined = true;
-    const camp = window.__CAMP__;
-    if (camp) camp.hideExampleNPCs();
+  function onPosBroadcast(msg) {
+    const payload = msg && msg.payload;
+    if (!payload || !payload.id) return;
+    if (payload.id === playerId) {
+      // 다른 기기의 같은 닉네임 세션이 더 최신이면 이 기기는 대기 모드로
+      if (payload.session_id && payload.session_id !== sessionId) {
+        const ts = typeof payload.session_ts === "number" ? payload.session_ts : 0;
+        if (isNewerSession(ts, payload.session_id)) enterStandby(ts);
+      }
+      return;
+    }
+    upsertRemoteAvatar(payload.id, payload);
+  }
 
-    channel
-      .on("broadcast", { event: "pos" }, function (msg) {
-        const payload = msg && msg.payload;
-        if (payload && payload.id) upsertRemoteAvatar(payload.id, payload);
-      })
+  // =========================================================
+  // Channel lifecycle (최초 연결 · 재연결 · 닉네임 변경 재연결)
+  // =========================================================
+  function teardownChannel() {
+    const old = channel;
+    channel = null;
+    channelGen += 1;
+    presenceSessions.delete(sessionId);
+    const jobs = [];
+    if (old) {
+      try { if (typeof old.untrack === "function") { const r = old.untrack(); if (r && typeof r.catch === "function") r.catch(function () {}); } } catch (err) {}
+      try {
+        if (typeof sb.removeChannel === "function") {
+          const r = sb.removeChannel(old);
+          if (r && typeof r.then === "function") jobs.push(r.catch(function () {}));
+        } else if (typeof old.unsubscribe === "function") {
+          const r = old.unsubscribe();
+          if (r && typeof r.then === "function") jobs.push(r.catch(function () {}));
+        }
+      } catch (err) {}
+    }
+    // 실제 Supabase에서 옛 채널이 정리된 뒤에 새 채널을 만들도록 Promise 반환
+    return Promise.all(jobs);
+  }
+
+  function createChannel() {
+    channelGen += 1;
+    const gen = channelGen;
+    const ch = sb.channel(channelName, { config: { presence: { key: sessionId } } });
+    channel = ch;
+    ch.on("broadcast", { event: "pos" }, function (msg) {
+      if (gen !== channelGen) return;
+      onPosBroadcast(msg);
+    })
       .on("broadcast", { event: "team" }, function (msg) {
+        if (gen !== channelGen) return;
         const p = msg && msg.payload;
         if (!p || p.id === playerId) return;
-        if (typeof camp.applyRemoteTeamScores === "function") camp.applyRemoteTeamScores(p.A, p.B);
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteTeamScores === "function") camp.applyRemoteTeamScores(p.A, p.B, p.target);
       })
       .on("broadcast", { event: "goal" }, function (msg) {
+        if (gen !== channelGen) return;
         const p = msg && msg.payload;
         if (!p || p.id === playerId) return;
-        if (typeof camp.applyRemoteGoal === "function") camp.applyRemoteGoal(p.scorer, p.team);
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteGoal === "function") camp.applyRemoteGoal(p.scorer, p.team);
+      })
+      .on("broadcast", { event: "match_win" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteMatchWin === "function") camp.applyRemoteMatchWin(p);
+      })
+      .on("broadcast", { event: "chat" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.pushRemoteChat === "function") camp.pushRemoteChat(p.id, p.name, p.text, p.kind);
+      })
+      .on("broadcast", { event: "quiz_start" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteQuizStart === "function") camp.applyRemoteQuizStart(p);
+      })
+      .on("broadcast", { event: "quiz_win" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteQuizWin === "function") camp.applyRemoteQuizWin(p);
+      })
+      .on("presence", { event: "sync" }, function () {
+        if (gen !== channelGen) return;
+        onPresenceSync();
+      })
+      .on("presence", { event: "join" }, function (ev) {
+        if (gen !== channelGen) return;
+        onPresenceJoin(ev);
       })
       .on("presence", { event: "leave" }, function (ev) {
-        if (ev && ev.key) removeRemoteAvatar(ev.key);
+        if (gen !== channelGen) return;
+        onPresenceLeave(ev);
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "camp_notes" }, function () { fetchNotes(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "camp_players" }, function () { fetchRankings(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "camp_state" }, function () { fetchCampState(); })
-      .subscribe(async function (status) {
+      .on("postgres_changes", { event: "*", schema: "public", table: "camp_notes" }, function () {
+        if (gen !== channelGen) return;
+        fetchNotes();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "camp_players" }, function () {
+        if (gen !== channelGen) return;
+        fetchPlayers();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "camp_state" }, function () {
+        if (gen !== channelGen) return;
+        fetchCampState();
+      })
+      .subscribe(function (status) {
+        if (gen !== channelGen) return;
         if (status === "SUBSCRIBED") {
           updateOnlineBadge();
-          try { await channel.track({ online_at: new Date().toISOString() }); } catch (err) {}
-          await syncPlayerRow();
-          await Promise.all([fetchNotes(), fetchRankings(), fetchCampState()]);
+          try {
+            const r = ch.track({
+              online_at: new Date().toISOString(),
+              player_id: playerId,
+              name: myName,
+              session_id: sessionId,
+              session_ts: sessionTs
+            });
+            if (r && typeof r.catch === "function") r.catch(function () {});
+          } catch (err) {}
+          (async function () {
+            try { await restorePlayerRow(); } catch (err) {}
+            try { await syncPlayerRow(); } catch (err) {}
+            try { await Promise.all([fetchNotes(), fetchPlayers(), fetchCampState(), fetchPresenceState()]); } catch (err) {}
+          })();
         }
       });
+    return ch;
+  }
 
-    // v5: 팀 스코어 / 골 / 게시판 자랑 / 원격 넉백 훅
+  function reconnectHere() {
+    if (!joined) return;
+    teardownChannel();
+    sessionId = makeSessionId();
+    sessionTs = Math.max(Date.now(), sessionTs + 1, latestOtherSessionTs + 1);
+    leaveStandby();
+    const camp = window.__CAMP__;
+    if (camp && typeof camp.showToast === "function") camp.showToast("✅ 이 기기에서 다시 연결했어요!");
+    // 옛 채널 정리 완료 후 새 채널(새 presence key)로 재구독
+    Promise.resolve().then(function () { if (joined && !channel) createChannel(); });
+  }
+
+  function rejoinAsNewIdentity() {
+    if (!joined) return;
+    teardownChannel();
+    sessionId = makeSessionId();
+    sessionTs = Math.max(Date.now(), sessionTs + 1);
+    latestOtherSessionTs = 0;
+    leaveStandby();
+    // 예전 닉네임으로 남아 있던 오프라인 친구 목록은 새 닉네임 기준으로 다시 계산됨
+    offlineFriends = offlineFriends.filter(function (f) { return f.norm !== normalizeNick(myName); });
+    rebalanceTents();
+    Promise.resolve().then(function () { if (joined && !channel) createChannel(); });
+  }
+
+  function installHooks() {
+    const camp = window.__CAMP__;
+
+    // v5: 팀 스코어 / 골 / 게시판 자랑 / 원격 넉백 훅 (v5.1: 세션 정보 포함 · v5.2: 목표·승리·채팅·퀴즈)
     window.__CAMP_SEND_TEAM__ = function () {
-      if (!joined) return;
+      if (!joined || standby || !channel) return;
       const st = camp.getState();
-      channel.send({ type: "broadcast", event: "team", payload: { id: playerId, A: st.teamScores.A, B: st.teamScores.B } });
+      channel.send({ type: "broadcast", event: "team", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, A: st.teamScores.A, B: st.teamScores.B, target: (st.progress && typeof st.progress.matchTarget === "number") ? st.progress.matchTarget : 5 } });
     };
     window.__CAMP_SEND_GOAL__ = function (scorer, team) {
-      if (!joined) return;
-      channel.send({ type: "broadcast", event: "goal", payload: { id: playerId, scorer: String(scorer || "캠퍼").slice(0, 12), team: team } });
+      if (!joined || standby || !channel) return;
+      channel.send({ type: "broadcast", event: "goal", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, scorer: String(scorer || "캠퍼").slice(0, 12), team: team } });
+    };
+    window.__CAMP_SEND_MATCH_WIN__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const p = payload || {};
+      channel.send({ type: "broadcast", event: "match_win", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, team: p.team === "B" ? "B" : "A", A: p.A | 0, B: p.B | 0, target: p.target | 0 } });
+    };
+    window.__CAMP_SEND_CHAT__ = function (name, text, kind) {
+      if (!joined || standby || !channel) return;
+      channel.send({ type: "broadcast", event: "chat", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, name: String(name || "캠퍼").slice(0, 12), text: String(text || "").slice(0, 80), kind: kind === "boast" ? "boast" : "me" } });
+    };
+    window.__CAMP_SEND_QUIZ_START__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const p = payload || {};
+      channel.send({ type: "broadcast", event: "quiz_start", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, roundId: p.roundId, chosung: p.chosung, answer: p.answer, hint: p.hint, hostName: p.hostName, ts: p.ts || Date.now() } });
+    };
+    window.__CAMP_SEND_QUIZ_WIN__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const p = payload || {};
+      channel.send({ type: "broadcast", event: "quiz_win", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, roundId: p.roundId, winnerId: p.winnerId || playerId, winnerName: p.winnerName || "캠퍼", answer: p.answer, ts: p.ts || Date.now() } });
     };
     window.__CAMP_POST_NOTE__ = async function (author, text) {
-      if (!joined) return;
+      if (!joined || standby) return;
       try { await sb.from("camp_notes").insert({ author: String(author || "캠퍼").slice(0, 20), text: String(text || "").slice(0, 200), likes: 0 }); } catch (err) {}
     };
     window.__CAMP_REMOTE_TARGETS__ = function () {
@@ -347,6 +815,7 @@
     const postBtn = document.getElementById("post-note-btn");
     if (postBtn) {
       postBtn.addEventListener("click", async function () {
+        if (!joined || standby) return;
         const inp = document.getElementById("note-input");
         const txt = (inp ? inp.value : "").trim();
         if (!txt) return;
@@ -357,42 +826,52 @@
       }, true);
     }
 
-    // Periodic player row sync (ranking / tent level / yard items / v5 기록) every 15s
+    // 대기 중인 기기의 [여기서 다시 연결] 버튼
+    if (standbyReconnectBtn) {
+      standbyReconnectBtn.addEventListener("click", function () { reconnectHere(); });
+    }
+
+    // Periodic player row sync (ranking / tent level / props / v5.1 records) every 15s
     setInterval(function () {
-      if (joined) syncPlayerRow();
+      if (joined && !standby) syncPlayerRow();
     }, 15000);
 
     // Broadcast own state ~10Hz + smooth remote friends
-    let sendAcc = 0;
     window.__CAMP_TICK__ = function (dt, elapsed) {
       if (!joined) return;
-      sendAcc += dt;
-      if (sendAcc >= 0.1) {
-        sendAcc = 0;
-        const st = camp.getState();
-        if (st.entered) {
-          channel.send({
-            type: "broadcast",
-            event: "pos",
-            payload: {
-              id: playerId,
-              name: st.name,
-              x: +st.x.toFixed(2),
-              y: +st.y.toFixed(2),
-              z: +st.z.toFixed(2),
-              rot: +st.rot.toFixed(2),
-              moving: st.moving,
-              sprint: st.sprint,
-              waving: st.waving,
-              attacking: st.attacking,
-              sitting: !!st.sitting,
-              team: st.team || null,
-              chat: st.chat,
-              profile: st.profile,
-              tentLv: st.tentLv,
-              yard: st.yardItems
-            }
-          });
+      if (!standby) {
+        sendAcc += dt;
+        if (sendAcc >= 0.1) {
+          sendAcc = 0;
+          const st = camp.getState();
+          if (st.entered && channel) {
+            channel.send({
+              type: "broadcast",
+              event: "pos",
+              payload: {
+                id: playerId,
+                session_id: sessionId,
+                session_ts: sessionTs,
+                name: st.name,
+                x: +st.x.toFixed(2),
+                y: +st.y.toFixed(2),
+                z: +st.z.toFixed(2),
+                rot: +st.rot.toFixed(2),
+                moving: st.moving,
+                sprint: st.sprint,
+                waving: st.waving,
+                attacking: st.attacking,
+                sitting: !!st.sitting,
+                team: st.team || null,
+                chat: st.chat,
+                chatTs: st.chatTs || 0,
+                chatKind: st.chatKind || "me",
+                profile: st.profile,
+                tentLv: st.tentLv,
+                yard: st.yardItems
+              }
+            });
+          }
         }
       }
 
@@ -432,4 +911,40 @@
       });
     };
   }
+
+  function startRealtime() {
+    joined = true;
+    const camp = window.__CAMP__;
+    if (camp && typeof camp.hideExampleNPCs === "function") camp.hideExampleNPCs();
+    // 실시간 모드: 예시 NPC 텐트(친구 2~5)를 정리 → 오프라인 친구/빈 텐트 자리로 채움
+    offlineFriends = [];
+    rebalanceTents();
+    if (!hooksInstalled) {
+      hooksInstalled = true;
+      installHooks();
+    }
+    createChannel();
+  }
+
+  window.__CAMP_NET__ = {
+    getPlayerId: function () { return playerId; },
+    getSessionId: function () { return sessionId; },
+    getSessionTs: function () { return sessionTs; },
+    getChannelGen: function () { return channelGen; },
+    isStandby: function () { return standby; },
+    isJoined: function () { return joined; },
+    isSubscribed: function () { return !!(channel && channel.state !== "closed"); },
+    remoteCount: function () { return remotePlayers.size; },
+    remoteIds: function () { return Array.from(remotePlayers.keys()); },
+    getRemote: function (id) {
+      const rec = remotePlayers.get(id);
+      if (!rec) return null;
+      return { name: rec.name, sessionId: rec.sessionId, sessionTs: rec.sessionTs, lv: rec.tentLv, yard: rec.yard, x: rec.mesh.root.position.x, z: rec.mesh.root.position.z };
+    },
+    getOfflineFriends: function () { return offlineFriends.slice(); },
+    presenceCount: function () { return presenceSessions.size; },
+    refreshPlayers: function () { return fetchPlayers(); },
+    reconnectHere: reconnectHere,
+    enterStandby: enterStandby
+  };
 })();

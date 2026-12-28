@@ -1160,6 +1160,8 @@ body.photo-mode #hud,
 body.photo-mode #labels-layer,
 body.photo-mode #toast,
 body.photo-mode #goal-banner,
+body.photo-mode #victory-banner,
+body.photo-mode #quiz-live-banner,
 body.photo-mode #fire-panel { display: none !important; }
 .photo-ui {
   position: fixed;
@@ -1316,3 +1318,340 @@ body.photo-mode #fire-panel { display: none !important; }
 .nick-team-a { background: #ff4d5a !important; color: #fff !important; border-color: #ffd0d4 !important; }
 .nick-team-b { background: #3b82f6 !important; color: #fff !important; border-color: #cfe0ff !important; }
 .mini-pill-btn.photo { background: rgba(227, 61, 92, 0.85); color: #fff; border-color: rgba(255, 214, 224, 0.5); }
+
+/* ============================================================
+   v5.1 additions · 모바일 HUD 정리 + ☰ 메뉴 드로어 + 💬 별도 채팅창 + 대기 배너
+   ============================================================ */
+.hud-pill-compact { padding: 5px 9px; gap: 6px; font-size: 11px; border-radius: 12px; }
+.hud-pill-compact #hud-coins, .hud-pill-compact #hud-lv { white-space: nowrap; }
+
+.icon-btn.menu-btn {
+  min-width: 78px;
+  height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 800;
+  background: rgba(255, 156, 84, 0.92);
+  color: #20130a;
+  border-color: rgba(255, 240, 220, 0.5);
+}
+.chat-toggle-btn { position: relative; min-width: 44px; height: 40px; font-size: 16px; padding: 0 10px; }
+.chat-badge {
+  position: absolute;
+  top: -5px; right: -5px;
+  min-width: 17px; height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ff4d5a;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.chat-badge.hidden { display: none; }
+
+/* 마지막 대화 1줄 컴팩트 바 (탭하면 채팅창) */
+.last-chat-bar {
+  pointer-events: auto;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow: hidden;
+  gap: 4px;
+  cursor: pointer;
+}
+.lc-label { flex-shrink: 0; }
+.lc-chip { min-width: 0; flex-shrink: 1; }
+
+/* 팀 스코어보드: 조건부 표시 + 탭하면 Reset 노출 */
+.team-scoreboard.hidden { display: none; }
+.team-reset-btn { display: none; align-items: center; justify-content: center; }
+.team-scoreboard.show-reset .team-reset-btn { display: inline-flex; }
+
+/* ☰ 메뉴 드로어 */
+.hud-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  background: rgba(8, 10, 18, 0.22);
+}
+.hud-menu-backdrop.hidden { display: none; }
+.hud-menu {
+  position: fixed;
+  top: calc(60px + var(--safe-top));
+  right: 10px;
+  z-index: 22;
+  width: min(94vw, 334px);
+  max-height: calc(100vh - 88px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: rgba(18, 22, 36, 0.9);
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  padding: 12px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: popIn 0.14s ease;
+}
+.hud-menu.hidden { display: none; }
+.hud-menu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.hud-menu-title { font-size: 14px; font-weight: 800; color: #fff6e8; }
+.hud-menu-head .close-btn { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
+.hud-menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.menu-item {
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 13px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff6e8;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+.menu-item:active { transform: scale(0.96); }
+.menu-item .menu-emoji { font-size: 15px; line-height: 1; }
+.menu-zoom-row { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+/* 💬 별도 채팅창 (접이식 드로어 / 모바일 바텀시트) */
+.chat-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  background: rgba(8, 10, 18, 0.32);
+}
+.chat-backdrop.hidden { display: none; }
+.chat-panel {
+  position: fixed;
+  top: calc(60px + var(--safe-top));
+  right: 10px;
+  bottom: calc(14px + var(--safe-bottom));
+  z-index: 25;
+  width: min(92vw, 360px);
+  display: flex;
+  flex-direction: column;
+  background: rgba(18, 22, 36, 0.92);
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  overflow: hidden;
+  animation: popIn 0.14s ease;
+}
+.chat-panel.hidden { display: none; }
+.chat-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid rgba(255, 244, 224, 0.1);
+}
+.chat-panel-title { font-size: 14px; font-weight: 800; color: #fff6e8; }
+.chat-panel-head .close-btn { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
+.chat-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.chat-empty { font-size: 12px; color: var(--text-sub); text-align: center; padding: 18px 6px; }
+.chat-msg {
+  padding: 6px 9px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  word-break: break-word;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.chat-msg .chat-time { font-size: 10px; font-weight: 700; color: rgba(255, 244, 224, 0.55); margin-right: 4px; }
+.chat-msg .chat-author { font-weight: 800; }
+.chat-msg .chat-text { color: #fff8ee; }
+.chat-msg.me { background: rgba(255, 156, 84, 0.22); border-color: rgba(255, 156, 84, 0.55); }
+.chat-msg.me .chat-author { color: #ffd0a0; }
+.chat-msg.friend { background: rgba(90, 174, 242, 0.15); border-color: rgba(120, 180, 255, 0.32); }
+.chat-msg.friend .chat-author { color: #9fd0ff; }
+.chat-msg.system { background: rgba(255, 214, 102, 0.13); border-color: rgba(255, 214, 102, 0.35); }
+.chat-msg.system .chat-author { color: #ffe066; }
+.chat-msg.system .chat-text { color: #fff1c2; font-weight: 700; }
+.chat-msg.boast { background: rgba(255, 209, 102, 0.22); border-color: rgba(255, 209, 102, 0.6); }
+.chat-msg.boast .chat-author { color: #ffe066; }
+.chat-panel-form { padding: 8px; width: 100%; max-width: none; border-top: 1px solid rgba(255, 244, 224, 0.1); }
+.chat-panel-form .chat-input { height: 40px; background: rgba(255, 255, 255, 0.09); }
+.chat-panel-form .chat-send { height: 40px; }
+
+/* 다른 기기에서 접속해 대기 중 안내 배너 */
+.standby-banner {
+  position: fixed;
+  top: calc(64px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 29;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 94vw;
+  padding: 8px 10px 8px 14px;
+  border-radius: 16px;
+  background: rgba(18, 22, 36, 0.94);
+  border: 1px solid rgba(255, 196, 120, 0.55);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff6e8;
+  white-space: nowrap;
+}
+.standby-banner.hidden { display: none; }
+.standby-reconnect-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: none;
+  background: #ff9c54;
+  color: #20130a;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* 포토존 모드에서는 새 패널도 숨김 */
+body.photo-mode #chat-panel,
+body.photo-mode #chat-backdrop,
+body.photo-mode #hud-menu,
+body.photo-mode #hud-menu-backdrop,
+body.photo-mode #standby-banner { display: none !important; }
+
+@media (max-width: 768px) {
+  .hud-extra { display: none; }
+  #hud { padding: calc(8px + var(--safe-top)) 8px calc(10px + var(--safe-bottom)); }
+  .hud-pill-compact { padding: 5px 8px; font-size: 11px; gap: 5px; }
+  .icon-btn.menu-btn { min-width: 70px; height: 38px; padding: 0 10px; font-size: 12px; }
+  .chat-toggle-btn { height: 38px; min-width: 40px; padding: 0 8px; }
+  .last-chat-bar .lc-chip:not(.newest) { display: none; }
+  .last-chat-bar .lc-label { font-size: 10px; padding: 4px 7px; }
+  .last-chat-bar .lc-chip { max-width: calc(100vw - 118px); padding: 4px 9px; font-size: 11.5px; }
+  .chat-panel {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + var(--safe-bottom));
+    width: auto;
+    height: min(60vh, 460px);
+    border-radius: 20px;
+  }
+  .hud-menu { top: calc(54px + var(--safe-top)); right: 8px; width: min(94vw, 320px); max-height: calc(100vh - 70px - var(--safe-top) - var(--safe-bottom)); }
+  .action-pad { grid-template-columns: repeat(2, 54px); gap: 6px; }
+  .action-btn { width: 54px; height: 50px; border-radius: 16px; font-size: 10px; }
+  .action-btn .sub { display: none; }
+  #joystick-zone { width: 108px; height: 108px; }
+  .toast { top: calc(112px + var(--safe-top)); max-width: 92vw; white-space: normal; text-align: center; }
+  .fire-panel { top: calc(112px + var(--safe-top)); }
+}
+
+/* 채팅 입력창 모바일 텍스트 선택 허용 */
+.chat-input { user-select: text; -webkit-user-select: text; }
+
+/* ============================================================
+   v5.2 additions · 축구장 확장 · 승리 배너 · 초기화 확인 모달 ·
+   실시간 초성 대결 배너 · 랭킹 지표 개편 · KST 자동 시간대
+   ============================================================ */
+/* 팀 스코어보드 2줄 (스코어 + 경기 목표 칩) */
+.team-scoreboard { flex-direction: column; gap: 3px; border-radius: 16px; padding: 5px 8px; }
+.team-score-row { display: inline-flex; align-items: center; gap: 6px; }
+.match-target-row { display: inline-flex; align-items: center; gap: 4px; }
+.match-target-btn {
+  height: 22px; padding: 0 7px; border-radius: 999px;
+  border: 1px solid rgba(255, 244, 224, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e9e2d6; font-size: 10px; font-weight: 800; font-family: inherit; cursor: pointer;
+}
+.match-target-btn.active { background: #ffb347; color: #20130a; border-color: #ffe0a8; }
+
+/* 경기 종료 승리 배너 */
+.victory-banner {
+  position: fixed; left: 50%; top: 16%;
+  transform: translate(-50%, -50%) scale(0.7);
+  z-index: 47; min-width: min(92vw, 420px); max-width: 94vw;
+  padding: 16px 18px 14px; border-radius: 22px; text-align: center;
+  background: linear-gradient(180deg, rgba(48, 30, 10, 0.94), rgba(20, 14, 30, 0.94));
+  border: 2px solid #ffd166;
+  box-shadow: 0 0 34px rgba(255, 190, 70, 0.55), 0 14px 40px rgba(0, 0, 0, 0.55);
+  opacity: 0; transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.victory-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.victory-banner.hidden { display: none; }
+.victory-banner-main { font-size: 26px; font-weight: 900; color: #ffe066; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.5); }
+.victory-banner-sub { font-size: 15px; font-weight: 800; color: #fff8ee; margin-top: 4px; }
+.victory-next-btn {
+  margin-top: 10px; height: 40px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid rgba(255, 240, 210, 0.6);
+  background: linear-gradient(180deg, #ffd166 0%, #f59e0b 100%);
+  color: #20130a; font-size: 14px; font-weight: 900; font-family: inherit; cursor: pointer;
+}
+.victory-next-btn:active { transform: scale(0.96); }
+
+/* 초기화 확인 모달 */
+.confirm-card { max-width: 360px; }
+.confirm-btn-row { display: flex; gap: 8px; margin-top: 12px; }
+.confirm-btn-row .secondary-btn, .confirm-btn-row .primary-btn { flex: 1; margin-top: 0; height: 44px; font-size: 14px; }
+.confirm-btn-row .primary-btn { background: linear-gradient(180deg, #ff7a6b 0%, #e0453a 100%); }
+
+/* 실시간 초성 대결 배너 */
+.quiz-live-banner {
+  position: fixed; left: 50%; top: 108px;
+  transform: translateX(-50%);
+  z-index: 44; width: min(94vw, 430px);
+  padding: 10px 14px; border-radius: 18px; text-align: center;
+  background: linear-gradient(180deg, rgba(22, 34, 66, 0.94), rgba(14, 20, 40, 0.94));
+  border: 2px solid #5aaef2;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(90, 174, 242, 0.35);
+}
+.quiz-live-banner.hidden { display: none; }
+.quiz-live-banner.solved { border-color: #4ade80; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(74, 222, 128, 0.4); }
+.quiz-live-main { font-size: 18px; font-weight: 900; color: #ffe066; }
+.quiz-live-sub { font-size: 12px; font-weight: 700; color: #dbeafe; margin-top: 3px; }
+.quiz-live-actions { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
+.quiz-live-btn {
+  height: 26px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid rgba(255, 244, 224, 0.28); background: rgba(255, 255, 255, 0.1);
+  color: #fff6e8; font-size: 11px; font-weight: 800; font-family: inherit; cursor: pointer;
+}
+
+/* 랭킹 지표 개편: 캠핑·놀이 지표 강조 / 콤보는 작은 보조 지표 */
+.stat-grid.play { gap: 6px; }
+.stat-grid.play .stat-box {
+  background: linear-gradient(180deg, rgba(255, 190, 70, 0.18), rgba(255, 150, 60, 0.08));
+  border: 1px solid rgba(255, 209, 102, 0.4);
+}
+.stat-grid.play .stat-box .val { font-size: 21px; color: #ffe066; }
+.stat-combo-mini {
+  font-size: 11px; font-weight: 700; color: rgba(255, 244, 224, 0.62);
+  margin: -2px 0 8px; padding: 3px 8px;
+  border-radius: 10px; background: rgba(255, 255, 255, 0.04);
+  display: inline-block;
+}
+.stat-combo-mini .combo-note { opacity: 0.65; font-weight: 600; }
+.rank-formula { font-size: 10.5px; color: rgba(255, 244, 224, 0.62); margin-top: 8px; line-height: 1.45; }
+
+/* 사다리 박제 버튼 / 퀴즈 실시간 버튼 */
+#ladder-share-btn { margin-top: 10px; }
+#ladder-share-btn:disabled { opacity: 0.75; }
+#quiz-live-btn { margin-top: 8px; }
