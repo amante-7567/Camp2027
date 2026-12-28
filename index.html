@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v7.1 🐑</title>
-  <link rel="stylesheet" href="style.css?v=7.1" />
+  <title>우리만의 3D 캠핑장 아지트 v7.2 🐑</title>
+  <link rel="stylesheet" href="style.css?v=7.2" />
 </head>
 <body>
   <div id="scene-wrap"></div>
@@ -52,7 +52,7 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v7.1</h1>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v7.2</h1>
       <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 380종 변종 도감 · 🕹️ 미니게임 허브 3종 · 프리셋 원클릭 꾸미기</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
@@ -621,7 +621,7 @@
 
   <!-- v7.0: 🕹️ 미니게임 허브 (2D Canvas 미니게임 3종 · 실시간 Top 3 랭킹 · 내 양 캐릭터 외형 반영) -->
   <div id="arcade-modal" class="overlay hidden">
-    <div class="modal-card arcade-modal-card">
+    <div id="arcade-modal-card" class="modal-card arcade-modal-card">
       <div class="modal-head">
         <h2 id="arcade-modal-title" class="modal-title">🕹️ 미니게임 허브</h2>
         <button class="close-btn" data-close="arcade-modal" type="button">✕</button>
@@ -662,7 +662,9 @@
           <span id="arcade-stage-hud" class="arcade-stage-hud"></span>
           <button id="arcade-back-btn" class="secondary-btn arcade-back-btn" type="button">← 목록</button>
         </div>
-        <canvas id="arcade-canvas" class="arcade-canvas" width="640" height="420"></canvas>
+        <div class="arcade-canvas-wrap">
+          <canvas id="arcade-canvas" class="arcade-canvas" width="640" height="420"></canvas>
+        </div>
         <div id="arcade-help" class="arcade-help"></div>
         <div id="arcade-touch-controls" class="arcade-touch-controls">
           <button id="arcade-touch-left" class="arcade-touch-btn" type="button">◀ 좌</button>
@@ -680,10 +682,10 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=7.1"></script>
+  <script src="config.js?v=7.2"></script>
   <script src="three.min.js"></script>
-  <script src="arcade.js?v=7.1"></script>
-  <script src="app.js?v=7.1"></script>
-  <script src="multiplayer.js?v=7.1"></script>
+  <script src="arcade.js?v=7.2"></script>
+  <script src="app.js?v=7.2"></script>
+  <script src="multiplayer.js?v=7.2"></script>
 </body>
 </html>

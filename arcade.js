@@ -1,10 +1,12 @@
 /* =========================================================
- * 우리만의 3D 캠핑장 아지트 v7.0 · 🕹️ 미니게임 허브 (arcade.js)
+ * 우리만의 3D 캠핑장 아지트 v7.2 · 🕹️ 미니게임 허브 (arcade.js)
  *   - 2D Canvas 미니게임 3종: 갈매기똥 피하기 / 고라니 잡기 / 양 Run
  *   - 내 양 캐릭터(양털 색 wool · 얼굴 톤 face · 뿔/모자 hat · 안경 glasses · 목장식 neck · 표정 expr)를
  *     모든 게임에 귀엽고 선명한 2D 양으로 반영
  *   - 기록·보상·랭킹·1위 탈환 박제·칭호는 app.js 호스트(host)와 연동
  *   - 사운드는 기존 Sound 시스템(host.sfx → app.js sfx) + camp_v65_sound 음소거 토글 그대로 사용
+ *   - v7.2: 뷰 전환 시 모달 스크롤 최상단 복귀 · 플레이 중(stage-open) 한 화면 맞춤 ·
+ *           시작 3·2·1·GO! READY 카운트다운(0.3초×4=1.2초, 끝나면 자동 시작)
  * ========================================================= */
 (function () {
   "use strict";
@@ -26,6 +28,13 @@
   var drawColors = { poop: {}, elk: {}, run: {} };
   var drawCount = { poop: 0, elk: 0, run: 0 };
 
+  // ---- v7.2: 시작 READY 카운트다운 (3 · 2 · 1 · GO! · 0.3초 × 4 = 1.2초) ----
+  var CD_STEP = 0.3;
+  var CD_LABELS = ["3", "2", "1", "GO!"];
+  var CD_TOTAL = CD_STEP * CD_LABELS.length;
+  var countdownEnabled = true; // 테스트 훅(또는 디버그)으로 스킵 가능
+  var countdown = { active: false, t: 0, step: -1, label: "" };
+
   // ---- helpers ----
   function rnd() { return Math.random(); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -37,6 +46,99 @@
   function el(id) { return document.getElementById(id); }
   function text(id, t) { var e = el(id); if (e && e.textContent !== t) e.textContent = t; }
   function show(id, on) { var e = el(id); if (e) e.classList.toggle("hidden", !on); }
+
+  // =========================================================
+  // v7.2: 모달 스크롤 최상단 복귀 + stage-open 클래스 토글
+  // =========================================================
+  function scrollTargets() {
+    var list = [];
+    var ids = ["arcade-modal", "arcade-modal-card", "arcade-hub-view", "arcade-stage-view"];
+    for (var i = 0; i < ids.length; i++) { var e = el(ids[i]); if (e) list.push(e); }
+    try {
+      if (typeof document.querySelectorAll === "function") {
+        var nodes = document.querySelectorAll("#arcade-modal, .arcade-modal-card, #arcade-hub-view, #arcade-stage-view");
+        for (var k = 0; k < (nodes ? nodes.length : 0); k++) if (nodes[k]) list.push(nodes[k]);
+      }
+    } catch (err) {}
+    return list;
+  }
+  // 모든 뷰 전환(게임 시작·재시작·목록 복귀·결과 팝업 오픈/닫기·허브 열기/닫기)에서 즉시 + RAF 한 프레임 뒤 + setTimeout 0으로 scrollTop = 0
+  function resetArcadeScroll() {
+    function zero() {
+      var list = scrollTargets();
+      for (var i = 0; i < list.length; i++) { try { list[i].scrollTop = 0; } catch (err) {} }
+    }
+    zero();
+    try { if (typeof requestAnimationFrame === "function") requestAnimationFrame(function () { zero(); }); } catch (err2) {}
+    try { if (typeof setTimeout === "function") setTimeout(zero, 0); } catch (err3) {}
+    return true;
+  }
+  function setStageOpen(on) {
+    stageOpen = !!on;
+    var modal = el("arcade-modal");
+    if (modal && modal.classList) modal.classList.toggle("stage-open", !!on);
+    var body = (typeof document !== "undefined") ? document.body : null;
+    if (body && body.classList) body.classList.toggle("arcade-active", !!on);
+  }
+
+  // =========================================================
+  // v7.2: READY 카운트다운 — 캔버스 오버레이 + 자동 시작 + 사운드(음소거 존중)
+  // =========================================================
+  function stopCountdown() { countdown.active = false; countdown.t = 0; countdown.step = -1; countdown.label = ""; }
+  function resetCountdown(autoStart) {
+    if (autoStart && countdownEnabled) {
+      countdown.active = true; countdown.t = 0; countdown.step = 0; countdown.label = CD_LABELS[0];
+      sfx("countdown");
+    } else {
+      stopCountdown();
+    }
+  }
+  function updateCountdown(dt) {
+    if (!countdown.active) return;
+    countdown.t += dt;
+    if (countdown.t >= CD_TOTAL) { stopCountdown(); return; }
+    var step = Math.floor(countdown.t / CD_STEP);
+    if (step !== countdown.step) {
+      countdown.step = step;
+      countdown.label = CD_LABELS[step] || "GO!";
+      sfx(step >= CD_LABELS.length - 1 ? "go" : "countdown");
+    }
+  }
+  function drawCountdownOverlay(c) {
+    if (!c || !countdown.active) return;
+    var step = countdown.step < 0 ? 0 : Math.min(countdown.step, CD_LABELS.length - 1);
+    var label = CD_LABELS[step];
+    var frac = clamp((countdown.t - step * CD_STEP) / CD_STEP, 0, 1); // 0→1 (단계 진행률)
+    var pop = 1 - frac; // 1→0 (등장 직후가 가장 큼)
+    var isGo = (label === "GO!");
+    // 어둡게 딤 처리 — 게임 화면은 정지된 시작 상태
+    c.fillStyle = "rgba(8, 12, 26, 0.62)";
+    c.fillRect(0, 0, W, H);
+    // 중앙 카드
+    rr(c, W / 2 - 150, H / 2 - 128, 300, 256, 36);
+    c.fillStyle = "rgba(15, 23, 42, 0.88)"; c.fill();
+    c.strokeStyle = isGo ? "rgba(255, 224, 102, 0.95)" : "rgba(255, 244, 224, 0.35)";
+    c.lineWidth = 4; c.stroke();
+    // READY 캐탑션
+    c.textAlign = "center"; c.textBaseline = "middle";
+    c.font = "bold 24px sans-serif";
+    c.fillStyle = "#ffb347";
+    c.fillText("READY", W / 2, H / 2 - 86);
+    // 단계 점 4개 (3 · 2 · 1 · GO!)
+    for (var i = 0; i < CD_LABELS.length; i++) {
+      var px = W / 2 - 39 + i * 26;
+      circ(c, px, H / 2 - 50, i === step ? 8 : 5, i <= step ? (isGo ? "#ffe066" : "#ff9c54") : "rgba(255,244,224,0.25)");
+    }
+    // 큰 숫자 / GO!
+    var size = Math.round((isGo ? 84 : 108) * (1 + pop * 0.22));
+    c.font = "900 " + size + "px sans-serif";
+    c.fillStyle = isGo ? "#ffe066" : "#ffffff";
+    c.fillText(label, W / 2, H / 2 + 8);
+    // 보조 문구
+    c.font = "bold 15px sans-serif";
+    c.fillStyle = "rgba(255, 244, 224, 0.8)";
+    c.fillText(isGo ? "출발!" : "곧 시작합니다...", W / 2, H / 2 + 94);
+  }
 
   function getCanvas() {
     if (!canvas) canvas = el("arcade-canvas");
@@ -297,27 +399,33 @@
   // =========================================================
   function openHub() {
     if (!host) return;
-    activeGame = null; phase = "idle"; stageOpen = false;
-    document.body.classList.remove("arcade-active");
+    activeGame = null; phase = "idle";
+    stopCountdown();
+    setStageOpen(false);
     show("arcade-hub-view", true);
     show("arcade-stage-view", false);
     refreshHub();
     host.openModal("arcade-modal");
+    resetArcadeScroll();
   }
   function closeHub(skipModal) {
-    activeGame = null; phase = "idle"; stageOpen = false;
-    document.body.classList.remove("arcade-active");
+    activeGame = null; phase = "idle";
+    stopCountdown();
+    setStageOpen(false);
     if (poop) poop.touchDir = 0;
     if (run) { run.slideHold = false; run.slideT = 0; run.sliding = false; }
+    resetArcadeScroll();
     if (!skipModal && host) host.closeModal("arcade-modal");
   }
   function backToHub() {
-    activeGame = null; phase = "idle"; stageOpen = false;
-    document.body.classList.remove("arcade-active");
+    activeGame = null; phase = "idle";
+    stopCountdown();
+    setStageOpen(false);
     if (poop) poop.touchDir = 0;
     show("arcade-stage-view", false);
     show("arcade-hub-view", true);
     refreshHub();
+    resetArcadeScroll();
   }
   function refreshHub() {
     if (!host) return;
@@ -371,13 +479,19 @@
   // =========================================================
   // Stage / game start · finish · result popup
   // =========================================================
+  function renderActive() {
+    if (activeGame === "poop") renderPoop();
+    else if (activeGame === "elk") renderElk();
+    else if (activeGame === "run") renderRun();
+  }
+
   function startGame(gameId) {
     if (!GAME_UI[gameId] || !host) return;
     getCanvas();
-    activeGame = gameId; phase = "playing"; stageOpen = true; lastSummary = null;
+    activeGame = gameId; phase = "playing"; lastSummary = null;
     if (host.ensureAudio) { try { host.ensureAudio(); } catch (e) {} }
     sfx("click");
-    document.body.classList.add("arcade-active");
+    setStageOpen(true);
     show("arcade-hub-view", false);
     show("arcade-stage-view", true);
     show("arcade-result", false);
@@ -392,15 +506,17 @@
     if (gameId === "poop") poop = newPoopState();
     else if (gameId === "elk") elk = newElkState();
     else if (gameId === "run") run = newRunState();
+    resetCountdown(true); // v7.2: 시작 READY 카운트다운 (3 · 2 · 1 · GO! → 끝나면 자동 시작)
+    resetArcadeScroll();  // v7.2: 시작·재시작 시 모달 스크롤 최상단 복귀
     updateStageHud();
-    if (gameId === "poop") renderPoop();
-    else if (gameId === "elk") renderElk();
-    else renderRun();
+    renderActive();
+    if (countdown.active) drawCountdownOverlay(ctx);
   }
 
   function finishGame(gameId, outcome) {
     if (phase !== "playing") return null;
     phase = "over";
+    stopCountdown();
     if (poop) poop.keyLeft = poop.keyRight = false; if (poop) poop.touchDir = 0;
     if (run) { run.slideHold = false; run.sliding = false; }
     sfx("gameover");
@@ -412,6 +528,7 @@
     show("arcade-retry-btn", true);
     updateStageHud();
     refreshHub();
+    resetArcadeScroll(); // v7.2: 결과 팝업 오픈 시도 스크롤 최상단
     return summary;
   }
 
@@ -462,6 +579,7 @@
     } else if (activeGame === "run" && run) {
       t = fmtDist(run.dist) + "m · " + fmtNum(run.score) + "점" + (run.magnetT > 0 ? " · 🧲" + Math.ceil(run.magnetT) : "") + (run.rocketT > 0 ? " · 🚀" + Math.ceil(run.rocketT) : "");
     }
+    if (countdown.active) t = "READY " + (countdown.label || CD_LABELS[0]) + " · " + t; // v7.2 시작 카운트다운 표시
     text("arcade-stage-hud", t);
   }
 
@@ -744,7 +862,7 @@
     }
   }
   function elkHitAt(x, y) {
-    if (!elk || phase !== "playing" || activeGame !== "elk") return null;
+    if (!elk || phase !== "playing" || countdown.active || activeGame !== "elk") return null;
     var cell = elkCellAt(x, y);
     if (cell < 0) return null;
     var idx = -1;
@@ -954,7 +1072,7 @@
     return false;
   }
   function runJump() {
-    if (!run || activeGame !== "run" || phase !== "playing") return false;
+    if (!run || activeGame !== "run" || phase !== "playing" || countdown.active) return false;
     if (run.grounded) {
       run.vy = RUN.jumpV; run.grounded = false; run.jumps = 1; run.slideT = 0; run.sliding = false;
       run.stats.jumps++; sfx("jump"); return true;
@@ -965,7 +1083,7 @@
     return false;
   }
   function runStartSlide(src) {
-    if (!run || activeGame !== "run" || phase !== "playing") return false;
+    if (!run || activeGame !== "run" || phase !== "playing" || countdown.active) return false;
     if (src === "key") run.slideKey = true;
     else if (src === "ptr") { if (run.slidePtrId === null || run.slidePtrId === undefined) run.slidePtrId = "touch"; }
     run.slideHold = true;
@@ -1246,7 +1364,7 @@
     return { x: (e.clientX - r.left) / rw * W, y: (e.clientY - r.top) / rh * H };
   }
   function onPointerDown(e) {
-    if (!activeGame || phase !== "playing") return;
+    if (!activeGame || phase !== "playing" || countdown.active) return;
     var p = canvasPos(e);
     var pid = (e && e.pointerId !== undefined) ? e.pointerId : 1;
     if (e && e.preventDefault) { try { e.preventDefault(); } catch (err) {} }
@@ -1260,7 +1378,7 @@
     }
   }
   function onPointerMove(e) {
-    if (activeGame !== "poop" || !poop || phase !== "playing") return;
+    if (activeGame !== "poop" || !poop || phase !== "playing" || countdown.active) return;
     var pid = (e && e.pointerId !== undefined) ? e.pointerId : 1;
     if (poop.touchId === pid) { var p = canvasPos(e); poop.touchDir = p.x < W / 2 ? -1 : 1; }
   }
@@ -1270,7 +1388,7 @@
     if (activeGame === "run" && run && run.slidePtrId === pid) { run.slidePtrId = null; runSlideRelease("ptr"); }
   }
   function handleKeyDown(e) {
-    if (!activeGame || phase !== "playing" || !e) return false;
+    if (!activeGame || phase !== "playing" || countdown.active || !e) return false;
     var code = e.code;
     if (activeGame === "poop") {
       if (code === "ArrowLeft" || code === "KeyA") { if (e.preventDefault) e.preventDefault(); poop.keyLeft = true; return true; }
@@ -1297,6 +1415,14 @@
   function tick(dt) {
     if (!stageOpen || !activeGame) return;
     if (!ctx) getCanvas();
+    if (countdown.active) updateCountdown(dt);
+    if (countdown.active) {
+      // v7.2 카운트다운 중: 시간 차감·낙하·피격 없음 — 정지 화면 + READY 오버레이만
+      renderActive();
+      drawCountdownOverlay(ctx);
+      updateStageHud();
+      return;
+    }
     if (activeGame === "poop") { if (phase === "playing") updatePoop(dt); renderPoop(); }
     else if (activeGame === "elk") { if (phase === "playing") updateElk(dt); renderElk(); }
     else if (activeGame === "run") { if (phase === "playing") updateRun(dt); renderRun(); }
@@ -1350,12 +1476,17 @@
         return { clientX: r.left + x / W * r.width, clientY: r.top + y / H * r.height };
       },
       clearRunObstacles: function () { if (run) run.obstacles.length = 0; },
-      clearRunItems: function () { if (run) run.items.length = 0; }
+      clearRunItems: function () { if (run) run.items.length = 0; },
+      // ---- v7.2: READY 카운트다운 · 스크롤 리셋 테스트 훅 ----
+      countdownState: function () { return { active: countdown.active, t: countdown.t, label: countdown.label, step: countdown.step, enabled: countdownEnabled, total: CD_TOTAL, stepDur: CD_STEP, labels: CD_LABELS.slice() }; },
+      setCountdownEnabled: function (on) { countdownEnabled = !!on; if (!on) stopCountdown(); },
+      skipCountdown: function () { stopCountdown(); },
+      resetScroll: resetArcadeScroll
     };
   }
 
   window.Arcade = {
-    VERSION: "7.1",
+    VERSION: "7.2",
     GAMES: GAME_IDS,
     GAME_UI: GAME_UI,
     init: init,
@@ -1369,6 +1500,12 @@
     getActiveGame: function () { return activeGame; },
     getPhase: function () { return phase; },
     getLastSummary: function () { return lastSummary; },
+    // v7.2: READY 카운트다운 · 스크롤 헬퍼
+    isCountdown: function () { return countdown.active; },
+    getCountdown: function () { return { active: countdown.active, t: countdown.t, label: countdown.label, step: countdown.step, total: CD_TOTAL }; },
+    resetScroll: resetArcadeScroll,
+    COUNTDOWN_TOTAL: CD_TOTAL,
+    COUNTDOWN_STEP: CD_STEP,
     handleKeyDown: handleKeyDown,
     handleKeyUp: handleKeyUp,
     tick: tick,

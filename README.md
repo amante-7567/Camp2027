@@ -1,7 +1,15 @@
-# 우리만의 3D 캠핑장 아지트 v7.1 🐑
+# 우리만의 3D 캠핑장 아지트 v7.2 🐑
 
 친구 5명이 함께 즐기는 실시간 3D WebGL 캠핑장 아지트입니다. (Supabase 실시간 연동 · 5인 입장 코드 `camp2027`)
 
+
+---
+
+## 🆕 v7.2에서 바뀐 것 (v7.1 기능 전부 유지 + 미니게임 허브 시작 UX 개선)
+- **모달 스크롤 자동 최상단 복귀**: `▶ 게임 시작` · `🔄 다시 도전` 재시작 · `← 목록`/`🕹️ 목록으로` 복귀 · 결과 팝업 오픈/닫기 · 허브 열기/닫기 등 모든 뷰 전환에서 `#arcade-modal` · `.arcade-modal-card` · `#arcade-stage-view`의 `scrollTop = 0`을 즉시 + `requestAnimationFrame` 한 프레임 뒤 + `setTimeout 0`으로 실행 → 스크롤이 밑에 남아 게임 화면이 잘리던 현상 제거.
+- **한 화면 맞춤 레이아웃(`stage-open`)**: 플레이 중에는 `#arcade-modal`에 `stage-open` 클래스가 붙어 `.arcade-modal-card`가 `max-height: 92dvh`(폴백 `92vh`) `flex-direction: column`의 스크롤 없는 스테이지로 바뀌고, 모바일 세로 화면에서도 헤더(제목·HUD·목록 버튼) + 2D Canvas + 도움말 + 터치 컨트롤 버튼이 한 화면 안에 모두 들어옵니다. `#arcade-hub-view`(3개 카드 목록)는 기존처럼 자연스럽게 스크롤됩니다.
+- **시작 `READY` 카운트다운**: 3개 미니게임 모두 시작·재시작 직후 캔버스 위에 `READY` + `3 · 2 · 1 · GO!`(0.3초 × 4 = 1.2초)가 표시되고, 카운트다운 동안은 시간 차감·낙하·피격이 없습니다. 화면 클릭/터치/키 입력 없이도 끝나면 자동으로 본 플레이가 시작되며 단계마다 효과음(삑/띠링, 기존 Web Audio `Sound` + `camp_v65_sound` 음소거 존중)이 납니다.
+- `campsite-web-v7.2/` 폴더(11개 파일, **DB 추가 SQL 없음**) · 배포용 **`campsite-3d-v7.2.zip`** · 캐시버스터 **`?v=7.2`**.
 
 ---
 
@@ -296,10 +304,10 @@
 ---
 
 ## 🚀 GitHub Pages 덮어쓰기 업데이트 방법 (DB 데이터 그대로 유지)
-1. `campsite-3d-v7.1.zip` 압축을 풀면 나오는 파일들(`index.html`, `style.css`, `arcade.js`, `app.js`, `multiplayer.js`, `config.js`, `three.min.js`, `schema.sql`, `README.md`, `SETUP_SUPABASE.md`, `ROADMAP.md` — 총 11개)을
+1. `campsite-3d-v7.2.zip` 압축을 풀면 나오는 파일들(`index.html`, `style.css`, `arcade.js`, `app.js`, `multiplayer.js`, `config.js`, `three.min.js`, `schema.sql`, `README.md`, `SETUP_SUPABASE.md`, `ROADMAP.md` — 총 11개)을
    기존 GitHub Pages 저장소(루트 또는 기존 `index.html`이 있던 폴더)에 **그대로 덮어쓰기** → Commit.
 2. `config.js`의 Supabase 주소·anon 키·`ROOM_CODE: "camp2027"`은 **그대로 유지**되어 있어 기존 방(`camp-camp2027`)과 DB 데이터에 바로 연결됩니다.
-3. `index.html`이 `style.css?v=7.1`, `arcade.js?v=7.1`, `app.js?v=7.1`, `multiplayer.js?v=7.1`, `config.js?v=7.1`로 불러오므로 브라우저 캐시 때문에 옛 파일이 섞이는 문제가 줄어듭니다. (그래도 옛 화면이 보이면 새로고침 1~2회)
+3. `index.html`이 `style.css?v=7.2`, `arcade.js?v=7.2`, `app.js?v=7.2`, `multiplayer.js?v=7.2`, `config.js?v=7.2`로 불러오므로 브라우저 캐시 때문에 옛 파일이 섞이는 문제가 줄어듭니다. (그래도 옛 화면이 보이면 새로고침 1~2회)
 4. 배포 후 1~2분 뒤 접속 → 입장 코드 `camp2027` 입력 → 같은 닉네임이면 폰/PC 어디서든 기존 코인·XP·텐트 레벨·도감·양 프로필이 자동 복원됩니다. (예전 랜덤 ID 행은 랭킹에서 닉네임 중복 제거로 정리됩니다)
 
 ## 🗄️ DB 추가 SQL 필요 여부 — **필요 없음!**
@@ -325,12 +333,12 @@
 | 파일 | 설명 |
 |---|---|
 | `index.html` | 화면 구조(HUD · ☰ 메뉴 드로어 · 💬 채팅창 · 모달 · 프리셋 커스터마이저 · 포토존 · 도감 · 내기 · 스코어보드 · 대기 배너) |
-| `style.css` | 스타일 (v7.0: 미니게임 허브 모달·캔버스·결과 팝업, 텐트 플로팅 버튼·상점 카드·알림 점 + v6.5/v6.0/v5.1 UI) |
-| `arcade.js` | **v7.0 신규** — 🕹️ 미니게임 허브 3종(갈매기똥 피하기·고라니 잡기·양 Run) 2D Canvas 게임·입력·허브 UI 렌더링 (기록·보상·랭킹은 app.js 호스트와 연동) |
+| `style.css` | 스타일 (v7.2: `stage-open` 한 화면 맞춤·92dvh 레이아웃 + v7.0 미니게임 허브 모달·캔버스·결과 팝업, 텐트 플로팅 버튼·상점 카드·알림 점 + v6.5/v6.0/v5.1 UI) |
+| `arcade.js` | **v7.0 신규**(v7.2 시작 UX 개선) — 🕹️ 미니게임 허브 3종(갈매기똥 피하기·고라니 잡기·양 Run) 2D Canvas 게임·입력·허브 UI 렌더링 + READY 카운트다운·스크롤 최상단 복귀 (기록·보상·랭킹은 app.js 호스트와 연동) |
 | `app.js` | 3D 씬·동글 양 빌더·텐트/마당·장작/낚시·멍/내기·포토존·축구·메뉴/채팅·게임 루프 + v7.0 미니게임 허브 기록·보상·랭킹·칭호·1위 탈환 박제·텐트 레벨업 로직 + v7.1 3D 미니게임 허브 부스(네온·클릭·근접 컨텍스트) |
 | `multiplayer.js` | Supabase Realtime(닉네임 기반 player_id·세션 중복 정리·서버 복원·오프라인 친구 텐트·위치·팀·골·채팅·게시판·랭킹) |
 | `config.js` | Supabase URL / anon key / ROOM_CODE |
 | `three.min.js` | Three.js r128 |
 | `schema.sql` | (참고용) Supabase 테이블 정의 — v5.1 추가 SQL 불필요 |
 | `SETUP_SUPABASE.md` | Supabase 무료 연결 가이드 |
-| `ROADMAP.md` | v7.0/v6.5/v6.0/v5.2/v5.1/v5 완료 목록 · 백로그 |
+| `ROADMAP.md` | v7.2/v7.1/v7.0/v6.5/v6.0/v5.2/v5.1/v5 완료 목록 · 백로그 |

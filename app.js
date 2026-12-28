@@ -62,7 +62,9 @@
   let audioCtx = null;
   const soundStats = { ctxCreated: 0, chop: 0, bite: 0, fanfare: 0, kick: 0, goal: 0, firework: 0, click: 0, coin: 0, lastChopFreq: 0, tones: 0,
     // v7.0: 미니게임 허브 효과음 (회피/아이템/방패/뿅망치/감점/점프/슬라이드/파워업/종료/신기록)
-    dodge: 0, item: 0, shield: 0, hammer: 0, penalty: 0, jump: 0, slide: 0, powerup: 0, gameover: 0, newrecord: 0 };
+    dodge: 0, item: 0, shield: 0, hammer: 0, penalty: 0, jump: 0, slide: 0, powerup: 0, gameover: 0, newrecord: 0,
+    // v7.2: 시작 카운트다운 효과음 (3·2·1 삑 / GO!)
+    countdown: 0, go: 0 };
   function getAudioCtor() {
     try { return (typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext)) || null; } catch (e) { return null; }
   }
@@ -164,6 +166,12 @@
         [523.25, 415.3, 329.6, 261.6].forEach(function (f, i) { playTone(f, i * 0.1, 0.16, "triangle", 0.22); }); // 종료: 내려가는 4음
       } else if (name === "newrecord") {
         [783.99, 987.77, 1174.66, 1567.98].forEach(function (f, i) { playTone(f, i * 0.075, 0.16, "triangle", 0.24); }); // 신기록: 팡파레
+      // ---- v7.2: 시작 카운트다운 효과음 ----
+      } else if (name === "countdown") {
+        playTone(660, 0, 0.08, "square", 0.18);               // 3·2·1: 삑
+      } else if (name === "go") {
+        playTone(880, 0, 0.09, "square", 0.2);                // GO!: 띠링
+        playTone(1320, 0.07, 0.16, "triangle", 0.22);
       }
     } catch (e) {}
     return true;
