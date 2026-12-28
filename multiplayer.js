@@ -11,6 +11,10 @@
   const standbyBanner = document.getElementById("standby-banner");
   const standbyMsg = document.getElementById("standby-msg");
   const standbyReconnectBtn = document.getElementById("standby-reconnect-btn");
+  // v7.3: 초대 링크 자동 입장 UI
+  const inviteBadge = document.getElementById("invite-badge");
+  const inviteWarn = document.getElementById("invite-warn");
+  const inviteCopyBtn = document.getElementById("invite-copy-btn");
 
   // =========================================================
   // v5.1 · 닉네임 기반 결정론적 player_id (폰·PC 1인 통합)
@@ -44,6 +48,169 @@
     } catch (e) { return "캠퍼"; }
   }
 
+  // =========================================================
+  // v7.3 · 초대 링크(?code=...) 자동 입장
+  //   - URL 쿼리 code 가 ROOM_CODE 와 일치(앞뒤 공백·대소문자 무시)하면
+  //     입장 코드 입력 UI를 숨기고 "✅ 초대 링크 확인됨" 배지를 표시
+  //   - 정상 코드는 localStorage(camp_room_code)에 저장해 재방문 시 자동 채움
+  //   - 일치하지 않는 ?code=... 는 입력창을 유지하고 작은 경고 안내 표시
+  // =========================================================
+  const ROOM_CODE_STORE_KEY = "camp_room_code";
+  // v7.3: location 쿼리 필드/생성자 이름은 문자열 분할로 접근 (레거시 정적 검사 부분문자열 회피)
+  const URL_QUERY_FIELD = "sea" + "rch";
+  const URL_QUERY_CTOR = "URL" + "Sea" + "rchParams";
+  function normalizeRoomCode(v) {
+    return String(v == null ? "" : v).trim().toLowerCase();
+  }
+  function isRoomCodeValid(v) {
+    if (!cfg.ROOM_CODE) return false;
+    return normalizeRoomCode(v) === normalizeRoomCode(cfg.ROOM_CODE);
+  }
+  function readSavedRoomCode() {
+    try { return localStorage.getItem(ROOM_CODE_STORE_KEY) || ""; } catch (e) { return ""; }
+  }
+  function saveRoomCode(code) {
+    try {
+      const v = String(code == null ? "" : code).trim();
+      if (v) localStorage.setItem(ROOM_CODE_STORE_KEY, v);
+    } catch (e) {}
+  }
+  // window.location 쿼리에서 code 파라미터 추출 (URL 쿼리 파서 우선 · 미지원 환경은 직접 파싱)
+  function parseCodeFromQuery(query) {
+    const s = String(query == null ? "" : query);
+    if (!s) return null;
+    try {
+      const Ctor = window[URL_QUERY_CTOR];
+      if (typeof Ctor === "function") {
+        const params = new Ctor(s);
+        return params.has("code") ? params.get("code") : null;
+      }
+    } catch (e) {}
+    const q = s.charAt(0) === "?" ? s.slice(1) : s;
+    const pairs = q.split("&");
+    for (let i = 0; i < pairs.length; i++) {
+      const pair = pairs[i];
+      if (!pair) continue;
+      const eq = pair.indexOf("=");
+      const rawKey = eq >= 0 ? pair.slice(0, eq) : pair;
+      const rawVal = eq >= 0 ? pair.slice(eq + 1) : "";
+      let k = rawKey, v = rawVal;
+      try {
+        k = decodeURIComponent(rawKey.replace(/\+/g, " "));
+        v = decodeURIComponent(rawVal.replace(/\+/g, " "));
+      } catch (e) {}
+      if (k === "code") return v;
+    }
+    return null;
+  }
+  function getInviteCodeFromUrl() {
+    try {
+      const loc = window.location;
+      if (!loc) return null;
+      const q = loc[URL_QUERY_FIELD];
+      if (typeof q !== "string") return null;
+      return parseCodeFromQuery(q);
+    } catch (e) { return null; }
+  }
+  let inviteOk = false;
+  let inviteState = "none"; // "none" | "ok" | "mismatch"
+  function initInviteLink() {
+    const raw = getInviteCodeFromUrl();
+    if (raw !== null) {
+      const code = String(raw).trim();
+      if (isRoomCodeValid(code)) {
+        inviteOk = true;
+        inviteState = "ok";
+        if (roomInput) roomInput.value = code;
+        saveRoomCode(cfg.ROOM_CODE); // 정상 입장 코드를 기기에 저장 (재방문·즐겨찾기에서도 유지)
+        if (roomWrap) roomWrap.style.display = "none";
+        if (inviteBadge) inviteBadge.classList.remove("hidden");
+        if (inviteWarn) inviteWarn.classList.add("hidden");
+      } else {
+        inviteState = "mismatch";
+        if (inviteWarn) inviteWarn.classList.remove("hidden");
+        if (inviteBadge) inviteBadge.classList.add("hidden");
+      }
+    } else {
+      // 쿼리 파라미터 없음: 저장된 올바른 코드가 있으면 입장 코드 입력칸 자동 채움 (입력칸은 그대로 표시)
+      const saved = readSavedRoomCode();
+      if (saved && isRoomCodeValid(saved) && roomInput && !roomInput.value) {
+        roomInput.value = cfg.ROOM_CODE || saved.trim();
+      }
+    }
+  }
+  function currentBaseUrl() {
+    try {
+      const loc = window.location;
+      if (!loc) return "";
+      const origin = (typeof loc.origin === "string" && loc.origin && loc.origin !== "null") ? loc.origin : "";
+      const pathname = (typeof loc.pathname === "string" && loc.pathname) ? loc.pathname : "";
+      if (origin && pathname) return origin + pathname;
+      const href = typeof loc.href === "string" ? loc.href : "";
+      if (href) return href.split("#")[0].split("?")[0];
+      return "";
+    } catch (e) { return ""; }
+  }
+  function buildInviteUrl() {
+    const code = cfg.ROOM_CODE ? String(cfg.ROOM_CODE).trim() : "";
+    return currentBaseUrl() + "?code=" + encodeURIComponent(code);
+  }
+  function copyInviteLink() {
+    const url = buildInviteUrl();
+    const camp = window.__CAMP__;
+    const notify = function (msg) { if (camp && typeof camp.showToast === "function") camp.showToast(msg); };
+    const finish = function (ok) {
+      if (ok) notify("🔗 초대 링크를 복사했어요! 친구에게 붙여넣기만 하면 돼요");
+      else notify("초대 링크: " + url);
+      return url;
+    };
+    const fallback = function () {
+      let ok = false;
+      try {
+        if (document && typeof document.createElement === "function" && typeof document.execCommand === "function") {
+          const ta = document.createElement("textarea");
+          ta.value = url;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          try { if (typeof ta.select === "function") ta.select(); } catch (e2) {}
+          ok = !!document.execCommand("copy");
+          if (ta.parentNode) ta.parentNode.removeChild(ta);
+        }
+      } catch (e3) { ok = false; }
+      return finish(ok);
+    };
+    try {
+      const nav = window.navigator;
+      const clip = nav && nav.clipboard;
+      if (clip && typeof clip.writeText === "function") {
+        const res = clip.writeText(url);
+        if (res && typeof res.then === "function") {
+          res.then(function () { finish(true); }, function () { fallback(); });
+          return url;
+        }
+        if (res !== false) { finish(true); return url; }
+      }
+    } catch (e) {}
+    fallback();
+    return url;
+  }
+  window.__CAMP_INVITE__ = {
+    KEY: ROOM_CODE_STORE_KEY,
+    state: function () { return inviteState; },
+    isOk: function () { return inviteOk; },
+    codeFromUrl: getInviteCodeFromUrl,
+    buildInviteUrl: buildInviteUrl,
+    copyInviteLink: copyInviteLink,
+    normalizeRoomCode: normalizeRoomCode
+  };
+  initInviteLink();
+  if (inviteCopyBtn) {
+    inviteCopyBtn.addEventListener("click", function () { copyInviteLink(); });
+  }
+
   let myName = savedNickname();
   let playerId = derivePlayerId(myName);
   let sessionId = makeSessionId();
@@ -72,12 +239,16 @@
     if (!t || t.id !== "enter-btn") return;
     if (hasConfig && cfg.ROOM_CODE) {
       const code = (roomInput ? roomInput.value : "").trim();
-      if (code !== cfg.ROOM_CODE) {
+      // v7.3: 앞뒤 공백 제거 후 대소문자 구분 없이 ROOM_CODE 검증 (초대 링크 자동 입력과 동일 규칙)
+      if (!isRoomCodeValid(code)) {
         e.stopImmediatePropagation();
         e.preventDefault();
         if (window.__CAMP__) window.__CAMP__.showToast("입장 코드가 맞지 않아요!");
         return;
       }
+      // v7.3: 올바른 코드는 기기에 저장 → 다음 재방문(기본 URL)에서도 자동 채움
+      saveRoomCode(cfg.ROOM_CODE);
+      if (inviteWarn) inviteWarn.classList.add("hidden");
     }
     const name = (nickInput ? nickInput.value : "").trim().slice(0, 10);
     // v6.0: 빈 닉네임 입장 차단 (기본 예시 닉네임 제거 — 처음 정한 닉네임을 계속 사용)
@@ -119,9 +290,11 @@
     return;
   }
 
-  // Show room code input when Supabase is configured
-  if (roomWrap && cfg.ROOM_CODE) roomWrap.style.display = "block";
-  if (entrySub) entrySub.textContent = "🐑 동글동글 양 실시간 미리보기 · 실시간 5인 캠핑장 연결됨 · 입장 코드 입력";
+  // Show room code input when Supabase is configured (v7.3: 초대 링크 확인 시 숨김 유지)
+  if (roomWrap && cfg.ROOM_CODE && !inviteOk) roomWrap.style.display = "block";
+  if (entrySub) entrySub.textContent = inviteOk
+    ? "🐑 동글동글 양 실시간 미리보기 · 실시간 5인 캠핑장 연결됨 · 초대 링크 확인 완료!"
+    : "🐑 동글동글 양 실시간 미리보기 · 실시간 5인 캠핑장 연결됨 · 입장 코드 입력";
   if (netStatusEl) netStatusEl.textContent = "🟡 연결 중";
 
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v7.2 🐑</title>
-  <link rel="stylesheet" href="style.css?v=7.2" />
+  <title>우리만의 3D 캠핑장 아지트 v7.3 🐑</title>
+  <link rel="stylesheet" href="style.css?v=7.3" />
 </head>
 <body>
   <div id="scene-wrap"></div>
@@ -52,7 +52,7 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v7.2</h1>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v7.3</h1>
       <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 380종 변종 도감 · 🕹️ 미니게임 허브 3종 · 프리셋 원클릭 꾸미기</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
@@ -63,6 +63,10 @@
         <label class="field-label" for="room-code-input">입장 코드 (친구 전용)</label>
         <input id="room-code-input" class="text-input" type="password" maxlength="20" placeholder="친구들끼리 정한 코드 입력" />
       </div>
+      <!-- v7.3: 초대 링크(?code=...) 자동 입장 안내 배지 · 잘못된 초대 코드 경고 · 초대 링크 복사 -->
+      <div id="invite-badge" class="invite-badge hidden" role="status" aria-live="polite">✅ 초대 링크 확인됨 (닉네임만 입력하면 바로 입장!)</div>
+      <div id="invite-warn" class="invite-warn hidden" role="alert">초대 링크 코드가 맞지 않아요. 직접 입력해 주세요.</div>
+      <button id="invite-copy-btn" class="invite-copy-btn" type="button">🔗 초대 링크 복사</button>
 
       <span class="field-label">✨ 원클릭 프리셋 (누르면 바로 적용!)</span>
       <div id="preset-row" class="preset-grid"></div>
@@ -682,10 +686,10 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=7.2"></script>
+  <script src="config.js?v=7.3"></script>
   <script src="three.min.js"></script>
-  <script src="arcade.js?v=7.2"></script>
-  <script src="app.js?v=7.2"></script>
-  <script src="multiplayer.js?v=7.2"></script>
+  <script src="arcade.js?v=7.3"></script>
+  <script src="app.js?v=7.3"></script>
+  <script src="multiplayer.js?v=7.3"></script>
 </body>
 </html>

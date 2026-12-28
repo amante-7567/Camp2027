@@ -2164,3 +2164,42 @@ body.arcade-active .arcade-touch-controls { display: grid; }
     max-height: 100%;
   }
 }
+
+/* =========================================================
+   v7.3: 초대 링크(?code=...) 자동 입장 배지 · 경고 · 링크 복사 버튼
+   ========================================================= */
+.invite-badge {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 10px 0 2px; padding: 9px 12px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(134, 239, 172, 0.65);
+  background: linear-gradient(180deg, rgba(34, 68, 46, 0.72), rgba(20, 46, 30, 0.72));
+  color: #dcfce7;
+  font-size: 12.5px; font-weight: 800; letter-spacing: -0.1px;
+  line-height: 1.35;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  animation: popIn 0.16s ease;
+}
+.invite-badge.hidden { display: none; }
+.invite-warn {
+  margin: 8px 0 2px; padding: 8px 11px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(253, 186, 116, 0.75);
+  background: rgba(120, 53, 15, 0.32);
+  color: #ffd7a8;
+  font-size: 11.5px; font-weight: 700; line-height: 1.35;
+}
+.invite-warn.hidden { display: none; }
+.invite-copy-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  margin: 8px 0 2px; padding: 7px 12px;
+  min-height: 34px; border-radius: 12px;
+  border: 1px solid rgba(255, 244, 224, 0.24);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 246, 232, 0.9);
+  font-size: 11.5px; font-weight: 800; font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.invite-copy-btn:hover { background: rgba(255, 255, 255, 0.13); }
+.invite-copy-btn:active { transform: scale(0.97); }
