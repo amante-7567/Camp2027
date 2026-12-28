@@ -3,19 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v4 🐑</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <title>우리만의 3D 캠핑장 아지트 v5 🐑</title>
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <div id="scene-wrap"></div>
   <div id="labels-layer"></div>
   <div id="toast" class="toast"></div>
 
-  <!-- Entry / Sheep Customizer -->
+  <!-- GOAL! Banner -->
+  <div id="goal-banner" class="goal-banner hidden">
+    <div id="goal-banner-main" class="goal-banner-main">GOAL!</div>
+    <div id="goal-banner-sub" class="goal-banner-sub"></div>
+  </div>
+
+  <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v4</h1>
-      <p class="entry-sub" id="entry-sub">양 캐릭터 실시간 미리보기 · 5인 실시간 지원 · 텐트 무한 레벨업</p>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v5</h1>
+      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 프리셋 원클릭 꾸미기</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
       <input id="nick-input" class="text-input" type="text" maxlength="10" placeholder="예: 준범" />
@@ -25,26 +31,32 @@
         <input id="room-code-input" class="text-input" type="password" maxlength="20" placeholder="친구들끼리 정한 코드 입력" />
       </div>
 
-      <span class="field-label">양털 색 (8종)</span>
-      <div class="swatch-row eight" id="wool-row"></div>
+      <span class="field-label">✨ 원클릭 프리셋 (누르면 바로 적용!)</span>
+      <div id="preset-row" class="preset-grid"></div>
 
-      <span class="field-label">얼굴 톤 (4종)</span>
-      <div class="swatch-row four" id="facetone-row"></div>
+      <button id="detail-toggle-btn" class="toggle-btn" type="button" aria-expanded="false">⚙️ 세부 꾸미기</button>
+      <div id="detail-panel" class="detail-panel hidden">
+        <span class="field-label">양털 색 (8종)</span>
+        <div class="swatch-row eight" id="wool-row"></div>
 
-      <span class="field-label">뿔 / 모자 (8종)</span>
-      <div class="chip-row" id="hornhat-row"></div>
+        <span class="field-label">얼굴 톤 (4종)</span>
+        <div class="swatch-row four" id="facetone-row"></div>
 
-      <span class="field-label">안경 / 선글라스 (5종)</span>
-      <div class="chip-row" id="glasses-row"></div>
+        <span class="field-label">뿔 / 모자 (8종)</span>
+        <div class="chip-row" id="hornhat-row"></div>
 
-      <span class="field-label">목 장식 (7종)</span>
-      <div class="chip-row" id="neck-row"></div>
+        <span class="field-label">안경 / 선글라스 (5종)</span>
+        <div class="chip-row" id="glasses-row"></div>
 
-      <span class="field-label">표정 (5종)</span>
-      <div class="chip-row" id="face-row"></div>
+        <span class="field-label">목 장식 (7종)</span>
+        <div class="chip-row" id="neck-row"></div>
 
-      <span class="field-label">포인트 색 (모자·스카프·텐트 색)</span>
-      <div class="swatch-row" id="accent-row"></div>
+        <span class="field-label">표정 (5종)</span>
+        <div class="chip-row" id="face-row"></div>
+
+        <span class="field-label">포인트 색 (모자·스카프·텐트 색)</span>
+        <div class="swatch-row" id="accent-row"></div>
+      </div>
 
       <button id="enter-btn" class="primary-btn" type="button">캠핑장 입장하기</button>
     </div>
@@ -57,81 +69,102 @@
         <h2 class="modal-title">📋 캠핑장 게시판</h2>
         <button class="close-btn" data-close="board-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">친구들에게 한마디나 오늘의 기록을 남겨 보세요. (실시간 모드에서는 친구들과 함께 보여요!)</p>
-      <textarea id="note-input" class="text-area" maxlength="120" placeholder="예: 오늘 낚시 84cm 대어 잡았다! 토요일 밤 불멍할 사람?"></textarea>
+      <p class="modal-sub">친구들에게 한마디나 오늘의 기록을 남겨 보세요. (희귀 어종을 낚으면 자랑하기로도 자동 공유돼요!)</p>
+      <textarea id="note-input" class="text-area" maxlength="120" placeholder="예: 황금 장화 낚았다!! 다들 부러워해 🥾"></textarea>
       <button id="post-note-btn" class="primary-btn" type="button">쪽지 붙이기</button>
       <div id="note-list" class="note-list"></div>
     </div>
   </div>
 
-  <!-- Woodchopping Mini-game Modal -->
+  <!-- Woodchopping 10s Rhythm Game Modal (v5 리뉴얼) -->
   <div id="chop-modal" class="overlay hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">🪓 장작 패기</h2>
+        <h2 class="modal-title">🪓 장작 패기 (10초 도전)</h2>
         <button class="close-btn" data-close="chop-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">움직이는 막대가 초록/노랑 구간에 왔을 때 <strong>내리치기</strong>를 눌러 주세요! 연속 성공 시 보너스 코인이 붙어요.</p>
+      <p class="modal-sub">10초 동안 <strong>← / → 를 번갈아</strong> 눌러 통나무를 쪼개세요! (PC: ←/→ 또는 A/D)</p>
       <div class="stat-grid">
-        <div class="stat-box"><div class="lbl">보유 장작</div><div class="val" id="chop-logs">0</div></div>
-        <div class="stat-box"><div class="lbl">연속 콤보</div><div class="val" id="chop-combo">0</div></div>
+        <div class="stat-box"><div class="lbl">남은 시간</div><div class="val" id="chop-time">10.0</div></div>
+        <div class="stat-box"><div class="lbl">쪼갠 통나무</div><div class="val" id="chop-splits">0</div></div>
+        <div class="stat-box"><div class="lbl">최고 기록</div><div class="val" id="chop-best">0</div></div>
+      </div>
+      <div class="stat-grid two">
+        <div class="stat-box"><div class="lbl">보유 장작</div><div class="val" id="chop-coins-logs">0</div></div>
         <div class="stat-box"><div class="lbl">코인</div><div class="val" id="chop-coins">0</div></div>
       </div>
-      <div class="gauge-bar">
-        <div class="gauge-zone" id="chop-zone"></div>
-        <div class="gauge-perfect" id="chop-perfect"></div>
-        <div class="gauge-marker" id="chop-marker"></div>
+      <div class="chop-combo-wrap">
+        <span class="chop-combo-lbl">콤보 <strong id="chop-combo">0</strong></span>
+        <div class="gauge-bar chop-gauge"><div class="gauge-fill" id="chop-combo-fill"></div></div>
       </div>
-      <div id="chop-result" style="text-align:center; font-size:14px; font-weight:700; min-height:22px; color:#ffd699;">준비되면 눌러 보세요!</div>
-      <button id="chop-hit-btn" class="primary-btn" type="button">🪓 내리치기!</button>
+      <div class="chop-stage">
+        <div class="chop-log-visual" id="chop-log-visual">🪵</div>
+        <div class="chop-hint" id="chop-hint">시작 버튼을 누르면 10초 도전이 시작돼요!</div>
+      </div>
+      <div class="chop-btn-row">
+        <button id="chop-btn-left" class="chop-dir-btn" type="button">◀</button>
+        <button id="chop-btn-right" class="chop-dir-btn" type="button">▶</button>
+      </div>
+      <div id="chop-result" class="mini-result">준비되면 시작 버튼을 눌러 주세요!</div>
+      <button id="chop-start-btn" class="primary-btn" type="button">🪓 장작 패기 시작!</button>
     </div>
   </div>
 
-  <!-- Pond Fishing Mini-game Modal -->
+  <!-- Pond Fishing + Codex Modal (v5) -->
   <div id="fish-modal" class="overlay hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">🎣 연못 낚시</h2>
+        <h2 class="modal-title">🎣 연못 낚시 · 도감</h2>
         <button class="close-btn" data-close="fish-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">찌를 던지고 <strong>입질(!!)</strong>이 왔을 때 바로 챔질하세요! 최대 크기 기록으로 친구들과 경쟁할 수 있어요.</p>
+      <p class="modal-sub">찌를 던지고 <strong>입질(!!)</strong>이 왔을 때 챔질하세요! 희귀 이상(0.5% 전설 포함)을 낚으면 <strong>자랑하기</strong>로 공유할 수 있어요.</p>
       <div class="stat-grid">
         <div class="stat-box"><div class="lbl">잡은 수</div><div class="val" id="fish-count">0</div></div>
         <div class="stat-box"><div class="lbl">최대 크기</div><div class="val" id="fish-best">0cm</div></div>
-        <div class="stat-box"><div class="lbl">코인</div><div class="val" id="fish-coins">0</div></div>
+        <div class="stat-box"><div class="lbl">도감</div><div class="val" id="fish-dex-count">0 / 16</div></div>
       </div>
       <div class="fish-stage">
         <div class="fish-icon" id="fish-icon">🌊</div>
         <div class="fish-msg" id="fish-msg">찌를 던져 볼까요?</div>
       </div>
-      <button id="fish-action-btn" class="primary-btn mint" type="button">🎣 찌 던지기</button>
+      <div id="fish-result-card" class="fish-result-card hidden">
+        <div class="fish-card-top">
+          <span id="fish-card-grade" class="grade-badge">일반</span>
+          <span id="fish-card-new" class="new-badge hidden">NEW!</span>
+        </div>
+        <div class="fish-card-main">
+          <div id="fish-card-icon" class="fish-card-icon">🐟</div>
+          <div class="fish-card-info">
+            <div id="fish-card-name" class="fish-card-name">피라미</div>
+            <div id="fish-card-size" class="fish-card-size">12cm</div>
+          </div>
+        </div>
+        <div id="fish-card-desc" class="fish-card-desc">설명</div>
+      </div>
+      <div class="fish-btn-row">
+        <button id="fish-action-btn" class="primary-btn mint" type="button">🎣 찌 던지기</button>
+        <button id="fish-open-dex-btn" class="secondary-btn" type="button">📖 도감</button>
+      </div>
+      <button id="fish-boast-btn" class="primary-btn boast hidden" type="button">📣 자랑하기 (채팅 + 게시판 공유)</button>
     </div>
   </div>
 
-  <!-- Archery Mini-game Modal -->
-  <div id="archery-modal" class="overlay hidden">
+  <!-- Codex Modal -->
+  <div id="codex-modal" class="overlay hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">🎯 양궁장</h2>
-        <button class="close-btn" data-close="archery-modal" type="button">✕</button>
+        <h2 class="modal-title">📖 물고기 · 쓰레기 도감</h2>
+        <button class="close-btn" data-close="codex-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">움직이는 조준점이 <strong>골드 중앙</strong>에 왔을 때 <strong>발사</strong>! 한 판에 화살 5발, 중앙 명중 보너스 코인이 붙어요.</p>
-      <div class="stat-grid">
-        <div class="stat-box"><div class="lbl">이번 판 점수</div><div class="val" id="arch-round">0</div></div>
-        <div class="stat-box"><div class="lbl">남은 화살</div><div class="val" id="arch-arrows">5</div></div>
-        <div class="stat-box"><div class="lbl">최고 점수</div><div class="val" id="arch-best">0</div></div>
+      <p class="modal-sub">연못에서 잡은 생물과 물건을 모아 보세요! 수집 현황 <strong id="codex-count">0 / 16</strong></p>
+      <div id="codex-filter-row" class="codex-filter-row">
+        <button id="codex-filter-all" class="chip-btn" type="button">전체</button>
+        <button id="codex-filter-common" class="chip-btn" type="button">일반</button>
+        <button id="codex-filter-uncommon" class="chip-btn" type="button">고급</button>
+        <button id="codex-filter-rare" class="chip-btn" type="button">희귀</button>
+        <button id="codex-filter-legend" class="chip-btn" type="button">전설</button>
       </div>
-      <div class="archery-stage">
-        <div class="archery-target" id="arch-target">
-          <div class="ring r-white"></div>
-          <div class="ring r-blue"></div>
-          <div class="ring r-red"></div>
-          <div class="ring r-gold"></div>
-          <div class="arch-cross" id="arch-cross">✛</div>
-        </div>
-      </div>
-      <div id="arch-result" class="mini-result">조준점이 골드에 오면 발사하세요!</div>
-      <button id="arch-shoot-btn" class="primary-btn mint" type="button">🏹 발사!</button>
+      <div id="codex-grid" class="codex-grid"></div>
     </div>
   </div>
 
@@ -160,9 +193,14 @@
         <div class="stat-box"><div class="lbl">보유 코인</div><div class="val" id="stat-coins">0</div></div>
       </div>
       <div class="stat-grid">
-        <div class="stat-box"><div class="lbl">🎯 양궁 최고</div><div class="val" id="stat-arch">0</div></div>
+        <div class="stat-box"><div class="lbl">🪓 장작 최고</div><div class="val" id="stat-chop">0</div></div>
         <div class="stat-box"><div class="lbl">⚔️ 최고 콤보</div><div class="val" id="stat-combo">0</div></div>
         <div class="stat-box"><div class="lbl">🏕️ 텐트 등급</div><div class="val" id="stat-tent">Lv.1</div></div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="lbl">🐟 최대 어획</div><div class="val" id="stat-fish">0cm</div></div>
+        <div class="stat-box"><div class="lbl">📖 도감</div><div class="val" id="stat-dex">0 / 16</div></div>
+        <div class="stat-box"><div class="lbl">🔤 퀴즈 정답</div><div class="val" id="stat-quiz">0</div></div>
       </div>
 
       <div class="note-card" style="margin-bottom:12px;">
@@ -178,6 +216,113 @@
       <div id="rank-list"></div>
       <div style="font-size:11px; color:rgba(255,244,224,0.58); margin-top:8px;">※ 실시간 모드에서는 친구들의 실제 기록이 랭킹에 표시돼요. (로컬 모드에서는 예시 친구가 보여요)</div>
     </div>
+  </div>
+
+  <!-- Light Bet Menu Modal -->
+  <div id="bet-modal" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">🎲 불멍 가벼운 내기</h2>
+        <button class="close-btn" data-close="bet-modal" type="button">✕</button>
+      </div>
+      <p class="modal-sub">모닥불 옆에서 원클릭으로 여는 가벼운 내기 3종!</p>
+      <div class="bet-grid">
+        <button id="bet-dice-btn" class="bet-card" type="button"><span class="bet-emoji">🎲</span><span>주사위 굴리기</span></button>
+        <button id="bet-ladder-btn" class="bet-card" type="button"><span class="bet-emoji">🪜</span><span>사다리 타기</span></button>
+        <button id="bet-quiz-btn" class="bet-card" type="button"><span class="bet-emoji">🔤</span><span>초성 퀴즈</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dice Modal -->
+  <div id="dice-modal" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">🎲 주사위 굴리기</h2>
+        <button class="close-btn" data-close="dice-modal" type="button">✕</button>
+      </div>
+      <p class="modal-sub">1~6 또는 1~100 중 골라서 굴려 보세요! 결과는 채팅으로 자랑할 수 있어요.</p>
+      <div class="dice-mode-row">
+        <button id="dice-mode-6" class="chip-btn active" type="button">1 ~ 6</button>
+        <button id="dice-mode-100" class="chip-btn" type="button">1 ~ 100</button>
+      </div>
+      <div class="dice-stage"><div id="dice-face" class="dice-face">🎲</div></div>
+      <div id="dice-result" class="mini-result">버튼을 눌러 굴려 보세요!</div>
+      <button id="dice-roll-btn" class="primary-btn" type="button">🎲 주사위 굴리기</button>
+      <button id="dice-share-btn" class="primary-btn mint hidden" type="button">💬 결과 채팅 공유</button>
+    </div>
+  </div>
+
+  <!-- Ladder Modal -->
+  <div id="ladder-modal" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">🪜 사다리 타기</h2>
+        <button class="close-btn" data-close="ladder-modal" type="button">✕</button>
+      </div>
+      <p class="modal-sub">참가자(2~5명)와 결과 항목을 쉼표로 구분해 입력하세요. 같은 인원수만큼 결과를 적으면 돼요.</p>
+      <label class="field-label" for="ladder-names">참가자 이름</label>
+      <input id="ladder-names" class="text-input" type="text" maxlength="80" placeholder="예: 준범, 친구 2, 친구 3" />
+      <label class="field-label" for="ladder-outcomes">결과 항목</label>
+      <input id="ladder-outcomes" class="text-input" type="text" maxlength="100" placeholder="예: 커피 사기, 설거지, 면제" />
+      <button id="ladder-build-btn" class="primary-btn" type="button">🪜 사다리 만들고 결과 보기!</button>
+      <div id="ladder-stage" class="ladder-stage"></div>
+      <div id="ladder-result" class="ladder-result"></div>
+    </div>
+  </div>
+
+  <!-- Choseong Quiz Modal -->
+  <div id="quiz-modal" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">🔤 초성 퀴즈</h2>
+        <button class="close-btn" data-close="quiz-modal" type="button">✕</button>
+      </div>
+      <p class="modal-sub">초성을 보고 캠핑·일상 단어를 맞혀 보세요! 맞히면 코인과 XP를 드려요.</p>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="lbl">이번 점수</div><div class="val" id="quiz-score">0</div></div>
+        <div class="stat-box"><div class="lbl">총 정답</div><div class="val" id="quiz-total">0</div></div>
+        <div class="stat-box"><div class="lbl">연속 정답</div><div class="val" id="quiz-streak">0</div></div>
+      </div>
+      <div class="quiz-stage">
+        <div id="quiz-cho" class="quiz-cho">ㅁㄷㅂ</div>
+        <div id="quiz-hint-text" class="quiz-hint-text">힌트가 필요하면 힌트 버튼을 눌러요!</div>
+      </div>
+      <div class="quiz-input-row">
+        <input id="quiz-input" class="text-input" type="text" maxlength="20" placeholder="정답 입력" />
+        <button id="quiz-check-btn" class="primary-btn mint" type="button">정답 확인</button>
+      </div>
+      <button id="quiz-hint-btn" class="secondary-btn" type="button">💡 힌트 보기</button>
+      <div id="quiz-msg" class="mini-result">다음 문제가 준비됐어요!</div>
+    </div>
+  </div>
+
+  <!-- Photo Mode UI (v5 포토존) -->
+  <div id="photo-flash" class="photo-flash"></div>
+  <div id="photo-ui" class="photo-ui hidden">
+    <div class="photo-top-row">
+      <span class="photo-badge">📷 포토존 모드</span>
+      <button id="photo-close-btn" class="photo-close-btn" type="button">✕ 나가기</button>
+    </div>
+    <div id="photo-status" class="photo-status">카메라 구도를 고르고 찰칵!</div>
+    <div class="photo-view-row">
+      <button id="photo-view-campfire" class="photo-view-btn active" type="button">🔥 모닥불 앞</button>
+      <button id="photo-view-tent" class="photo-view-btn" type="button">⛺ 내 텐트 앞</button>
+      <button id="photo-view-pitch" class="photo-view-btn" type="button">⚽ 축구장 전경</button>
+      <button id="photo-view-free" class="photo-view-btn" type="button">🎥 자유 각도</button>
+    </div>
+    <div class="photo-shoot-row">
+      <button id="photo-shoot-btn" class="photo-shoot-btn" type="button">📸 찰칵 (PNG 저장)</button>
+    </div>
+  </div>
+
+  <!-- Fire-friendship (불멍) Panel -->
+  <div id="fire-panel" class="fire-panel hidden">
+    <span class="fire-panel-title">🔥 불멍 중...</span>
+    <button id="fire-dice-btn" class="fire-mini-btn" type="button">🎲 주사위</button>
+    <button id="fire-ladder-btn" class="fire-mini-btn" type="button">🪜 사다리</button>
+    <button id="fire-quiz-btn" class="fire-mini-btn" type="button">🔤 초성 퀴즈</button>
+    <button id="fire-stand-btn" class="fire-mini-btn stand" type="button">🚶 일어나기</button>
   </div>
 
   <!-- Main HUD -->
@@ -196,10 +341,12 @@
           <div class="quick-strip">
             <button id="open-chop-btn" class="mini-pill-btn" type="button">🪓 장작</button>
             <button id="open-fish-btn" class="mini-pill-btn" type="button">🎣 낚시</button>
-            <button id="open-arch-btn" class="mini-pill-btn" type="button">🎯 양궁</button>
+            <button id="open-codex-btn" class="mini-pill-btn" type="button">📖 도감</button>
             <button id="open-shop-btn" class="mini-pill-btn" type="button">🛒 상점</button>
             <button id="open-board-btn" class="mini-pill-btn" type="button">📋 게시판</button>
             <button id="open-rank-btn" class="mini-pill-btn highlight" type="button">🏆 랭킹</button>
+            <button id="photo-btn" class="mini-pill-btn photo" type="button">📷 포토존</button>
+            <button id="open-bet-btn" class="mini-pill-btn" type="button">🎲 내기</button>
           </div>
         </div>
 
@@ -209,6 +356,14 @@
           <button id="time-btn" class="icon-btn" type="button" aria-label="시간대 전환">🌙</button>
           <button id="profile-btn" class="icon-btn" type="button" aria-label="꾸미기">🎨</button>
         </div>
+      </div>
+
+      <!-- A팀 vs B팀 스코어 보드 -->
+      <div id="team-scoreboard" class="team-scoreboard">
+        <span class="team-chip team-a">🟥 A팀 <strong id="team-a-score">0</strong></span>
+        <span class="team-vs">:</span>
+        <span class="team-chip team-b"><strong id="team-b-score">0</strong> B팀 🟦</span>
+        <button id="team-reset-btn" class="team-reset-btn" type="button">Reset</button>
       </div>
 
       <!-- 마지막 대화 고정 말풍선 바 (사라지지 않음) -->
@@ -239,8 +394,8 @@
           </button>
           <button id="attack-btn" class="action-btn attack" type="button">
             <span class="emoji">⚔️</span>
-            <span>공격</span>
-            <span class="sub">허수아비 타격</span>
+            <span>공격/슛</span>
+            <span class="sub">파워킥 · 공중 발리</span>
           </button>
         </div>
       </div>
@@ -249,14 +404,14 @@
         <input id="chat-input" class="chat-input" type="text" maxlength="36" placeholder="말풍선으로 한마디... (마지막 말은 상단에 고정)" />
         <button class="chat-send" type="submit">전송</button>
       </form>
-      <div class="pc-hint">두 손가락 핀치/＋－ 줌 · 드래그 회전 · WASD 이동 · Shift 달리기 · Space 점프(공중에서 한 번 더 = 2단 점프!) · E 공격 · F 불넣기</div>
+      <div class="pc-hint">핀치/＋－ 줌 · 드래그 회전 · WASD 이동 · Shift 달리기 · Space 점프(2단!) · E 공격/파워킥(공중=발리슛) · F 불넣기</div>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=4"></script>
+  <script src="config.js?v=5"></script>
   <script src="three.min.js"></script>
-  <script src="app.js?v=4"></script>
-  <script src="multiplayer.js?v=4"></script>
+  <script src="app.js?v=5"></script>
+  <script src="multiplayer.js?v=5"></script>
 </body>
 </html>

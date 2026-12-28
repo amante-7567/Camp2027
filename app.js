@@ -33,8 +33,23 @@
   function hslCss(h, s, l) { return "hsl(" + h + ", " + s + "%, " + l + "%)"; }
 
   // =========================================================
-  // 1. Palettes & Data (v4 · 🐑 양 통일형)
+  // 1. Palettes & Data (v5 · 🐑 동글동글 아기자기 양)
   // =========================================================
+  // v5: 원클릭 프리셋 (세부 옵션은 접힌 [⚙️ 세부 꾸미기] 안에)
+  const SHEEP_PRESETS = [
+    { id: "camp", name: "캠핑룩", emoji: "🏕️", cfg: { woolIdx: 1, faceToneIdx: 1, hornHat: "camp_hat", glasses: "none", neck: "scarf_red", face: "smile", accentIdx: 0 } },
+    { id: "hipster", name: "힙스터", emoji: "😎", cfg: { woolIdx: 7, faceToneIdx: 2, hornHat: "beanie", glasses: "sun", neck: "bandana", face: "sleepy", accentIdx: 4 } },
+    { id: "gentleman", name: "신사양", emoji: "🎩", cfg: { woolIdx: 0, faceToneIdx: 0, hornHat: "gold_horn", glasses: "brow", neck: "necktie", face: "smile", accentIdx: 1 } },
+    { id: "pastel", name: "파스텔", emoji: "🍬", cfg: { woolIdx: 2, faceToneIdx: 0, hornHat: "ribbon", glasses: "heart", neck: "flower_lei", face: "wink", accentIdx: 5 } },
+    { id: "adventurer", name: "모험가", emoji: "🧭", cfg: { woolIdx: 3, faceToneIdx: 2, hornHat: "baby_horn", glasses: "round", neck: "bell", face: "wow", accentIdx: 2 } },
+    { id: "fluffcream", name: "복슬크림", emoji: "🧸", cfg: { woolIdx: 1, faceToneIdx: 1, hornHat: "flower_hat", glasses: "none", neck: "scarf_mint", face: "smile", accentIdx: 3 } }
+  ];
+
+  // v5: 팀 컬러 (축구장 A/B팀 발판)
+  const TEAMS = {
+    A: { id: "A", name: "A팀", label: "A팀(빨강)", colorHex: 0xff4d5a, css: "#ff4d5a", chipClass: "team-a", nickClass: "nick-team-a" },
+    B: { id: "B", name: "B팀", label: "B팀(파랑)", colorHex: 0x3b82f6, css: "#3b82f6", chipClass: "team-b", nickClass: "nick-team-b" }
+  };
   const WOOL_COLORS = [
     { name: "화이트", hex: 0xf7f4ee, css: "#f7f4ee" },
     { name: "크림", hex: 0xf2e0bd, css: "#f2e0bd" },
@@ -154,12 +169,106 @@
     return (name || "캠퍼") + "의 텐트 · Lv." + (lv || 1);
   }
 
-  const FISH_TABLE = [
-    { name: "피라미", icon: "🐟", min: 8, max: 18, coins: 8, xp: 10 },
-    { name: "붕어", icon: "🐠", min: 18, max: 32, coins: 14, xp: 16 },
-    { name: "무지개 송어", icon: "🐡", min: 30, max: 52, coins: 24, xp: 26 },
-    { name: "황금 잉어", icon: "🦈", min: 52, max: 88, coins: 42, xp: 45 },
-    { name: "장화 (꽝!)", icon: "🥾", min: 0, max: 0, coins: 2, xp: 5 }
+  // =========================================================
+  // v5: 연못 낚시 → 희귀 물고기 / 쓰레기 도감 (16종 · 확률 합 100%)
+  // =========================================================
+  const FISH_GRADES = {
+    common: { id: "common", name: "일반", color: "#cbd5e1", css: "#cbd5e1", textColor: "#1b1f2a" },
+    uncommon: { id: "uncommon", name: "고급", color: "#4ade80", css: "#4ade80", textColor: "#0d2a1f" },
+    rare: { id: "rare", name: "희귀", color: "#60a5fa", css: "#60a5fa", textColor: "#0b1a33" },
+    legend: { id: "legend", name: "전설", color: "#fbbf24", css: "#fbbf24", textColor: "#2b1d00" }
+  };
+  const FISH_DEX = [
+    { id: "pirami", name: "피라미", grade: "common", icon: "🐟", min: 8, max: 18, coins: 6, xp: 8, prob: 16, desc: "냇가의 개구쟁이! 잽싸게 도망다녀요." },
+    { id: "bungeo", name: "붕어", grade: "common", icon: "🐠", min: 15, max: 30, coins: 8, xp: 10, prob: 14, desc: "연못의 터줏대감 붕어 예요." },
+    { id: "ingeo", name: "잉어", grade: "common", icon: "🎏", min: 28, max: 55, coins: 12, xp: 14, prob: 10, desc: "힘 좋은 잉어! 끌어올릴 때 묵직해요." },
+    { id: "mikkuraji", name: "미꾸라지", grade: "common", icon: "🪱", min: 8, max: 16, coins: 5, xp: 7, prob: 8, desc: "미끌미끌! 손에서 자꾸 빠져나가요." },
+    { id: "leaf", name: "젖은 낙엽", grade: "common", icon: "🍂", min: 4, max: 10, coins: 1, xp: 3, prob: 6, desc: "가을 냄새 솔솔~ 낚은 건 낙엽이에요." },
+    { id: "can", name: "빈 캔", grade: "common", icon: "🥫", min: 6, max: 12, coins: 1, xp: 3, prob: 5, desc: "누군가 버린 빈 캔... 그래도 분리수거 완료!" },
+    { id: "trout", name: "무지개송어", grade: "uncommon", icon: "🐡", min: 30, max: 52, coins: 20, xp: 22, prob: 9, desc: "비늘에 무지개빛이 번쩍이는 송어!" },
+    { id: "catfish", name: "메기", grade: "uncommon", icon: "🐟", min: 35, max: 68, coins: 24, xp: 26, prob: 7, desc: "수염이 멋진 메기 아저씨." },
+    { id: "eel", name: "장어", grade: "uncommon", icon: "🐍", min: 40, max: 80, coins: 28, xp: 30, prob: 5, desc: "꼬물꼬물 장어! 힘이 장사예요." },
+    { id: "sock", name: "낡은 양말", grade: "uncommon", icon: "🧦", min: 15, max: 30, coins: 2, xp: 6, prob: 4, desc: "한 짝만 나온 낡은 양말. 누구 거지?" },
+    { id: "shoe", name: "깨진 고무신", grade: "uncommon", icon: "🥿", min: 18, max: 28, coins: 2, xp: 6, prob: 3, desc: "짝짝이 고무신. 옛날 이야기가 담긴 듯." },
+    { id: "goldcarp", name: "황금 잉어", grade: "rare", icon: "✨", min: 55, max: 92, coins: 50, xp: 55, prob: 5, desc: "온몸이 황금빛! 보기만 해도 복이 와요." },
+    { id: "shrimp", name: "왕새우", grade: "rare", icon: "🦐", min: 18, max: 32, coins: 44, xp: 48, prob: 4, desc: "집게가 커다란 왕새우. 바비큐용은 아니에요!" },
+    { id: "compass", name: "오래된 나침반", grade: "rare", icon: "🧭", min: 8, max: 14, coins: 40, xp: 45, prob: 3, desc: "바늘은 아직 북쪽을 가리켜요. 보물지도 냄새?" },
+    { id: "goldboot", name: "황금 장화", grade: "legend", icon: "🥾", min: 28, max: 34, coins: 150, xp: 150, prob: 0.5, desc: "어부의 전설! 0.5% 확률의 황금 장화예요." },
+    { id: "legendcat", name: "전설의 메기", grade: "legend", icon: "🐉", min: 120, max: 180, coins: 150, xp: 150, prob: 0.5, desc: "연못 깊은 곳에 산다는 전설의 메기! 0.5%의 주인공." }
+  ];
+  function fishProbSum() {
+    return FISH_DEX.reduce(function (a, f) { return a + f.prob; }, 0);
+  }
+  const FISH_RARITY_THRESHOLD = { common: 0, uncommon: 1, rare: 2, legend: 3 };
+  function fishById(id) {
+    return FISH_DEX.find(function (f) { return f.id === id; }) || null;
+  }
+  function dexCollectedCount() {
+    if (!progress || !progress.collection) return 0;
+    let n = 0;
+    FISH_DEX.forEach(function (f) { if (progress.collection[f.id] && progress.collection[f.id].count > 0) n += 1; });
+    return n;
+  }
+
+  // =========================================================
+  // v5: 초성 퀴즈 문제 풀 (55개 · 캠핑/일상)
+  // =========================================================
+  const QUIZ_POOL = [
+    { cho: "ㅁㄷㅂ", answer: "모닥불", hint: "캠핑장에서 활활 타는 불" },
+    { cho: "ㅌㅌ", answer: "텐트", hint: "캠핑장에서 잠자는 곳" },
+    { cho: "ㅋㅍ", answer: "캠핑", hint: "야외에서 즐기는 outdoor 활동" },
+    { cho: "ㅈㅈ", answer: "장작", hint: "도끼로 쪼개는 통나무" },
+    { cho: "ㅂㅁ", answer: "불멍", hint: "불을 바라보며 그냥 멍때리기" },
+    { cho: "ㄹㅌ", answer: "랜턴", hint: "밤에 길을 밝혀 주는 램프" },
+    { cho: "ㅊㄴ", answer: "침낭", hint: "텐트 안에서 몸을 감싸 자는 침구" },
+    { cho: "ㄷㅅ", answer: "등산", hint: "산에 오르는 것" },
+    { cho: "ㅇㅁ", answer: "연못", hint: "낚시하는 작은 물웅덩이" },
+    { cho: "ㄴㅅ", answer: "낚시", hint: "물고기를 잡는 것" },
+    { cho: "ㄴㅅㄷ", answer: "낚시대", hint: "낚싯줄과 바늘이 달린 막대" },
+    { cho: "ㄷㅈㄱㄱ", answer: "돼지고기", hint: "불판에 굽는 삼겹살의 정체" },
+    { cho: "ㅅㅅㅈ", answer: "소시지", hint: "꼬치에 꿰어 굽는 것" },
+    { cho: "ㅁㅅㅁㄹ", answer: "마시멜로", hint: "불에 구워 먹는 달콤한 간식" },
+    { cho: "ㅅㄴㅁ", answer: "소나무", hint: "캠핑장 울타리를 감싸는 늘푸른 나무" },
+    { cho: "ㅂㅈㄹ", answer: "별자리", hint: "밤하늘의 별을 이은 모양" },
+    { cho: "ㄴㅊㅂ", answer: "나침반", hint: "방향을 알려 주는 도구" },
+    { cho: "ㅂㄴ", answer: "배낭", hint: "등에 지고 다니는 가방" },
+    { cho: "ㅇㅇ", answer: "야영", hint: "텐트를 치고 하룻밤 머무는 것" },
+    { cho: "ㅋㅍㅍㅇㅇ", answer: "캠프파이어", hint: "모두가 모닥불을 둘러싸고 즐기는 시간" },
+    { cho: "ㅂㅂㅋ", answer: "바비큐", hint: "숯불에 고기를 굽는 파티" },
+    { cho: "ㅎㅁ", answer: "해먹", hint: "두 나무 사이에 매달아 누워 자는 침대" },
+    { cho: "ㅁㄱㅎ", answer: "모기향", hint: "모기를 쫓는 연기" },
+    { cho: "ㅅㄱㄷ", answer: "삼각대", hint: "사진 찍을 때 카메라를 받쳐 주는 것" },
+    { cho: "ㅇㅈㅌ", answer: "아지트", hint: "우리만의 비밀스러운 공간" },
+    { cho: "ㅅㅂㅎㅊ", answer: "수박화채", hint: "여름 캠핑 간식으로 최고!" },
+    { cho: "ㄹㅁ", answer: "라면", hint: "캠핑에서 끓여 먹는 국물 음식" },
+    { cho: "ㄷㅅㄹ", answer: "도시락", hint: "반찬과 밥을 담아 가는 통" },
+    { cho: "ㄱㅂ", answer: "김밥", hint: "썬 김에 밥과 재료를 말아 넣은 것" },
+    { cho: "ㅂㄷㅂ", answer: "반딧불", hint: "여름밤에 반짝이는 벌레" },
+    { cho: "ㅇㅎㅅ", answer: "은하수", hint: "밤하늘에 수놓은 우유빛 강" },
+    { cho: "ㅂㄹㄷ", answer: "보름달", hint: "음력 15일에 동그랗게 뜨는 달" },
+    { cho: "ㅂㄸㅂ", answer: "별똥별", hint: "소원을 빌어야 하는 별" },
+    { cho: "ㅈㅎ", answer: "장화", hint: "비 올 때 신는 신발" },
+    { cho: "ㅂㅂㅇ", answer: "빗방울", hint: "하늘에서 떨어지는 물방울" },
+    { cho: "ㅇㅅ", answer: "우산", hint: "비를 막아 주는 것" },
+    { cho: "ㅈㄹㅇ", answer: "지렁이", hint: "낚시 미끼로 쓰는 꼬물이" },
+    { cho: "ㄸㅂㅇ", answer: "떡볶이", hint: "매콤한 국물의 분식 최애" },
+    { cho: "ㅂㅌㄱㅅ", answer: "부탄가스", hint: "버너에 끼우는 연료 통" },
+    { cho: "ㅁㄱㄱ", answer: "물고기", hint: "연못에서 낚는 친구들" },
+    { cho: "ㄱㄱ", answer: "계곡", hint: "산 사이로 물이 흐르는 곳" },
+    { cho: "ㅅㅊ", answer: "산책", hint: "천천히 걷는 것" },
+    { cho: "ㅇㅊ", answer: "아침", hint: "해가 떠오르는 시간" },
+    { cho: "ㅈㄴ", answer: "저녁", hint: "해가 지는 시간" },
+    { cho: "ㅊㄱ", answer: "친구", hint: "함께 캠핑하는 소중한 사람" },
+    { cho: "ㅊㅇ", answer: "추억", hint: "나중에 떠올리는 소중한 기억" },
+    { cho: "ㅁㅎ", answer: "모험", hint: "새로운 곳으로 떠나는 것" },
+    { cho: "ㄱㅈ", answer: "감자", hint: "숯불에 구워 먹으면 꿀맛" },
+    { cho: "ㅇㅅㅅ", answer: "옥수수", hint: "불에 구워 먹는 노란 알갱이" },
+    { cho: "ㄷㅇ", answer: "담요", hint: "밤에 몸을 덮는 포근한 것" },
+    { cho: "ㅂㄱ", answer: "베개", hint: "머리 밑에 베는 것" },
+    { cho: "ㄹㄷㅇ", answer: "라디오", hint: "소리가 나오는 상자" },
+    { cho: "ㄴㅇ", answer: "노을", hint: "해 질 녘 빨간 하늘" },
+    { cho: "ㄱㄹ", answer: "그릴", hint: "불판" },
+    { cho: "ㅅㅂ", answer: "숯불", hint: "고기를 구울 때 피우는 불" }
   ];
 
   // 개인 마당 소품 상점 (8종)
@@ -213,10 +322,14 @@
     tentLv: 1,
     streak: 1,
     lastCheckIn: "",
-    archeryBest: 0,
-    archeryPlays: 0,
     comboBest: 0,
     trainingHits: 0,
+    chopBest: 0,
+    chopPlays: 0,
+    quizCorrect: 0,
+    quizBestStreak: 0,
+    collection: {},
+    teamScores: { A: 0, B: 0 },
     yardItems: []
   };
   const progress = Object.assign({}, defaultProgress, loadJSON("camp_v2_progress", {}));
@@ -225,9 +338,16 @@
     return SHOP_ITEMS.some(function (it) { return it.id === id; });
   });
   progress.tentLv = Math.max(1, Math.floor(progress.tentLv || 1));
-  ["coins", "xp", "logs", "fireLevelLogs", "goals", "fishCount", "fishBest", "streak", "archeryBest", "archeryPlays", "comboBest", "trainingHits"].forEach(function (k) {
+  ["coins", "xp", "logs", "fireLevelLogs", "goals", "fishCount", "fishBest", "streak", "comboBest", "trainingHits", "chopBest", "chopPlays", "quizCorrect", "quizBestStreak"].forEach(function (k) {
     if (typeof progress[k] !== "number" || !isFinite(progress[k])) progress[k] = defaultProgress[k];
   });
+  if (!progress.collection || typeof progress.collection !== "object") progress.collection = {};
+  if (!progress.teamScores || typeof progress.teamScores !== "object") progress.teamScores = { A: 0, B: 0 };
+  if (typeof progress.teamScores.A !== "number" || !isFinite(progress.teamScores.A)) progress.teamScores.A = 0;
+  if (typeof progress.teamScores.B !== "number" || !isFinite(progress.teamScores.B)) progress.teamScores.B = 0;
+  // v4 → v5 마이그레이션: 예전 archery 기록 제거
+  delete progress.archeryBest;
+  delete progress.archeryPlays;
 
   const defaultNotes = [
     { id: 1, author: "친구 2", text: "연못에서 52cm 송어 잡았다! 이겨 봐라 🎣", time: "방금 전", likes: 2, liked: false },
@@ -252,7 +372,8 @@
       progress.fishBest * 2 +
       (progress.tentLv - 1) * 120 +
       progress.comboBest * 4 +
-      progress.archeryBest * 5 +
+      progress.chopBest * 3 +
+      dexCollectedCount() * 18 +
       progress.yardItems.length * 35
     );
   }
@@ -319,9 +440,8 @@
     btn.addEventListener("click", function () {
       const id = btn.getAttribute("data-close");
       closeModal(id);
-      if (id === "chop-modal") stopChopLoop();
+      if (id === "chop-modal") stopChopGame();
       if (id === "fish-modal") resetFishState();
-      if (id === "archery-modal") stopArcheryLoop();
     });
   });
 
@@ -407,8 +527,54 @@
       el.appendChild(b);
     });
   }
+  function renderPresetRow() {
+    const el = document.getElementById("preset-row");
+    if (!el) return;
+    el.innerHTML = "";
+    SHEEP_PRESETS.forEach(function (p) {
+      const active = p.cfg.woolIdx === profile.woolIdx && p.cfg.hornHat === profile.hornHat && p.cfg.glasses === profile.glasses && p.cfg.neck === profile.neck;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "preset-btn" + (active ? " active" : "");
+      b.setAttribute("data-preset", p.id);
+      b.textContent = p.emoji + " " + p.name;
+      b.onclick = function () { applyPreset(p); };
+      el.appendChild(b);
+    });
+    const rnd = document.createElement("button");
+    rnd.type = "button";
+    rnd.id = "preset-random-btn";
+    rnd.className = "preset-btn random";
+    rnd.textContent = "🎲 랜덤";
+    rnd.onclick = randomPreset;
+    el.appendChild(rnd);
+  }
+  function applyPreset(p) {
+    if (!p || !p.cfg) return;
+    Object.assign(profile, p.cfg);
+    sanitizeProfile();
+    saveAll();
+    renderCustomizerUI();
+    refreshPlayerModel();
+    showToast("✨ " + p.name + " 스타일 바로 적용!");
+  }
+  function randomPreset() {
+    profile.woolIdx = Math.floor(Math.random() * WOOL_COLORS.length);
+    profile.faceToneIdx = Math.floor(Math.random() * FACE_TONES.length);
+    profile.hornHat = HORN_HATS[Math.floor(Math.random() * HORN_HATS.length)].id;
+    profile.glasses = GLASSES[Math.floor(Math.random() * GLASSES.length)].id;
+    profile.neck = NECKS[Math.floor(Math.random() * NECKS.length)].id;
+    profile.face = FACES[Math.floor(Math.random() * FACES.length)].id;
+    profile.accentIdx = Math.floor(Math.random() * ACCENTS.length);
+    sanitizeProfile();
+    saveAll();
+    renderCustomizerUI();
+    refreshPlayerModel();
+    showToast("🎲 랜덤 양 스타일 완성!");
+  }
   function renderCustomizerUI() {
     nickInput.value = profile.name || "";
+    renderPresetRow();
     makeSwatches("wool-row", WOOL_COLORS, profile.woolIdx, function (i) { profile.woolIdx = i; });
     makeSwatches("facetone-row", FACE_TONES, profile.faceToneIdx, function (i) { profile.faceToneIdx = i; });
     makeChips("hornhat-row", HORN_HATS, profile.hornHat, function (id) { profile.hornHat = id; });
@@ -416,6 +582,16 @@
     makeChips("neck-row", NECKS, profile.neck, function (id) { profile.neck = id; });
     makeChips("face-row", FACES, profile.face, function (id) { profile.face = id; });
     makeSwatches("accent-row", ACCENTS, profile.accentIdx, function (i) { profile.accentIdx = i; });
+  }
+  const detailToggleBtn = document.getElementById("detail-toggle-btn");
+  const detailPanelEl = document.getElementById("detail-panel");
+  if (detailToggleBtn && detailPanelEl) {
+    detailToggleBtn.setAttribute("aria-expanded", detailPanelEl.classList.contains("hidden") ? "false" : "true");
+    detailToggleBtn.addEventListener("click", function () {
+      const nowHidden = detailPanelEl.classList.toggle("hidden");
+      detailToggleBtn.textContent = nowHidden ? "⚙️ 세부 꾸미기" : "🎨 세부 꾸미기 접기";
+      detailToggleBtn.setAttribute("aria-expanded", nowHidden ? "false" : "true");
+    });
   }
   nickInput.addEventListener("input", function () {
     profile.name = nickInput.value.trim().slice(0, 10) || "캠퍼";
@@ -455,101 +631,192 @@
       list.appendChild(card);
     });
   }
+  function addBoardNote(text, author, skipRemote) {
+    const t = String(text || "").trim();
+    if (!t) return;
+    notes.unshift({ id: Date.now(), author: author || profile.name || "캠퍼", text: t, time: "방금 전", likes: 0, liked: false });
+    if (notes.length > 25) notes.pop();
+    saveAll();
+    renderNotes();
+    if (!skipRemote && typeof window.__CAMP_POST_NOTE__ === "function") {
+      try { window.__CAMP_POST_NOTE__(author || profile.name || "캠퍼", t); } catch (e) {}
+    }
+  }
   document.getElementById("post-note-btn").addEventListener("click", function () {
     const inp = document.getElementById("note-input");
     const text = inp.value.trim();
     if (!text) return showToast("내용을 입력해 주세요!");
-    notes.unshift({ id: Date.now(), author: profile.name || "캠퍼", text: text, time: "방금 전", likes: 0, liked: false });
-    if (notes.length > 25) notes.pop();
+    addBoardNote(text, profile.name || "캠퍼", true);
     inp.value = "";
     progress.xp += 10;
     progress.coins += 5;
     saveAll();
     updateHUD();
-    renderNotes();
     showToast("게시판에 쪽지를 남겼어요! (+5 코인)");
   });
 
   // =========================================================
-  // 7. Woodchopping Mini-game
+  // 7. Woodchopping 10s Rhythm Game (v5 · ← / → 번갈아)
   // =========================================================
-  let chopActive = false, chopPos = 0, chopDir = 1, chopCombo = 0, chopRaf = null;
-  let zoneStart = 0.35, zoneWidth = 0.28;
+  const CHOP_TIME_LIMIT = 10.0;
+  let chopPlaying = false, chopTimeLeft = 0, chopSplits = 0, chopCombo = 0, chopComboTimer = 0;
+  let chopNextDir = null, chopBestCombo = 0, chopAnimT = 0, chopEndHandled = true;
   function updateChopUI() {
-    document.getElementById("chop-logs").textContent = progress.logs;
+    const timeEl = document.getElementById("chop-time");
+    if (timeEl) timeEl.textContent = Math.max(0, chopTimeLeft).toFixed(1);
+    document.getElementById("chop-splits").textContent = chopSplits;
     document.getElementById("chop-combo").textContent = chopCombo;
+    document.getElementById("chop-best").textContent = progress.chopBest || 0;
+    const cLogs = document.getElementById("chop-coins-logs");
+    if (cLogs) cLogs.textContent = progress.logs;
     document.getElementById("chop-coins").textContent = progress.coins;
-    const z = document.getElementById("chop-zone");
-    const pf = document.getElementById("chop-perfect");
-    z.style.left = (zoneStart * 100) + "%";
-    z.style.width = (zoneWidth * 100) + "%";
-    pf.style.left = ((zoneStart + zoneWidth * 0.33) * 100) + "%";
-    pf.style.width = (zoneWidth * 0.34 * 100) + "%";
-  }
-  function startChopLoop() {
-    chopActive = true;
-    zoneStart = 0.2 + Math.random() * 0.5;
-    zoneWidth = Math.max(0.18, 0.3 - chopCombo * 0.015);
-    updateChopUI();
-    let last = performance.now();
-    function tick(now) {
-      if (!chopActive) return;
-      const dt = Math.min((now - last) / 1000, 0.05);
-      last = now;
-      const speed = 1.05 + Math.min(1.2, chopCombo * 0.14);
-      chopPos += chopDir * speed * dt;
-      if (chopPos >= 1) { chopPos = 1; chopDir = -1; }
-      if (chopPos <= 0) { chopPos = 0; chopDir = 1; }
-      document.getElementById("chop-marker").style.left = (chopPos * 100) + "%";
-      chopRaf = requestAnimationFrame(tick);
+    const fill = document.getElementById("chop-combo-fill");
+    if (fill) fill.style.width = Math.min(100, chopCombo * 5) + "%";
+    const bL = document.getElementById("chop-btn-left");
+    const bR = document.getElementById("chop-btn-right");
+    if (bL && bR) {
+      bL.classList.toggle("next", chopPlaying && chopNextDir === "left");
+      bR.classList.toggle("next", chopPlaying && chopNextDir === "right");
+      bL.classList.toggle("dim", chopPlaying && chopNextDir === "right");
+      bR.classList.toggle("dim", chopPlaying && chopNextDir === "left");
     }
-    chopRaf = requestAnimationFrame(tick);
+    const hint = document.getElementById("chop-hint");
+    if (hint) {
+      if (!chopPlaying) hint.textContent = "시작 버튼을 누르면 10초 도전이 시작돼요!";
+      else if (!chopNextDir) hint.textContent = "◀ 또는 ▶ 아무 쪽이나! 그다음부터 번갈아 누르세요!";
+      else hint.textContent = (chopNextDir === "left" ? "◀ 왼쪽!" : "오른쪽! ▶") + " 번갈아 누르세요!";
+    }
   }
-  function stopChopLoop() {
-    chopActive = false;
-    if (chopRaf) cancelAnimationFrame(chopRaf);
-  }
-  document.getElementById("chop-hit-btn").addEventListener("click", function () {
+  function resetChopState() {
+    chopPlaying = false; chopTimeLeft = CHOP_TIME_LIMIT; chopSplits = 0; chopCombo = 0; chopComboTimer = 0;
+    chopNextDir = null; chopBestCombo = 0; chopAnimT = 0; chopEndHandled = true;
     const res = document.getElementById("chop-result");
-    const pStart = zoneStart + zoneWidth * 0.33;
-    const pEnd = pStart + zoneWidth * 0.34;
-    if (chopPos >= pStart && chopPos <= pEnd) {
-      chopCombo += 1;
-      const gain = 10 + chopCombo * 2;
-      progress.logs += 2;
-      progress.coins += gain;
-      progress.xp += 18;
-      res.textContent = "🔥 퍼펙트! 장작 +2 · 코인 +" + gain + " (" + chopCombo + "콤보)";
-      res.style.color = "#ffe066";
-      spawnFirework(chopSpot.x, 1.4, chopSpot.z);
-    } else if (chopPos >= zoneStart && chopPos <= zoneStart + zoneWidth) {
-      chopCombo += 1;
-      progress.logs += 1;
-      progress.coins += 6;
-      progress.xp += 10;
-      res.textContent = "👍 성공! 장작 +1 · 코인 +6";
-      res.style.color = "#86efac";
-    } else {
-      chopCombo = 0;
-      res.textContent = "💦 빗나갔어요! 콤보 초기화";
+    if (res) { res.textContent = "준비되면 시작 버튼을 눌러 주세요!"; res.style.color = "#ffd699"; }
+    const st = document.getElementById("chop-start-btn");
+    if (st) { st.disabled = false; st.textContent = "🪓 장작 패기 시작!"; }
+    updateChopUI();
+  }
+  function startChopGame() {
+    chopPlaying = true; chopTimeLeft = CHOP_TIME_LIMIT; chopSplits = 0; chopCombo = 0; chopComboTimer = 0;
+    chopNextDir = null; chopBestCombo = 0; chopEndHandled = false;
+    const res = document.getElementById("chop-result");
+    res.textContent = "🔥 10초 시작! ← / → 번갈아 눌러 통나무를 쪼개자!";
+    res.style.color = "#ffe066";
+    const st = document.getElementById("chop-start-btn");
+    st.disabled = true; st.textContent = "⏱ 진행 중...";
+    updateChopUI();
+  }
+  function swingChopAxe() {
+    chopAnimT = 0.22;
+    spawnBurst(chopSpot.x + 0.2, 1.1, chopSpot.z, [0xd9a066, 0xb07a45, 0xf3d9b1, 0x8a5a32], 7, 0.1);
+    spawnRing(chopSpot.x, 0.12, chopSpot.z, 0xffd166, 0.35, 1.7, 0.3, 0.06);
+  }
+  function pressChop(dir) {
+    if (!chopPlaying) return;
+    const res = document.getElementById("chop-result");
+    if (chopNextDir && dir !== chopNextDir) {
+      chopCombo = 0; chopComboTimer = 0;
+      res.textContent = "❌ 방향이 반대! ← / → 번갈아 눌러야 해요";
       res.style.color = "#fda4af";
+      updateChopUI();
+      return;
     }
+    chopSplits += 1;
+    chopCombo += 1;
+    chopComboTimer = 0.95;
+    if (chopCombo > chopBestCombo) chopBestCombo = chopCombo;
+    chopNextDir = dir === "left" ? "right" : "left";
+    swingChopAxe();
+    const logVis = document.getElementById("chop-log-visual");
+    if (logVis) {
+      logVis.textContent = chopSplits >= 30 ? "🪵🪵🪵🪵" : chopSplits >= 20 ? "🪵🪵🪵" : chopSplits >= 10 ? "🪵🪵" : "🪵";
+      logVis.classList.add("swing");
+      setTimeout(function () { logVis.classList.remove("swing"); }, 90);
+    }
+    if (chopCombo % 5 === 0) {
+      spawnPopup(chopSpot.x, 2.0, chopSpot.z, chopCombo + " 콤보!", "combo");
+    }
+    res.textContent = "🪓 쾅! 통나무 " + chopSplits + "개 쪼갬" + (chopCombo >= 3 ? " · " + chopCombo + "콤보!" : "");
+    res.style.color = "#86efac";
+    updateChopUI();
+  }
+  function finishChopGame() {
+    if (chopEndHandled) return;
+    chopEndHandled = true; chopPlaying = false; chopTimeLeft = 0;
+    const splits = chopSplits;
+    const logs = splits;
+    const bonus = chopBestCombo >= 10 ? 12 : 0;
+    const coins = splits * 3 + bonus;
+    const xp = splits * 4 + bonus;
+    const isRecord = splits > (progress.chopBest || 0);
+    if (isRecord) progress.chopBest = splits;
+    progress.chopPlays = (progress.chopPlays || 0) + 1;
+    progress.logs += logs;
+    progress.coins += coins;
+    progress.xp += xp;
     saveAll();
     updateHUD();
-    zoneStart = 0.16 + Math.random() * 0.56;
-    zoneWidth = Math.max(0.18, 0.3 - chopCombo * 0.015);
+    const res = document.getElementById("chop-result");
+    res.textContent = "🏁 10초 종료! 통나무 " + splits + "개 쪼갬 · 공용 장작 +" + logs + " · 🪙 +" + coins + " · XP +" + xp + (isRecord ? " 🏆 신기록!" : "");
+    res.style.color = "#ffe066";
+    const st = document.getElementById("chop-start-btn");
+    st.disabled = false; st.textContent = "🔄 다시 도전!";
+    spawnFirework(chopSpot.x, 1.4, chopSpot.z);
+    spawnRing(chopSpot.x, 0.12, chopSpot.z, 0xffe066, 0.6, 3.4, 0.6, 0.09);
+    showToast("🪓 장작 " + splits + "개 완료! 공용 장작 +" + logs + " · 🪙 +" + coins);
+    if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
     updateChopUI();
+  }
+  function stopChopGame() {
+    chopPlaying = false;
+    updateChopUI();
+  }
+  function openChopModal() {
+    resetChopState();
+    openModal("chop-modal");
+  }
+  document.getElementById("chop-start-btn").addEventListener("click", function () {
+    startChopGame();
   });
+  function bindDirBtn(id, dir) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    let lastPtr = 0;
+    el.addEventListener("pointerdown", function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      lastPtr = Date.now();
+      pressChop(dir);
+    });
+    el.addEventListener("click", function () {
+      if (Date.now() - lastPtr < 500) return;
+      pressChop(dir);
+    });
+  }
+  bindDirBtn("chop-btn-left", "left");
+  bindDirBtn("chop-btn-right", "right");
+  function updateChopTimers(dt) {
+    if (chopPlaying) {
+      chopTimeLeft -= dt;
+      if (chopComboTimer > 0) {
+        chopComboTimer -= dt;
+        if (chopComboTimer <= 0 && chopCombo > 0) chopCombo = 0;
+      }
+      if (chopTimeLeft <= 0) finishChopGame();
+      updateChopUI();
+    }
+  }
 
   // =========================================================
-  // 8. Pond Fishing Mini-game
+  // 8. Pond Fishing → 희귀 물고기 / 쓰레기 도감 (v5)
   // =========================================================
   let fishPhase = "idle"; // idle | waiting | bite
   let fishTimer = null;
+  let lastFishCatch = null;
   function updateFishUI() {
     document.getElementById("fish-count").textContent = progress.fishCount;
     document.getElementById("fish-best").textContent = progress.fishBest + "cm";
-    document.getElementById("fish-coins").textContent = progress.coins;
+    const dc = document.getElementById("fish-dex-count");
+    if (dc) dc.textContent = dexCollectedCount() + " / " + FISH_DEX.length;
   }
   function resetFishState() {
     clearTimeout(fishTimer);
@@ -557,6 +824,33 @@
     document.getElementById("fish-icon").textContent = "🌊";
     document.getElementById("fish-msg").textContent = "찌를 던져 볼까요?";
     document.getElementById("fish-action-btn").textContent = "🎣 찌 던지기";
+  }
+  function rollFishDex() {
+    let r = Math.random() * 100;
+    for (let i = 0; i < FISH_DEX.length; i++) {
+      if (r < FISH_DEX[i].prob) return FISH_DEX[i];
+      r -= FISH_DEX[i].prob;
+    }
+    return FISH_DEX[0];
+  }
+  function showFishResultCard(caught, size, isNew) {
+    const card = document.getElementById("fish-result-card");
+    const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
+    const gradeEl = document.getElementById("fish-card-grade");
+    gradeEl.textContent = g.name;
+    gradeEl.style.background = g.css;
+    gradeEl.style.color = g.textColor;
+    document.getElementById("fish-card-icon").textContent = caught.icon;
+    document.getElementById("fish-card-name").textContent = caught.name;
+    document.getElementById("fish-card-size").textContent = size + "cm";
+    document.getElementById("fish-card-desc").textContent = caught.desc;
+    const newEl = document.getElementById("fish-card-new");
+    newEl.classList.toggle("hidden", !isNew);
+    card.classList.remove("hidden");
+    card.setAttribute("data-grade", caught.grade);
+    const boastBtn = document.getElementById("fish-boast-btn");
+    const canBoast = caught.grade === "rare" || caught.grade === "legend";
+    boastBtn.classList.toggle("hidden", !canBoast);
   }
   document.getElementById("fish-action-btn").addEventListener("click", function () {
     const icon = document.getElementById("fish-icon");
@@ -590,146 +884,101 @@
       btn.textContent = "🎣 다시 던지기";
     } else if (fishPhase === "bite") {
       clearTimeout(fishTimer);
-      const roll = Math.random();
-      const caught = roll < 0.12 ? FISH_TABLE[4] : roll < 0.48 ? FISH_TABLE[0] : roll < 0.78 ? FISH_TABLE[1] : roll < 0.93 ? FISH_TABLE[2] : FISH_TABLE[3];
-      const size = caught.max > 0 ? Math.floor(caught.min + Math.random() * (caught.max - caught.min + 1)) : 0;
+      const caught = rollFishDex();
+      const size = Math.floor(caught.min + Math.random() * (caught.max - caught.min + 1));
+      const prev = progress.collection[caught.id];
+      const isNew = !prev || !prev.count;
+      if (!prev) progress.collection[caught.id] = { count: 0, best: 0 };
+      progress.collection[caught.id].count += 1;
+      if (size > progress.collection[caught.id].best) progress.collection[caught.id].best = size;
       progress.coins += caught.coins;
       progress.xp += caught.xp;
-      if (size > 0) progress.fishCount += 1;
+      progress.fishCount += 1;
       let bestText = "";
       if (size > progress.fishBest) {
         progress.fishBest = size;
         bestText = " (신기록!)";
       }
+      const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
       icon.textContent = caught.icon;
-      msg.textContent = size > 0 ? caught.name + " " + size + "cm" + bestText + " · +" + caught.coins + "코인" : caught.name + " · +2코인";
-      spawnFirework(pondSpot.x, 1.5, pondSpot.z);
+      msg.textContent = "[" + g.name + "] " + caught.name + " " + size + "cm" + bestText + " · 🪙+" + caught.coins + " · +" + caught.xp + "XP";
+      lastFishCatch = { item: caught, size: size, isNew: isNew };
+      showFishResultCard(caught, size, isNew);
+      if (caught.grade === "legend") {
+        spawnFirework(pondSpot.x, 1.8, pondSpot.z);
+        spawnFirework(pondSpot.x + 0.8, 2.4, pondSpot.z + 0.5);
+        spawnRing(pondSpot.x, 0.2, pondSpot.z, 0xffd166, 0.8, 4.6, 0.9, 0.12);
+        showToast("🌟 전설 [" + caught.name + "] 획득!! " + size + "cm");
+      } else if (caught.grade === "rare") {
+        spawnFirework(pondSpot.x, 1.5, pondSpot.z);
+        showToast("✨ 희귀 [" + caught.name + "] 획득!" + (isNew ? " 도감 NEW!" : ""));
+      } else {
+        spawnBurst(pondSpot.x, 1.2, pondSpot.z, [0xffffff, 0x93c5fd], 6, 0.08);
+      }
       saveAll();
       updateHUD();
       updateFishUI();
       fishPhase = "idle";
       btn.textContent = "🎣 한 번 더 던지기";
+      if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
     }
   });
+  function boastCatch() {
+    if (!lastFishCatch) return;
+    const caught = lastFishCatch.item;
+    const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
+    const msg = "🎣 [" + g.name + "] " + caught.name + " " + lastFishCatch.size + "cm " + caught.icon + " 획득!" + (lastFishCatch.isNew ? " NEW!" : "");
+    setSpeech(msg);
+    addBoardNote(msg, profile.name || "캠퍼", false);
+    showToast("📣 자랑 완료! 채팅 말풍선 + 게시판에 공유했어요");
+  }
+  document.getElementById("fish-boast-btn").addEventListener("click", boastCatch);
 
-  // =========================================================
-  // 9. Archery Range Mini-game (🎯 양궁장)
-  // =========================================================
-  const ARCH_TIERS = [
-    { max: 10, pts: 10, coins: 25, xp: 30, cls: "gold", text: "🎯 골드 불스아이! +10점 · 🪙+25 · +30XP" },
-    { max: 22, pts: 7, coins: 12, xp: 16, cls: "red", text: "🔴 빨간 영역! +7점 · 🪙+12 · +16XP" },
-    { max: 34, pts: 4, coins: 6, xp: 8, cls: "blue", text: "🔵 파란 영역! +4점 · 🪙+6 · +8XP" },
-    { max: 48, pts: 1, coins: 2, xp: 3, cls: "white", text: "⚪ 흰 영역! +1점 · 🪙+2 · +3XP" },
-    { max: 999, pts: 0, coins: 0, xp: 0, cls: "miss", text: "💨 빗나갔어요! 다음 화살을 노려요" }
-  ];
-  const ARCH_ARROWS_PER_ROUND = 5;
-  let archOpen = false, archRaf = null;
-  let archT0 = 0, archCx = 50, archCy = 50, archRound = 0, archArrows = ARCH_ARROWS_PER_ROUND;
-  let archPhase = "aim"; // aim | paused | done
-
-  function updateArcheryUI() {
-    document.getElementById("arch-round").textContent = archRound;
-    document.getElementById("arch-arrows").textContent = archArrows;
-    document.getElementById("arch-best").textContent = progress.archeryBest;
+  // ---- 도감 (Codex) UI ----
+  let codexFilter = "all";
+  function renderCodex() {
+    const grid = document.getElementById("codex-grid");
+    if (!grid) return;
+    const total = FISH_DEX.length;
+    const got = dexCollectedCount();
+    document.getElementById("codex-count").textContent = got + " / " + total;
+    const fCount = document.getElementById("fish-dex-count");
+    if (fCount) fCount.textContent = got + " / " + total;
+    ["all", "common", "uncommon", "rare", "legend"].forEach(function (f) {
+      const b = document.getElementById("codex-filter-" + f);
+      if (b) b.classList.toggle("active", codexFilter === f);
+    });
+    grid.innerHTML = "";
+    FISH_DEX.forEach(function (f) {
+      if (codexFilter !== "all" && f.grade !== codexFilter) return;
+      const rec = progress.collection[f.id];
+      const owned = !!(rec && rec.count > 0);
+      const g = FISH_GRADES[f.grade];
+      const card = document.createElement("div");
+      card.className = "codex-card " + f.grade + (owned ? "" : " locked");
+      card.setAttribute("data-fish", f.id);
+      const ic = document.createElement("div");
+      ic.className = "codex-icon";
+      ic.textContent = owned ? f.icon : "❓";
+      const nm = document.createElement("div");
+      nm.className = "codex-name";
+      nm.textContent = owned ? f.name : "???";
+      const sub = document.createElement("div");
+      sub.className = "codex-sub";
+      sub.textContent = owned ? (g.name + " · " + rec.count + "회 · 최대 " + rec.best + "cm") : (g.name + " · 미획득");
+      card.appendChild(ic); card.appendChild(nm); card.appendChild(sub);
+      grid.appendChild(card);
+    });
   }
-  function startArcheryRound() {
-    archRound = 0;
-    archArrows = ARCH_ARROWS_PER_ROUND;
-    archPhase = "aim";
-    archT0 = performance.now();
-    document.getElementById("arch-result").textContent = "조준점이 골드에 오면 발사하세요!";
-    document.getElementById("arch-result").style.color = "#ffd699";
-    document.getElementById("arch-shoot-btn").textContent = "🏹 발사!";
-    document.getElementById("arch-target").classList.remove("hit-gold");
-    updateArcheryUI();
-  }
-  function startArcheryLoop() {
-    archOpen = true;
-    const cross = document.getElementById("arch-cross");
-    const target = document.getElementById("arch-target");
-    function tick(now) {
-      if (!archOpen) return;
-      if (archPhase === "aim") {
-        const t = (now - archT0) / 1000;
-        archCx = 50 + 38 * Math.sin(t * 1.9);
-        archCy = 50 + 38 * Math.sin(t * 2.53 + 1.1);
-        cross.style.left = archCx + "%";
-        cross.style.top = archCy + "%";
-        const r = Math.hypot(archCx - 50, archCy - 50);
-        if (r <= 10) cross.classList.add("gold"); else cross.classList.remove("gold");
-        target.classList.remove("hit-gold");
-      }
-      archRaf = requestAnimationFrame(tick);
-    }
-    archRaf = requestAnimationFrame(tick);
-  }
-  function stopArcheryLoop() {
-    archOpen = false;
-    if (archRaf) cancelAnimationFrame(archRaf);
-  }
-  function shootArchery() {
-    if (!archOpen) return;
-    const resEl = document.getElementById("arch-result");
-    if (archPhase === "done") {
-      startArcheryRound();
-      return;
-    }
-    if (archPhase !== "aim" || archArrows <= 0) return;
-
-    const r = Math.hypot(archCx - 50, archCy - 50);
-    let tierIdx = ARCH_TIERS.length - 1;
-    for (let i = 0; i < ARCH_TIERS.length; i++) {
-      if (r <= ARCH_TIERS[i].max) { tierIdx = i; break; }
-    }
-    const tier = ARCH_TIERS[tierIdx];
-    archRound += tier.pts;
-    archArrows -= 1;
-    progress.coins += tier.coins;
-    progress.xp += tier.xp;
-    let recordText = "";
-    if (archRound > progress.archeryBest) {
-      progress.archeryBest = archRound;
-      recordText = " (신기록!)";
-    }
-    resEl.textContent = tier.text + recordText;
-    resEl.style.color = tier.cls === "gold" ? "#ffe066" : tier.cls === "miss" ? "#fda4af" : "#86efac";
-    if (tier.cls === "gold") {
-      document.getElementById("arch-target").classList.add("hit-gold");
-      spawnFirework(archTargets[1].x + 0.5, 1.6, archTargets[1].z);
-      spawnRing(archTargets[1].x + 0.6, 1.6, archTargets[1].z, 0xffe066, 0.3, 2.2, 0.5, 0.07);
-    } else if (tier.pts > 0) {
-      spawnBurst(archTargets[1].x + 0.5, 1.6, archTargets[1].z, [0xffffff, 0x60a5fa, 0xf87171], 6, 0.09);
-    }
-    archPhase = "paused";
-    saveAll();
-    updateHUD();
-    updateArcheryUI();
-
-    if (archArrows <= 0) {
-      let bonus = 0;
-      if (archRound >= 30) bonus = 20;
-      if (bonus > 0) {
-        progress.coins += bonus;
-        progress.xp += bonus;
-      }
-      progress.archeryPlays = (progress.archeryPlays || 0) + 1;
-      saveAll();
-      updateHUD();
-      archPhase = "done";
-      resEl.textContent = "🏁 한 판 종료! 합계 " + archRound + "점" + (bonus > 0 ? " · 보너스 🪙+" + bonus : "") + " · 최고 기록 " + progress.archeryBest + "점";
-      resEl.style.color = "#ffe066";
-      document.getElementById("arch-shoot-btn").textContent = "🔄 새 판 시작";
-      return;
-    }
-    setTimeout(function () {
-      if (archOpen && archArrows > 0) {
-        archPhase = "aim";
-        archT0 = performance.now();
-        document.getElementById("arch-shoot-btn").textContent = "🏹 다음 화살 발사!";
-      }
-    }, 550);
-  }
-  document.getElementById("arch-shoot-btn").addEventListener("click", shootArchery);
+  function setCodexFilter(f) { codexFilter = f; renderCodex(); }
+  document.getElementById("codex-filter-all").addEventListener("click", function () { setCodexFilter("all"); });
+  document.getElementById("codex-filter-common").addEventListener("click", function () { setCodexFilter("common"); });
+  document.getElementById("codex-filter-uncommon").addEventListener("click", function () { setCodexFilter("uncommon"); });
+  document.getElementById("codex-filter-rare").addEventListener("click", function () { setCodexFilter("rare"); });
+  document.getElementById("codex-filter-legend").addEventListener("click", function () { setCodexFilter("legend"); });
+  function openCodex() { renderCodex(); openModal("codex-modal"); }
+  document.getElementById("open-codex-btn").addEventListener("click", openCodex);
+  document.getElementById("fish-open-dex-btn").addEventListener("click", openCodex);
 
   // =========================================================
   // 10. Yard Shop (🛒 개인 마당 소품 상점)
@@ -799,9 +1048,12 @@
     document.getElementById("stat-lv").textContent = "Lv." + getLevel();
     document.getElementById("stat-streak").textContent = progress.streak + "일";
     document.getElementById("stat-coins").textContent = progress.coins;
-    document.getElementById("stat-arch").textContent = progress.archeryBest + "점";
+    document.getElementById("stat-chop").textContent = (progress.chopBest || 0) + "개";
     document.getElementById("stat-combo").textContent = "x" + progress.comboBest;
     document.getElementById("stat-tent").textContent = "Lv." + progress.tentLv;
+    document.getElementById("stat-fish").textContent = progress.fishBest + "cm";
+    document.getElementById("stat-dex").textContent = dexCollectedCount() + " / " + FISH_DEX.length;
+    document.getElementById("stat-quiz").textContent = (progress.quizCorrect || 0) + "문제";
 
     const tier = tierInfo(progress.tentLv);
     const nextLv = progress.tentLv + 1;
@@ -857,13 +1109,8 @@
   });
 
   // ---- Top Quick Menu Buttons ----
-  document.getElementById("open-chop-btn").addEventListener("click", function () { openModal("chop-modal"); startChopLoop(); });
+  document.getElementById("open-chop-btn").addEventListener("click", function () { openChopModal(); });
   document.getElementById("open-fish-btn").addEventListener("click", function () { updateFishUI(); resetFishState(); openModal("fish-modal"); });
-  document.getElementById("open-arch-btn").addEventListener("click", function () {
-    openModal("archery-modal");
-    startArcheryRound();
-    startArcheryLoop();
-  });
   document.getElementById("open-shop-btn").addEventListener("click", function () { renderShop(); openModal("shop-modal"); });
   document.getElementById("open-board-btn").addEventListener("click", function () { renderNotes(); openModal("board-modal"); });
   document.getElementById("open-rank-btn").addEventListener("click", function () { renderRankModal(); openModal("rank-modal"); });
@@ -871,7 +1118,7 @@
   // =========================================================
   // 12. Three.js Scene (확장된 캠핑장 · WORLD_RADIUS 30)
   // =========================================================
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "default" });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "default", preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
@@ -996,12 +1243,18 @@
   const PITCH_Z = 19.0;
   const PITCH_HALF_W = 7.0;
   const PITCH_HALF_D = 4.0;
-  const archSpot = { x: -20.2, z: 8.0 };
-  const archTargets = [
-    { x: -26.5, z: 4.6 },
-    { x: -26.5, z: 8.0 },
-    { x: -26.5, z: 11.4 }
-  ];
+  // v5: 축구장 외곽 낮은 나무 울타리 (바운스 + 남쪽 중앙 입구)
+  const FENCE_HALF_X = PITCH_HALF_W + 1.0; // 8.0
+  const FENCE_HALF_Z = PITCH_HALF_D + 1.0; // 5.0
+  const FENCE_SOUTH_GAP = 2.2;
+  const FENCE_Z_N = PITCH_Z - FENCE_HALF_Z; // 14
+  const FENCE_Z_S = PITCH_Z + FENCE_HALF_Z; // 24
+  const FENCE_HEIGHT = 0.85;
+  // v5: A팀(빨강) / B팀(파랑) 발판 (골대 옆)
+  const teamPads = {
+    A: { team: "A", x: -10.2, z: PITCH_Z - 1.2, r: 1.25 },
+    B: { team: "B", x: 10.2, z: PITCH_Z - 1.2, r: 1.25 }
+  };
   const trainCenter = { x: 19.5, z: 12.0 };
 
   // =========================================================
@@ -1485,12 +1738,25 @@
   const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.65, 10), logMat);
   stump.position.set(chopSpot.x, 0.32, chopSpot.z); stump.castShadow = true;
   scene.add(stump);
-  const axeHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6), new THREE.MeshStandardMaterial({ color: 0xa67c52 }));
-  axeHandle.position.set(chopSpot.x + 0.15, 0.85, chopSpot.z); axeHandle.rotation.z = -0.35;
-  scene.add(axeHandle);
-  const axeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.08), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.5, roughness: 0.3 }));
-  axeBlade.position.set(chopSpot.x + 0.32, 1.2, chopSpot.z);
-  scene.add(axeBlade);
+  const chopLogOnStump = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.24, 0.95, 12),
+    new THREE.MeshStandardMaterial({ color: 0xb98555, roughness: 0.9 })
+  );
+  chopLogOnStump.rotation.z = Math.PI / 2;
+  chopLogOnStump.position.set(chopSpot.x, 0.78, chopSpot.z);
+  chopLogOnStump.castShadow = true;
+  scene.add(chopLogOnStump);
+  // v5: 도끼는 피벗 그룹이라 장작 쪼갤 때마다 스윙 모션이 보여요
+  const axeGroup = new THREE.Group();
+  axeGroup.position.set(chopSpot.x + 0.25, 0.78, chopSpot.z);
+  const axeHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8), new THREE.MeshStandardMaterial({ color: 0xa67c52 }));
+  axeHandle.position.set(0, 0.5, 0);
+  axeGroup.add(axeHandle);
+  const axeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.09), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.5, roughness: 0.3 }));
+  axeBlade.position.set(0.14, 1.0, 0);
+  axeGroup.add(axeBlade);
+  axeGroup.rotation.z = -0.55;
+  scene.add(axeGroup);
   colliders.push({ x: chopSpot.x, z: chopSpot.z, r: 0.95 });
   // log pile decoration
   for (let i = 0; i < 3; i++) {
@@ -1628,52 +1894,124 @@
   ball.position.set(0, 0.44, PITCH_Z); ball.castShadow = true;
   scene.add(ball);
   const ballState = { vx: 0, vy: 0, vz: 0 };
-  const BALL_BOUND_X = PITCH_HALF_W + 1.7;
-  const BALL_BOUND_Z = PITCH_HALF_D + 1.7;
   let ballResetCooldown = 0;
 
-  // 6) Archery Range (West-South) 🎯
-  const archLine = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 8.0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }));
-  archLine.position.set(archSpot.x + 0.6, 0.035, archSpot.z);
-  scene.add(archLine);
-  function buildArcheryTarget(tx, tz) {
-    const g = new THREE.Group();
-    g.position.set(tx, 0, tz);
-    g.rotation.y = Math.PI / 2; // face +x (toward shooting line)
-    const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.7, 6), darkWoodMat);
-    leg1.position.set(-0.35, 0.85, 0); g.add(leg1);
-    const leg2 = leg1.clone(); leg2.position.x = 0.35; g.add(leg2);
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), darkWoodMat);
-    bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.4, 0); g.add(bar);
-    const back = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.14, 24), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.8 }));
-    back.rotation.x = Math.PI / 2; back.position.set(0, 1.95, 0); g.add(back);
-    const blue = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.16, 24), new THREE.MeshStandardMaterial({ color: 0x60a5fa }));
-    blue.rotation.x = Math.PI / 2; blue.position.set(0, 1.95, 0.01); g.add(blue);
-    const red = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.18, 24), new THREE.MeshStandardMaterial({ color: 0xf87171 }));
-    red.rotation.x = Math.PI / 2; red.position.set(0, 1.95, 0.02); g.add(red);
-    const gold = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 24), new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x3a2a00 }));
-    gold.rotation.x = Math.PI / 2; gold.position.set(0, 1.95, 0.03); g.add(gold);
-    scene.add(g);
-    colliders.push({ x: tx, z: tz, r: 0.7 });
-    return g;
+  // ---- v5: 축구장 외곽 낮은 나무 울타리 (시각 + 충돌 바운더리) ----
+  const fenceSegments = [
+    { x1: -FENCE_HALF_X, z1: FENCE_Z_N, x2: FENCE_HALF_X, z2: FENCE_Z_N }, // 북
+    { x1: -FENCE_HALF_X, z1: FENCE_Z_S, x2: -FENCE_SOUTH_GAP, z2: FENCE_Z_S }, // 남(서쪽)
+    { x1: FENCE_SOUTH_GAP, z1: FENCE_Z_S, x2: FENCE_HALF_X, z2: FENCE_Z_S }, // 남(동쪽)
+    { x1: -FENCE_HALF_X, z1: FENCE_Z_N, x2: -FENCE_HALF_X, z2: FENCE_Z_S }, // 서
+    { x1: FENCE_HALF_X, z1: FENCE_Z_N, x2: FENCE_HALF_X, z2: FENCE_Z_S } // 동
+  ];
+  fenceSegments.forEach(function (seg) {
+    const len = Math.hypot(seg.x2 - seg.x1, seg.z2 - seg.z1);
+    const midX = (seg.x1 + seg.x2) / 2, midZ = (seg.z1 + seg.z2) / 2;
+    const isXAxis = Math.abs(seg.x2 - seg.x1) > Math.abs(seg.z2 - seg.z1);
+    const nPosts = Math.max(2, Math.round(len / 1.4) + 1);
+    for (let i = 0; i < nPosts; i++) {
+      const t = i / (nPosts - 1);
+      const px2 = seg.x1 + (seg.x2 - seg.x1) * t, pz2 = seg.z1 + (seg.z2 - seg.z1) * t;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, FENCE_HEIGHT, 7), darkWoodMat);
+      post.position.set(px2, FENCE_HEIGHT / 2, pz2);
+      post.castShadow = true;
+      scene.add(post);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), woodMat);
+      cap.position.set(px2, FENCE_HEIGHT + 0.02, pz2);
+      scene.add(cap);
+    }
+    [0.35, 0.68].forEach(function (ry) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(isXAxis ? len : 0.06, 0.07, isXAxis ? 0.06 : len), woodMat);
+      rail.position.set(midX, ry, midZ);
+      scene.add(rail);
+    });
+  });
+
+  // ---- v5: A팀(빨강) / B팀(파랑) 3D 발판 (골대 옆) ----
+  const teamPadMeshes = {};
+  ["A", "B"].forEach(function (tid) {
+    const p = teamPads[tid];
+    const tm = TEAMS[tid];
+    const padGrp = new THREE.Group();
+    padGrp.position.set(p.x, 0, p.z);
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(p.r, p.r + 0.12, 0.1, 32),
+      new THREE.MeshStandardMaterial({ color: tm.colorHex, emissive: tm.colorHex, emissiveIntensity: 0.45, roughness: 0.5 })
+    );
+    base.position.y = 0.05;
+    padGrp.add(base);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(p.r - 0.12, 0.06, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.11;
+    padGrp.add(ring);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 7), darkWoodMat);
+    pole.position.set(0, 0.8, -p.r + 0.15);
+    padGrp.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), new THREE.MeshBasicMaterial({ color: tm.colorHex, side: THREE.DoubleSide }));
+    flag.position.set(0.42, 1.45, -p.r + 0.15);
+    padGrp.add(flag);
+    scene.add(padGrp);
+    teamPadMeshes[tid] = padGrp;
+  });
+  // 골대 앞 A/B 팀 컬러 링
+  const goalTeamRingA = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.07, 8, 36), new THREE.MeshBasicMaterial({ color: TEAMS.A.colorHex }));
+  goalTeamRingA.rotation.x = Math.PI / 2; goalTeamRingA.position.set(-PITCH_HALF_W + 0.3, 0.05, PITCH_Z);
+  scene.add(goalTeamRingA);
+  const goalTeamRingB = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.07, 8, 36), new THREE.MeshBasicMaterial({ color: TEAMS.B.colorHex }));
+  goalTeamRingB.rotation.x = Math.PI / 2; goalTeamRingB.position.set(PITCH_HALF_W - 0.3, 0.05, PITCH_Z);
+  scene.add(goalTeamRingB);
+
+  // 6) v5: (양궁장 삭제) 서쪽 남쪽 구역 → 잔디 · 소나무 · 바위 · 들꽃으로 자연스럽게 정리
+  const pineLeafMat = new THREE.MeshStandardMaterial({ color: 0x2f633e, roughness: 0.9, flatShading: true });
+  sharedMats.push(pineLeafMat);
+  function addPineTree(x, z, s) {
+    const r = Math.hypot(x, z);
+    const t = new THREE.Group();
+    t.position.set(x, r > 31 ? -0.6 : 0, z);
+    t.scale.setScalar(s);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.2, 6), logMat);
+    tr.position.y = 0.6;
+    const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.2, 6), pineLeafMat);
+    c1.position.y = 1.9; c1.castShadow = true;
+    const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.8, 6), pineLeafMat);
+    c2.position.y = 3.1; c2.castShadow = true;
+    t.add(tr, c1, c2);
+    scene.add(t);
+    if (r < 29.8) colliders.push({ x: x, z: z, r: 0.75 * s });
   }
-  const archTargetMeshes = archTargets.map(function (t) { return buildArcheryTarget(t.x, t.z); });
-  // wooden fence behind targets
-  for (let i = 0; i < 9; i++) {
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.1, 6), darkWoodMat);
-    f.position.set(-28.3, 0.55, 3.2 + i * 1.2);
-    scene.add(f);
+  addPineTree(-25.0, 5.2, 1.15);
+  addPineTree(-21.8, 9.4, 1.05);
+  addPineTree(-25.8, 11.6, 1.2);
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x7c8490, roughness: 0.95, flatShading: true });
+  sharedMats.push(rockMat);
+  [[-19.6, 6.2, 0.85, 0.6], [-23.2, 4.0, 0.55, 0.5], [-24.2, 8.4, 0.7, 0.55], [-20.4, 11.8, 0.6, 0.45], [-27.0, 7.6, 0.5, 0.4]].forEach(function (rk, i) {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rk[2], 0), rockMat);
+    rock.position.set(rk[0], rk[3] * 0.55, rk[1]);
+    rock.scale.set(1.15, rk[3], 1.0);
+    rock.rotation.y = i * 1.3;
+    rock.castShadow = true;
+    scene.add(rock);
+    colliders.push({ x: rk[0], z: rk[1], r: rk[2] * 0.75 });
+  });
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0x4f8a4a, roughness: 0.95 });
+  sharedMats.push(bushMat);
+  [[-22.6, 6.6, 0.5], [-26.2, 9.4, 0.58], [-20.8, 8.2, 0.42], [-23.8, 12.2, 0.48], [-27.6, 4.4, 0.5]].forEach(function (b) {
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(b[2], 14, 10), bushMat);
+    bush.position.set(b[0], b[2] * 0.6, b[1]);
+    bush.scale.set(1.2, 0.8, 1.1);
+    scene.add(bush);
+  });
+  const flowerCols = [0xff7aa2, 0xffd166, 0xffffff, 0xb18cff, 0x7fd1f0];
+  for (let i = 0; i < 22; i++) {
+    const fx = -19.5 - Math.random() * 8.0;
+    const fz = 3.0 + Math.random() * 10.5;
+    if (Math.hypot(fx, fz) > 28.5) continue;
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshStandardMaterial({ color: flowerCols[i % flowerCols.length], roughness: 0.7 }));
+    fl.position.set(fx, 0.16, fz);
+    scene.add(fl);
   }
-  // bow rack near the shooting line
-  const rack = new THREE.Group();
-  rack.position.set(archSpot.x + 1.6, 0, archSpot.z - 3.6);
-  const rackPost = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.5, 6), darkWoodMat);
-  rackPost.position.y = 0.75; rack.add(rackPost);
-  const rackBar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.1), woodMat);
-  rackBar.position.y = 1.35; rack.add(rackBar);
-  const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 6, 14, Math.PI), new THREE.MeshStandardMaterial({ color: 0xc79a5b }));
-  bowArc.position.set(0.25, 1.15, 0.1); bowArc.rotation.z = -Math.PI / 2; rack.add(bowArc);
-  scene.add(rack);
+  const westLawn = new THREE.Mesh(new THREE.CircleGeometry(6.2, 36), new THREE.MeshStandardMaterial({ color: 0x4a7346, roughness: 0.98 }));
+  westLawn.rotation.x = -Math.PI / 2; westLawn.position.set(-23.0, 0.012, 8.2); westLawn.receiveShadow = true;
+  scene.add(westLawn);
 
   // 7) Training Yard 🥊 (East-South) — 허수아비 & 샌드백
   const trainTargets = [];
@@ -1833,7 +2171,9 @@
   }
 
   // =========================================================
-  // 16. 🐑 Sheep Character Builder (v4)
+  // 16. 🐑 Cute Squishy Sheep Builder (v5 · 매끈 동글동글 아기자기 양)
+  //     - 작은 구체 여러 개를 덕지덕지 붙이던 플리스 구성 완전 폐기
+  //     - 매끈한 단일 SphereGeometry(r, 24, 18) 타원형 몸통 + 둥근 머리 + 앞머리 1뭉치 + 꼬리 1개 + 짧은 다리 4개
   // =========================================================
   function buildCharacter(cfg) {
     cfg = cfg || {};
@@ -1846,286 +2186,296 @@
     const accIdx = ACCENTS[cfg.accentIdx] ? cfg.accentIdx : 0;
     const woolHex = WOOL_COLORS[woolIdx].hex;
     const toneHex = FACE_TONES[toneIdx].hex;
-    const accHex = ACCENTS[accIdx].hex;
+    // v5: 팀 컬러가 있으면 포인트 색(모자·스카프·넥타이·깃발)을 팀 컬러로 덮어씀
+    const accHex = (typeof cfg.teamColor === "number") ? cfg.teamColor : ACCENTS[accIdx].hex;
 
-    const woolMat = new THREE.MeshStandardMaterial({ color: woolHex, roughness: 0.96, flatShading: true });
-    const faceMat = new THREE.MeshStandardMaterial({ color: toneHex, roughness: 0.78 });
+    const woolMat = new THREE.MeshStandardMaterial({ color: woolHex, roughness: 0.95 });
+    const faceMat = new THREE.MeshStandardMaterial({ color: toneHex, roughness: 0.8 });
     const accMat = new THREE.MeshStandardMaterial({ color: accHex, roughness: 0.72 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x26232b, roughness: 0.55 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1f1b24, roughness: 0.26, metalness: 0.12 });
     const hoofMat = new THREE.MeshStandardMaterial({ color: 0x4a3b35, roughness: 0.85 });
-    const pinkMat = new THREE.MeshStandardMaterial({ color: 0xffa3b5, roughness: 0.8 });
+    const pinkMat = new THREE.MeshStandardMaterial({ color: 0xffa3b5, roughness: 0.85 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3, metalness: 0.55 });
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+    const muzzleMat = new THREE.MeshStandardMaterial({ color: 0xfbe3d3, roughness: 0.82 });
 
-    // ---- Legs (4) ----
+    // ---- 짧고 앙증맞은 다리 4개 ----
     const legs = [];
-    [[-0.26, 0.3], [0.26, 0.3], [-0.26, -0.32], [0.26, -0.32]].forEach(function (d) {
+    [[-0.27, 0.30], [0.27, 0.30], [-0.27, -0.30], [0.27, -0.30]].forEach(function (d) {
       const legG = new THREE.Group();
-      legG.position.set(d[0], 0.42, d[1]);
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.42, 8), hoofMat);
-      l.position.y = -0.21; l.castShadow = true;
+      legG.position.set(d[0], 0.37, d[1]);
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.095, 0.30, 12), faceMat);
+      l.position.y = -0.16; l.castShadow = true;
       legG.add(l);
-      const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.095, 0.1, 8), darkMat);
-      hoof.position.y = -0.37;
+      const hoof = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 8), hoofMat);
+      hoof.position.y = -0.30; hoof.scale.set(1, 0.62, 1.08);
       legG.add(hoof);
-      const cuff = new THREE.Mesh(new THREE.SphereGeometry(0.125, 7, 6), woolMat);
-      cuff.position.y = -0.02;
+      const cuff = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 10), woolMat);
+      cuff.position.y = 0.0; cuff.scale.set(1, 0.72, 1);
       legG.add(cuff);
       root.add(legG);
       legs.push(legG);
     });
 
-    // ---- Fluffy wool body ----
+    // ---- 매끈하고 동글동글한 몸통 (단일 SphereGeometry 24x18 타원형 · 약간 통통) ----
     const bodyG = new THREE.Group();
     bodyG.position.y = 0.86;
     bg.add(bodyG);
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), woolMat);
-    core.scale.set(1.0, 0.86, 1.12); core.castShadow = true; bodyG.add(core);
-    const puffDefs = [
-      [0.0, 0.42, 0.08, 0.34], [0.0, 0.36, -0.42, 0.32], [0.36, 0.2, -0.34, 0.3], [-0.36, 0.2, -0.34, 0.3],
-      [0.42, 0.1, 0.28, 0.3], [-0.42, 0.1, 0.28, 0.3], [0.2, 0.3, 0.5, 0.28], [-0.2, 0.3, 0.5, 0.28],
-      [0.0, -0.32, 0.32, 0.28], [0.0, -0.28, -0.36, 0.28], [0.4, -0.18, 0.05, 0.28], [-0.4, -0.18, 0.05, 0.28]
-    ];
-    puffDefs.forEach(function (p) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(p[3], 7, 6), woolMat);
-      m.position.set(p[0], p[1], p[2]);
-      m.castShadow = true;
-      bodyG.add(m);
-    });
-    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 6), woolMat);
-    tail.position.set(0, 0.14, -0.76);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 18), woolMat);
+    core.scale.set(1.04, 0.9, 1.14);
+    core.castShadow = true;
+    core.name = "sheep-body";
+    core.userData.part = "body";
+    bodyG.add(core);
+    // 동글한 꼬리 1개
+    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), woolMat);
+    tail.position.set(0, 0.10, -0.70);
+    tail.name = "sheep-tail";
+    tail.userData.part = "tail";
     bodyG.add(tail);
 
-    // ---- Head ----
+    // ---- 둥근 머리 ----
     const headG = new THREE.Group();
-    headG.position.set(0, 1.2, 0.5);
+    headG.position.set(0, 1.26, 0.50);
     bg.add(headG);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12), faceMat);
-    head.scale.set(0.98, 0.92, 0.96);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), faceMat);
+    head.scale.set(1.0, 0.94, 0.96);
     head.castShadow = true;
+    head.name = "sheep-head";
+    head.userData.part = "head";
     headG.add(head);
-    [[0, 0.29, -0.06, 0.25], [0.19, 0.25, 0.0, 0.18], [-0.19, 0.25, 0.0, 0.18], [0, 0.24, 0.13, 0.17]].forEach(function (t) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(t[3], 7, 6), woolMat);
-      m.position.set(t[0], t[1], t[2]);
-      headG.add(m);
-    });
+    // 몽실한 앞머리 1뭉치
+    const forelock = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 14), woolMat);
+    forelock.position.set(0, 0.30, 0.18);
+    forelock.scale.set(1.25, 0.8, 1.05);
+    forelock.name = "sheep-forelock";
+    forelock.userData.part = "forelock";
+    headG.add(forelock);
+    // 작고 납작한 귀여운 귀 2개
     [-1, 1].forEach(function (s) {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), faceMat);
-      ear.position.set(s * 0.4, 0.1, -0.03);
-      ear.scale.set(1.5, 0.5, 0.8);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), faceMat);
+      ear.position.set(s * 0.40, 0.12, 0.0);
+      ear.scale.set(1.45, 0.42, 0.72);
       ear.rotation.z = -s * 0.5;
       headG.add(ear);
-      const inner = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), pinkMat);
-      inner.position.set(s * 0.42, 0.08, 0.02);
-      inner.scale.set(1.3, 0.3, 0.6);
+      const inner = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 8), pinkMat);
+      inner.position.set(s * 0.42, 0.105, 0.035);
+      inner.scale.set(1.15, 0.28, 0.55);
       inner.rotation.z = -s * 0.5;
       headG.add(inner);
     });
-    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfbe3d3, roughness: 0.8 }));
-    muzzle.position.set(0, -0.1, 0.28); muzzle.scale.set(1.05, 0.72, 0.62);
+    // 분홍 볼터치
+    [-1, 1].forEach(function (s) {
+      const ch = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8), pinkMat);
+      ch.position.set(s * 0.255, -0.075, 0.31);
+      ch.scale.set(1.25, 0.62, 0.3);
+      headG.add(ch);
+    });
+    // 말랑 주둥이 + 코
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 12), muzzleMat);
+    muzzle.position.set(0, -0.10, 0.345);
+    muzzle.scale.set(1.05, 0.72, 0.55);
     headG.add(muzzle);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), pinkMat);
-    nose.position.set(0, -0.055, 0.385); nose.scale.set(1.3, 0.8, 0.6);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), pinkMat);
+    nose.position.set(0, -0.065, 0.43);
+    nose.scale.set(1.3, 0.8, 0.55);
     headG.add(nose);
 
-    // ---- Expression ----
+    // ---- 표정: 크고 반짝이는 까만 눈 ----
     const faceId = FACES.some(function (f) { return f.id === cfg.face; }) ? cfg.face : "smile";
-    const eyeGeo = new THREE.SphereGeometry(0.062, 8, 8);
-    const eL = new THREE.Mesh(eyeGeo, darkMat); eL.position.set(-0.15, 0.04, 0.315);
-    const eR = new THREE.Mesh(eyeGeo, darkMat); eR.position.set(0.15, 0.04, 0.315);
-    if (faceId === "wink") { eR.scale.set(1.25, 0.24, 0.8); }
-    else if (faceId === "sleepy") { eL.scale.set(1.2, 0.42, 0.8); eR.scale.set(1.2, 0.42, 0.8); }
-    else if (faceId === "wow") { eL.scale.set(1.25, 1.25, 1); eR.scale.set(1.25, 1.25, 1); }
-    else if (faceId === "smile") { eL.scale.set(1.05, 0.85, 1); eR.scale.set(1.05, 0.85, 1); }
+    const eyeGeo = new THREE.SphereGeometry(0.075, 16, 12);
+    const eL = new THREE.Mesh(eyeGeo, darkMat); eL.position.set(-0.165, 0.035, 0.372);
+    const eR = new THREE.Mesh(eyeGeo, darkMat); eR.position.set(0.165, 0.035, 0.372);
+    if (faceId === "wink") { eR.scale.set(1.2, 0.22, 0.8); }
+    else if (faceId === "sleepy") { eL.scale.set(1.2, 0.38, 0.8); eR.scale.set(1.2, 0.38, 0.8); }
+    else if (faceId === "wow") { eL.scale.set(1.22, 1.22, 1); eR.scale.set(1.22, 1.22, 1); }
     headG.add(eL, eR);
+    const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     [-1, 1].forEach(function (s) {
       if ((faceId === "wink" && s === 1) || faceId === "sleepy") return;
-      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.02, 5, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-      shine.position.set(s * 0.15 + 0.02, 0.065, 0.365);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), shineMat);
+      shine.position.set(s * 0.165 + 0.024, 0.035 + 0.028, 0.428);
       headG.add(shine);
-    });
-    [-1, 1].forEach(function (s) {
-      const ch = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 5), pinkMat);
-      ch.position.set(s * 0.25, -0.06, 0.24); ch.scale.set(1.3, 0.62, 0.4);
-      headG.add(ch);
+      const shine2 = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), shineMat);
+      shine2.position.set(s * 0.165 - 0.022, 0.035 - 0.024, 0.436);
+      headG.add(shine2);
     });
     const mouthMat = new THREE.MeshStandardMaterial({ color: 0x3a2c2c, roughness: 0.8 });
     if (faceId === "smile" || faceId === "wink") {
-      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 5, 12, Math.PI), mouthMat);
-      smile.position.set(0, -0.14, 0.345); smile.rotation.z = Math.PI;
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.016, 6, 14, Math.PI), mouthMat);
+      smile.position.set(0, -0.14, 0.40); smile.rotation.z = Math.PI;
       headG.add(smile);
     } else if (faceId === "wow") {
-      const om = new THREE.Mesh(new THREE.SphereGeometry(0.05, 7, 6), mouthMat);
-      om.position.set(0, -0.15, 0.34); om.scale.set(1, 1.25, 0.5);
+      const om = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), mouthMat);
+      om.position.set(0, -0.15, 0.395); om.scale.set(1, 1.25, 0.5);
       headG.add(om);
     } else {
-      const flat = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.018, 0.02), mouthMat);
-      flat.position.set(0, -0.15, 0.35);
+      const flat = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.016, 0.02), mouthMat);
+      flat.position.set(0, -0.15, 0.405);
       headG.add(flat);
     }
 
-    // ---- Glasses ----
+    // ---- 안경 (매끈한 비율에 맞게 핏 정리: 눈 위치 ±0.165, 0.035, z 0.37) ----
     const gId = GLASSES.some(function (g) { return g.id === cfg.glasses; }) ? cfg.glasses : "none";
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.35, metalness: 0.35 });
     if (gId === "round") {
       [-1, 1].forEach(function (s) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.02, 6, 16), frameMat);
-        ring.position.set(s * 0.15, 0.04, 0.35);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.02, 8, 20), frameMat);
+        ring.position.set(s * 0.165, 0.035, 0.415);
         headG.add(ring);
+        const temple = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.34), frameMat);
+        temple.position.set(s * 0.32, 0.06, 0.24);
+        headG.add(temple);
       });
       const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.02), frameMat);
-      bridge.position.set(0, 0.04, 0.35); headG.add(bridge);
-      [-1, 1].forEach(function (s) {
-        const temple = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.34), frameMat);
-        temple.position.set(s * 0.30, 0.07, 0.19); headG.add(temple);
-      });
+      bridge.position.set(0, 0.04, 0.415); headG.add(bridge);
     } else if (gId === "brow") {
-      const lensMat = new THREE.MeshStandardMaterial({ color: 0x4a3428, transparent: true, opacity: 0.5, roughness: 0.3 });
+      const lensMat = new THREE.MeshStandardMaterial({ color: 0x4a3428, transparent: true, opacity: 0.45, roughness: 0.3 });
       [-1, 1].forEach(function (s) {
-        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.165, 0.028), lensMat);
-        lens.position.set(s * 0.15, 0.035, 0.345); headG.add(lens);
-        const top = new THREE.Mesh(new THREE.BoxGeometry(0.235, 0.04, 0.045), frameMat);
-        top.position.set(s * 0.15, 0.12, 0.35); headG.add(top);
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.165, 0.028), lensMat);
+        lens.position.set(s * 0.165, 0.035, 0.425); headG.add(lens);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.04, 0.045), frameMat);
+        top.position.set(s * 0.165, 0.125, 0.42); headG.add(top);
         const outer = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.04), frameMat);
-        outer.position.set(s * 0.27, 0.035, 0.348); headG.add(outer);
+        outer.position.set(s * 0.29, 0.035, 0.41); headG.add(outer);
       });
       const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 0.04), frameMat);
-      bridge.position.set(0, 0.075, 0.35); headG.add(bridge);
+      bridge.position.set(0, 0.07, 0.42); headG.add(bridge);
     } else if (gId === "sun") {
       [-1, 1].forEach(function (s) {
-        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.16, 0.035), darkMat);
-        lens.position.set(s * 0.155, 0.04, 0.345); headG.add(lens);
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.035), darkMat);
+        lens.position.set(s * 0.165, 0.035, 0.425); headG.add(lens);
       });
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.03, 0.04), darkMat);
-      bar.position.set(0, 0.11, 0.35); headG.add(bar);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.03, 0.04), darkMat);
+      bar.position.set(0, 0.115, 0.42); headG.add(bar);
       const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.04), darkMat);
-      bridge.position.set(0, 0.07, 0.35); headG.add(bridge);
+      bridge.position.set(0, 0.06, 0.42); headG.add(bridge);
     } else if (gId === "heart") {
       const heartMat = new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 });
       [-1, 1].forEach(function (s) {
-        const lens = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), heartMat);
-        lens.position.set(s * 0.155, 0.03, 0.335); lens.scale.set(1.0, 0.92, 0.32); headG.add(lens);
+        const lens = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), heartMat);
+        lens.position.set(s * 0.165, 0.03, 0.40); lens.scale.set(1.0, 0.92, 0.32); headG.add(lens);
         [-0.05, 0.05].forEach(function (ox) {
-          const bump = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), heartMat);
-          bump.position.set(s * 0.155 + ox, 0.095, 0.335); bump.scale.set(1, 1, 0.32); headG.add(bump);
+          const bump = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), heartMat);
+          bump.position.set(s * 0.165 + ox, 0.095, 0.40); bump.scale.set(1, 1, 0.32); headG.add(bump);
         });
       });
       const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 0.03), heartMat);
-      bridge.position.set(0, 0.08, 0.35); headG.add(bridge);
+      bridge.position.set(0, 0.08, 0.415); headG.add(bridge);
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.03), new THREE.MeshStandardMaterial({ color: 0x8a1f35 }));
-      bar.position.set(0, 0.145, 0.345); headG.add(bar);
+      bar.position.set(0, 0.15, 0.41); headG.add(bar);
     }
 
-    // ---- Horns / Hats ----
+    // ---- 뿔 / 모자 (둥근 머리 반지름 0.42, 윗부분 y≈0.40 기준으로 핏 정리) ----
     const hh = HORN_HATS.some(function (h) { return h.id === cfg.hornHat; }) ? cfg.hornHat : "none";
     if (hh === "baby_horn") {
       const hornMat = new THREE.MeshStandardMaterial({ color: 0xfff1d6, roughness: 0.6 });
       [-1, 1].forEach(function (s) {
-        const h = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 6), hornMat);
-        h.position.set(s * 0.2, 0.43, 0.02); h.rotation.z = -s * 0.28;
+        const h = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 10), hornMat);
+        h.position.set(s * 0.19, 0.45, 0.02); h.rotation.z = -s * 0.28;
         headG.add(h);
       });
     } else if (hh === "gold_horn") {
       [-1, 1].forEach(function (s) {
-        const h = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.052, 7, 12, Math.PI * 0.9), goldMat);
-        h.position.set(s * 0.31, 0.27, 0.02);
+        const h = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.052, 8, 14, Math.PI * 0.9), goldMat);
+        h.position.set(s * 0.34, 0.29, 0.02);
         h.rotation.y = Math.PI / 2 * s;
         h.rotation.z = 0.3 * s;
         headG.add(h);
       });
     } else if (hh === "beanie") {
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.56), accMat);
-      dome.position.set(0, 0.14, -0.02); dome.scale.set(1, 0.95, 0.98);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.455, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), accMat);
+      dome.position.set(0, 0.10, -0.01); dome.scale.set(1.02, 0.95, 0.98);
       headG.add(dome);
-      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.385, 0.065, 6, 16), whiteMat);
-      brim.position.set(0, 0.15, -0.02); brim.rotation.x = Math.PI / 2; brim.scale.set(1, 0.98, 1);
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 10, 24), whiteMat);
+      brim.position.set(0, 0.12, -0.01); brim.rotation.x = Math.PI / 2;
       headG.add(brim);
-      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.115, 8, 7), whiteMat);
-      pom.position.set(0, 0.59, -0.02);
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), whiteMat);
+      pom.position.set(0, 0.60, -0.01);
       headG.add(pom);
     } else if (hh === "camp_hat") {
       const hatMat = new THREE.MeshStandardMaterial({ color: 0xcaa472, roughness: 0.85 });
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.68, 0.06, 16), hatMat);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.74, 0.06, 24), hatMat);
       brim.position.set(0, 0.34, -0.01); headG.add(brim);
-      const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.4, 0.28, 12), hatMat);
-      cr.position.set(0, 0.5, -0.01); headG.add(cr);
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.395, 0.41, 0.075, 12), accMat);
-      band.position.set(0, 0.395, -0.01); headG.add(band);
+      const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.43, 0.30, 18), hatMat);
+      cr.position.set(0, 0.51, -0.01); headG.add(cr);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.44, 0.075, 18), accMat);
+      band.position.set(0, 0.40, -0.01); headG.add(band);
     } else if (hh === "crown") {
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.31, 0.16, 10), goldMat);
-      base.position.set(0, 0.43, -0.01); headG.add(base);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.34, 0.16, 18), goldMat);
+      base.position.set(0, 0.42, -0.01); headG.add(base);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.17, 4), goldMat);
-        spike.position.set(Math.cos(a) * 0.27, 0.59, Math.sin(a) * 0.27 - 0.01);
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.17, 6), goldMat);
+        spike.position.set(Math.cos(a) * 0.30, 0.58, Math.sin(a) * 0.30 - 0.01);
         headG.add(spike);
       }
-      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: 0.3 }));
-      gem.position.set(0, 0.44, 0.305); headG.add(gem);
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: 0.3 }));
+      gem.position.set(0, 0.42, 0.335); headG.add(gem);
     } else if (hh === "ribbon") {
       [-1, 1].forEach(function (s) {
-        const loop = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 4), accMat);
+        const loop = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.30, 6), accMat);
         loop.rotation.z = s * Math.PI / 2;
-        loop.position.set(s * 0.19, 0.44, 0.02);
+        loop.position.set(s * 0.20, 0.46, 0.0);
         headG.add(loop);
       });
-      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 7, 6), accMat);
-      knot.position.set(0, 0.44, 0.04); headG.add(knot);
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), accMat);
+      knot.position.set(0, 0.46, 0.02); headG.add(knot);
     } else if (hh === "flower_hat") {
       const cols = [0xff7aa2, 0xffffff, 0xffd166, 0xb18cff, 0xff9c54, 0x7fd1f0];
       for (let k = 0; k < 7; k++) {
         const a = (k / 7) * Math.PI * 2;
-        const fx = Math.cos(a) * 0.3, fz = Math.sin(a) * 0.28 - 0.02, fy = 0.36 + Math.sin(a * 2) * 0.02;
-        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.1, 7, 6), new THREE.MeshStandardMaterial({ color: cols[k % cols.length], roughness: 0.7 }));
+        const fx = Math.cos(a) * 0.32, fz = Math.sin(a) * 0.30 - 0.02, fy = 0.34 + Math.sin(a * 2) * 0.02;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), new THREE.MeshStandardMaterial({ color: cols[k % cols.length], roughness: 0.7 }));
         petal.position.set(fx, fy, fz); petal.scale.set(1, 0.75, 1); headG.add(petal);
-        const cen = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 5), new THREE.MeshStandardMaterial({ color: 0xffd166 }));
+        const cen = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffd166 }));
         cen.position.set(fx, fy + 0.05, fz); headG.add(cen);
       }
     }
 
-    // ---- Neck accessory ----
+    // ---- 목 장식 (머리 아래 턱 밑 둘레에 핏 정리) ----
     const neckG = new THREE.Group();
-    neckG.position.set(0, 1.04, 0.28);
+    neckG.position.set(0, 1.03, 0.44);
     bg.add(neckG);
     const nk = NECKS.some(function (n) { return n.id === cfg.neck; }) ? cfg.neck : "none";
     if (nk === "bell") {
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.05, 6, 16), new THREE.MeshStandardMaterial({ color: 0xd94b4b, roughness: 0.8 }));
-      collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.02, -0.06); collar.scale.set(1, 1, 0.8);
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.365, 0.05, 8, 22), new THREE.MeshStandardMaterial({ color: 0xd94b4b, roughness: 0.8 }));
+      collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.0, -0.02); collar.scale.set(1, 1, 0.82);
       neckG.add(collar);
-      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.105, 9, 8), goldMat);
-      bell.position.set(0, -0.14, 0.24); neckG.add(bell);
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), goldMat);
+      bell.position.set(0, -0.15, 0.28); neckG.add(bell);
       const slit = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.02), darkMat);
-      slit.position.set(0, -0.16, 0.33); neckG.add(slit);
+      slit.position.set(0, -0.17, 0.37); neckG.add(slit);
     } else if (nk === "scarf_red" || nk === "scarf_mint") {
       const scMat = new THREE.MeshStandardMaterial({ color: nk === "scarf_red" ? 0xe8484f : 0x6fe0b8, roughness: 0.85 });
-      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.095, 7, 16), scMat);
-      wrap.rotation.x = Math.PI / 2; wrap.position.set(0, 0.03, -0.06); wrap.scale.set(1, 1, 0.85);
+      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.375, 0.095, 10, 24), scMat);
+      wrap.rotation.x = Math.PI / 2; wrap.position.set(0, 0.0, -0.02); wrap.scale.set(1, 1, 0.85);
       neckG.add(wrap);
       const tailSc = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.36, 0.07), scMat);
-      tailSc.position.set(0.17, -0.19, 0.2); tailSc.rotation.z = 0.14; tailSc.rotation.x = -0.22;
+      tailSc.position.set(0.19, -0.22, 0.25); tailSc.rotation.z = 0.14; tailSc.rotation.x = -0.22;
       neckG.add(tailSc);
     } else if (nk === "necktie") {
       [-1, 1].forEach(function (s) {
-        const loop = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 4), accMat);
-        loop.rotation.z = s * Math.PI / 2; loop.position.set(s * 0.13, -0.02, 0.26);
+        const loop = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 6), accMat);
+        loop.rotation.z = s * Math.PI / 2; loop.position.set(s * 0.14, -0.02, 0.29);
         neckG.add(loop);
       });
-      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), accMat);
-      knot.position.set(0, -0.02, 0.3); neckG.add(knot);
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), accMat);
+      knot.position.set(0, -0.02, 0.33); neckG.add(knot);
       const tie = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.04), accMat);
-      tie.position.set(0, -0.2, 0.23); tie.rotation.x = -0.2; neckG.add(tie);
+      tie.position.set(0, -0.22, 0.27); tie.rotation.x = -0.2; neckG.add(tie);
     } else if (nk === "bandana") {
       const bMat = new THREE.MeshStandardMaterial({ color: 0xe85d5d, roughness: 0.85 });
-      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.17, 10), bMat);
-      wrap.position.set(0, -0.02, -0.04); wrap.rotation.x = 0.35; neckG.add(wrap);
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.33, 0.17, 16), bMat);
+      wrap.position.set(0, -0.03, -0.02); wrap.rotation.x = 0.35; neckG.add(wrap);
       const flap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.26, 3), bMat);
-      flap.position.set(0, -0.16, 0.28); flap.rotation.x = 2.55; neckG.add(flap);
+      flap.position.set(0, -0.18, 0.31); flap.rotation.x = 2.55; neckG.add(flap);
     } else if (nk === "flower_lei") {
       const cols = [0xff7aa2, 0xffffff, 0xffd166, 0xb18cff, 0xff9c54, 0x7fd1f0, 0xff6b6b];
-      for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * Math.PI * 2;
-        const f = new THREE.Mesh(new THREE.SphereGeometry(0.085, 7, 6), new THREE.MeshStandardMaterial({ color: cols[k % cols.length], roughness: 0.7 }));
-        f.position.set(Math.cos(a) * 0.34, -0.06 - Math.sin(a) * 0.08, Math.sin(a) * 0.3 - 0.05);
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), new THREE.MeshStandardMaterial({ color: cols[k % cols.length], roughness: 0.7 }));
+        f.position.set(Math.cos(a) * 0.37, -0.06 - Math.sin(a) * 0.08, Math.sin(a) * 0.33 - 0.02);
         f.scale.set(1, 0.8, 1);
         neckG.add(f);
       }
@@ -2183,11 +2533,40 @@
     return { anchor: anchor, bubble: bubble, name: name };
   }
 
-  let playerObj = buildCharacter(profile);
+  let myTeam = null; // "A" | "B" | null (축구장 팀 발판)
+  function ownProfileCfg() {
+    const c = Object.assign({}, profile);
+    if (myTeam && TEAMS[myTeam]) c.teamColor = TEAMS[myTeam].colorHex;
+    return c;
+  }
+  let playerObj = buildCharacter(ownProfileCfg());
   playerObj.root.position.set(0, 0, 7.2);
   playerObj.root.rotation.y = Math.PI;
   scene.add(playerObj.root);
   const playerLbl = mkLabel(profile.name || "나", "me");
+
+  function applyOwnLabelTeam() {
+    if (!playerLbl || !playerLbl.name) return;
+    playerLbl.name.classList.remove("nick-team-a", "nick-team-b");
+    if (myTeam === "A") playerLbl.name.classList.add("nick-team-a");
+    else if (myTeam === "B") playerLbl.name.classList.add("nick-team-b");
+    playerLbl.name.style.background = myTeam && TEAMS[myTeam] ? TEAMS[myTeam].css : "";
+    playerLbl.name.style.color = myTeam ? "#ffffff" : "";
+  }
+  function setMyTeam(team) {
+    if (team !== null && !TEAMS[team]) return;
+    if (myTeam === team) return;
+    myTeam = team;
+    refreshPlayerModel();
+    applyOwnLabelTeam();
+    updateTeamHUD();
+    if (myTeam) {
+      showToast(TEAMS[myTeam].chipClass === "team-a" ? "🟥 A팀 합류! 포인트 색과 닉네임이 빨간색으로 바뀌었어요" : "🟦 B팀 합류! 포인트 색과 닉네임이 파란색으로 바뀌었어요");
+    } else {
+      showToast("⚽ 팀에서 나왔어요");
+    }
+    if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
+  }
 
   function syncOwnBubble() {
     if (chatText) {
@@ -2201,7 +2580,7 @@
   function refreshPlayerModel() {
     const px = playerObj.root.position.x, py = playerObj.root.position.y, pz = playerObj.root.position.z, ry = playerObj.root.rotation.y;
     scene.remove(playerObj.root);
-    playerObj = buildCharacter(profile);
+    playerObj = buildCharacter(ownProfileCfg());
     playerObj.root.position.set(px, py, pz);
     playerObj.root.rotation.y = ry;
     scene.add(playerObj.root);
@@ -2223,7 +2602,7 @@
     scene.add(m.root);
     const col = { x: d.x, z: d.z, r: 0.6 };
     colliders.push(col);
-    return { d: d, m: m, lbl: mkLabel(d.name, d.zzz ? "zzz" : ""), col: col };
+    return { d: d, m: m, lbl: mkLabel(d.name, d.zzz ? "zzz" : ""), col: col, knockT: 0, knockVx: 0, knockVz: 0, knockCd: 0, homeX: d.x, homeZ: d.z };
   });
 
   const spotLabels = [
@@ -2232,7 +2611,9 @@
     { x: boardSpot.x, y: 2.75, z: boardSpot.z, lbl: mkLabel("📋 게시판", "spot") },
     { x: shopSpot.x, y: 3.15, z: shopSpot.z, lbl: mkLabel("🛒 소품 상점", "spot") },
     { x: 0, y: 2.75, z: PITCH_Z, lbl: mkLabel("⚽ 미니 축구", "spot") },
-    { x: -25.6, y: 3.35, z: archSpot.z, lbl: mkLabel("🎯 양궁장", "spot") },
+    { x: teamPads.A.x, y: 2.2, z: teamPads.A.z, lbl: mkLabel("🟥 A팀 발판", "spot") },
+    { x: teamPads.B.x, y: 2.2, z: teamPads.B.z, lbl: mkLabel("🟦 B팀 발판", "spot") },
+    { x: 0, y: 2.2, z: 0, lbl: mkLabel("🔥 불멍 앉기", "spot") },
     { x: trainCenter.x, y: 3.1, z: trainCenter.z, lbl: mkLabel("🥊 훈련장", "spot") }
   ];
 
@@ -2240,7 +2621,7 @@
   // 18. Controls & Player Actions
   // =========================================================
   let entered = false;
-  let camYaw = 0, camPitch = 0.46, camDist = 17.0, previewAngle = 0;
+  let camYaw = 0, camPitch = 0.46, camDist = 17.0, previewAngle = 0, preSitCamDist = 17.0;
   let pVy = 0, grounded = true, walkPhase = 0, waveTimer = 0, fireBoost = 0;
   let jumpsUsed = 0, flipTimer = 0, squashTimer = 0;
   let isMoving = false, isSprinting = false;
@@ -2249,15 +2630,27 @@
   const ATTACK_COOLDOWN = 0.36;
   const FLIP_TIME = 0.48;
   let comboCount = 0, comboTimer = 0, lastHitAt = 0;
+  // v5: 히트스톱 · 카메라 쉐이크 · 불멍 · 포토존 · 공 넉백 · 골 연출
+  let hitstopTimer = 0, shakeTimer = 0, shakePower = 0;
+  let sitting = false, emberAcc = 0;
+  let photoMode = false, photoView = "campfire", photoYaw = 0.35, photoPitch = 0.32, photoDist = 10.0, lastPhotoName = "";
+  let goalPending = false, goalTimer = 0, goalBannerTimer = null;
+  let ballOutTimer = 0, ballOutWarned = false;
+  let ballPower = 0, ballDribbleGrace = 0, ballLastKicker = { name: "", team: null };
+  let knockSelfT = 0, knockSelfVx = 0, knockSelfVz = 0, selfKnockCd = 0;
 
   const keys = {};
   window.addEventListener("keydown", function (e) {
     if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
-    const archModal = document.getElementById("archery-modal");
-    if (archModal && !archModal.classList.contains("hidden")) {
-      if (e.code === "Space") { e.preventDefault(); shootArchery(); }
+    const chopModal = document.getElementById("chop-modal");
+    if (chopModal && !chopModal.classList.contains("hidden")) {
+      if (chopPlaying) {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); pressChop("left"); }
+        else if (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); pressChop("right"); }
+      }
       return;
     }
+    if (photoMode) return;
     keys[e.code] = true;
     if (e.code === "Space" && entered) { e.preventDefault(); doJump(); }
     if ((e.code === "KeyE" || e.code === "KeyJ") && entered) { e.preventDefault(); doAttack(); }
@@ -2290,8 +2683,15 @@
       }
       lastPinchDist = dist;
     } else if (pointers.size === 1) {
-      camYaw -= dx * 0.007;
-      camPitch = Math.max(0.18, Math.min(1.22, camPitch + dy * 0.005));
+      if (photoMode) {
+        if (photoView === "free") {
+          photoYaw -= dx * 0.007;
+          photoPitch = Math.max(0.06, Math.min(1.2, photoPitch + dy * 0.005));
+        }
+      } else {
+        camYaw -= dx * 0.007;
+        camPitch = Math.max(0.18, Math.min(1.22, camPitch + dy * 0.005));
+      }
     }
   });
   function dropPtr(e) {
@@ -2301,6 +2701,10 @@
   renderer.domElement.addEventListener("pointerup", dropPtr);
   renderer.domElement.addEventListener("pointercancel", dropPtr);
   renderer.domElement.addEventListener("wheel", function (e) {
+    if (photoMode) {
+      if (photoView === "free") photoDist = clamp(photoDist + e.deltaY * 0.012, 4, 24);
+      return;
+    }
     camDist = clamp(camDist + e.deltaY * 0.012, CAM_MIN, CAM_MAX);
   }, { passive: true });
 
@@ -2345,7 +2749,8 @@
 
   // ---- Actions ----
   function doJump() {
-    if (!entered) return;
+    if (!entered || photoMode) return;
+    if (sitting) standUp();
     const p = playerObj.root.position;
     if (grounded) {
       pVy = 6.6; grounded = false; jumpsUsed = 1; squashTimer = 0.16;
@@ -2418,7 +2823,7 @@
     updateComboHud();
   }
   function doAttack() {
-    if (!entered || attackCooldown > 0) return;
+    if (!entered || photoMode || attackCooldown > 0) return;
     attackCooldown = ATTACK_COOLDOWN;
     attackTimer = ATTACK_ANIM;
     spawnSlash();
@@ -2433,16 +2838,45 @@
         if (dot > 0.05 || d < 1.5) hitTrainingTarget(t);
       }
     });
-    // 축구공도 공격으로 강하게 차기
+    // ---- v5 공놀이: E 키(공격) = 파워 킥 / 공중에서 E = 발리슛·헤딩 ----
     const bdx = ball.position.x - pxp, bdz = ball.position.z - pzp;
     const bd = Math.hypot(bdx, bdz);
-    if (bd < 2.7) {
+    const airborne = !grounded;
+    const reach = airborne ? 3.2 : 2.9;
+    if (bd < reach) {
       const dot = bd > 0.001 ? (bdx * fx + bdz * fz) / bd : 1;
-      if (dot > 0.1 || bd < 1.5) {
-        ballState.vx = fx * 11 + bdx * 1.5;
-        ballState.vz = fz * 11 + bdz * 1.5;
-        ballState.vy = 3.8;
-        spawnBurst(ball.position.x, ball.position.y + 0.3, ball.position.z, [0xffffff, 0xffe066], 6, 0.08);
+      if (dot > -0.15 || bd < 1.5) {
+        const nbx = bd > 0.001 ? bdx / bd : fx;
+        const nbz = bd > 0.001 ? bdz / bd : fz;
+        let dx = fx * 0.88 + nbx * 0.12, dz = fz * 0.88 + nbz * 0.12;
+        const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+        if (airborne) {
+          const isHeader = ball.position.y > 1.35;
+          const spd = isHeader ? 24 : 28;
+          ballState.vx = dx * spd; ballState.vz = dz * spd;
+          ballState.vy = isHeader ? 1.4 : 5.4;
+          hitstopTimer = 0.05;
+          shakeTimer = 0.30; shakePower = 0.55;
+          spawnRing(ball.position.x, ball.position.y, ball.position.z, 0x60a5fa, 0.35, 2.8, 0.45, 0.09);
+          spawnRing(ball.position.x, ball.position.y, ball.position.z, 0xffffff, 0.2, 1.6, 0.32, 0.06);
+          spawnBurst(ball.position.x, ball.position.y, ball.position.z, [0xffffff, 0x93c5fd, 0xffe066], 14, 0.1);
+          spawnPopup(ball.position.x, ball.position.y + 1.1, ball.position.z, isHeader ? "헤딩!" : "발리슛!", "gold");
+          showToast(isHeader ? "🐑 헤딩슛!!" : "🐑 발리슛!!");
+          ballPower = 1.0; ballDribbleGrace = 0.28;
+          ballLastKicker = { name: profile.name || "캠퍼", team: myTeam };
+        } else {
+          ballState.vx = dx * 20; ballState.vz = dz * 20;
+          ballState.vy = 4.5;
+          hitstopTimer = 0.05;
+          shakeTimer = 0.26; shakePower = 0.45;
+          spawnBurst(ball.position.x - dx * 0.2, 0.18, ball.position.z - dz * 0.2, [0xd9c9a8, 0xefe6d0, 0xffffff], 12, 0.12);
+          spawnRing(ball.position.x, 0.1, ball.position.z, 0xffffff, 0.3, 1.7, 0.30, 0.07);
+          spawnPopup(ball.position.x, ball.position.y + 1.0, ball.position.z, "파워 킥!", "combo");
+          showToast("⚽ 파워 킥! 슈웃~");
+          ballPower = 0.9; ballDribbleGrace = 0.28;
+          ballLastKicker = { name: profile.name || "캠퍼", team: myTeam };
+        }
+        ball.position.x += dx * 0.25; ball.position.z += dz * 0.25;
       }
     }
   }
@@ -2452,7 +2886,7 @@
   document.getElementById("log-btn").addEventListener("click", doAddLog);
   document.getElementById("wave-btn").addEventListener("click", function () {
     waveTimer = 1.5;
-    const g = ["안녕! 🐑👋", "장작 패기 한 판?", "낚시 대어 잡자!", "양궁 한 발 쏠 사람! 🎯", "내 텐트 구경 와~", "축구 골 넣을 사람! ⚽"];
+    const g = ["안녕! 🐑👋", "장작 패기 한 판? 🪓", "오늘 희귀 어종 나왔어! 🎣", "불멍 앉을 사람~ 🔥", "내 텐트 구경 와~", "축구 골 넣을 사람! ⚽"];
     setSpeech(g[Math.floor(Math.random() * g.length)]);
   });
   chatForm.addEventListener("submit", function (e) {
@@ -2493,6 +2927,380 @@
     entryOverlay.classList.remove("hidden");
   });
 
+  // =========================================================
+  // 18-B. v5: 불멍 앉기 · 가벼운 내기(주사위/사다리/초성 퀴즈) · 포토존 · 팀 스코어보드 · GOAL! 배너
+  // =========================================================
+  function firePanelEl() { return document.getElementById("fire-panel"); }
+  function toggleSit() {
+    if (!entered || photoMode) return;
+    if (sitting) { standUp(); return; }
+    const p = playerObj.root.position;
+    if (Math.hypot(p.x, p.z) > 6.2) { showToast("🔥 모닥불 근처에서 앉을 수 있어요!"); return; }
+    sitting = true;
+    preSitCamDist = camDist;
+    const ang = Math.atan2(p.x, p.z);
+    const benchAng = Math.round((ang - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4;
+    const sx = Math.sin(benchAng) * 3.05, sz = Math.cos(benchAng) * 3.05;
+    p.x = sx; p.z = sz; p.y = 0.16;
+    playerObj.root.rotation.y = Math.atan2(-sx, -sz);
+    pVy = 0; grounded = true; jumpsUsed = 0; flipTimer = 0; knockSelfT = 0;
+    camPitch = 0.27;
+    const fp = firePanelEl(); if (fp) fp.classList.remove("hidden");
+    showToast("🔥 불멍 모드! 모닥불을 바라보며 쉬어 가요~");
+  }
+  function standUp() {
+    if (!sitting) return;
+    sitting = false;
+    playerObj.root.position.y = 0;
+    camDist = preSitCamDist;
+    const fp = firePanelEl(); if (fp) fp.classList.add("hidden");
+    showToast("🚶 일어났어요. 다시 모험하자!");
+  }
+
+  // ---- 주사위 ----
+  let diceMode = 6, diceRolling = false, diceRollEndAt = 0, diceFinal = 0, diceTickAcc = 0;
+  function setDiceMode(m) {
+    diceMode = m;
+    document.getElementById("dice-mode-6").classList.toggle("active", m === 6);
+    document.getElementById("dice-mode-100").classList.toggle("active", m === 100);
+    const r = document.getElementById("dice-result");
+    if (r) r.textContent = m === 6 ? "1~6 주사위! 굴려 보세요!" : "1~100 주사위! 굴려 보세요!";
+    const f = document.getElementById("dice-face"); if (f) { f.textContent = "🎲"; f.classList.remove("rolling"); }
+    const sh = document.getElementById("dice-share-btn"); if (sh) sh.classList.add("hidden");
+  }
+  function openDiceModal() { diceRolling = false; diceFinal = 0; setDiceMode(diceMode); openModal("dice-modal"); }
+  function rollDice() {
+    if (diceRolling) return;
+    diceRolling = true;
+    diceTickAcc = 0;
+    const face = document.getElementById("dice-face");
+    face.classList.add("rolling");
+    document.getElementById("dice-result").textContent = "🎲 굴리는 중...";
+    document.getElementById("dice-share-btn").classList.add("hidden");
+    diceRollEndAt = performance.now() + 800;
+  }
+  function updateDiceRoll(now, dt) {
+    if (!diceRolling) return;
+    diceTickAcc += dt;
+    if (diceTickAcc > 0.06) {
+      diceTickAcc = 0;
+      document.getElementById("dice-face").textContent = String(1 + Math.floor(Math.random() * diceMode));
+    }
+    if (now >= diceRollEndAt) {
+      diceRolling = false;
+      diceFinal = 1 + Math.floor(Math.random() * diceMode);
+      const face = document.getElementById("dice-face");
+      face.classList.remove("rolling");
+      face.textContent = diceMode === 6 ? ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"][diceFinal - 1] : String(diceFinal);
+      document.getElementById("dice-result").textContent = "🎉 결과: " + diceFinal + " (1~" + diceMode + ")";
+      document.getElementById("dice-share-btn").classList.remove("hidden");
+    }
+  }
+
+  // ---- 사다리 타기 ----
+  let ladderData = null;
+  function openLadderModal() {
+    const namesEl = document.getElementById("ladder-names");
+    const outEl = document.getElementById("ladder-outcomes");
+    if (!namesEl.value.trim()) namesEl.value = (profile.name || "나") + ", 친구 2, 친구 3";
+    if (!outEl.value.trim()) outEl.value = "커피 사기, 설거지, 면제";
+    openModal("ladder-modal");
+  }
+  function shuffleArr(a) {
+    const r = a.slice();
+    for (let i = r.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = r[i]; r[i] = r[j]; r[j] = t;
+    }
+    return r;
+  }
+  function buildLadder() {
+    const namesEl = document.getElementById("ladder-names");
+    const outEl = document.getElementById("ladder-outcomes");
+    let names = (namesEl.value || "").split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 5);
+    let outs = (outEl.value || "").split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 5);
+    if (names.length < 2) { names = [profile.name || "나", "친구 2"]; namesEl.value = names.join(", "); }
+    const def = ["커피 사기", "설거지", "면제", "장작 담당", "마사지"];
+    while (outs.length < names.length) outs.push(def[outs.length % def.length]);
+    outs = outs.slice(0, names.length);
+    outEl.value = outs.join(", ");
+    const n = names.length;
+    const rows = 7;
+    const rungs = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < n - 1; c++) {
+        if (Math.random() < 0.34 && (c === 0 || !rungs.some(function (x) { return x.row === r && x.col === c - 1; }))) {
+          rungs.push({ row: r, col: c });
+        }
+      }
+    }
+    const resOut = shuffleArr(outs);
+    const results = [];
+    for (let s = 0; s < n; s++) {
+      let col = s;
+      for (let r = 0; r < rows; r++) {
+        for (let k = 0; k < rungs.length; k++) {
+          const rg = rungs[k];
+          if (rg.row === r && rg.col === col) { col += 1; break; }
+          if (rg.row === r && rg.col === col - 1) { col -= 1; break; }
+        }
+      }
+      results.push({ name: names[s], outcome: resOut[col], col: col });
+    }
+    ladderData = { names: names, outs: resOut, rungs: rungs, rows: rows, results: results };
+    const stage = document.getElementById("ladder-stage");
+    stage.innerHTML = "";
+    for (let c = 0; c < n; c++) {
+      const colEl = document.createElement("div");
+      colEl.className = "ladder-col";
+      colEl.setAttribute("data-col", String(c));
+      const nm = document.createElement("div");
+      nm.className = "ladder-name";
+      nm.textContent = names[c];
+      const line = document.createElement("div");
+      line.className = "ladder-line";
+      const oc = document.createElement("div");
+      oc.className = "ladder-outcome";
+      oc.textContent = resOut[c];
+      colEl.appendChild(nm); colEl.appendChild(line); colEl.appendChild(oc);
+      stage.appendChild(colEl);
+    }
+    rungs.forEach(function (rg) {
+      const rung = document.createElement("div");
+      rung.className = "ladder-rung";
+      rung.setAttribute("data-row", String(rg.row));
+      rung.setAttribute("data-col", String(rg.col));
+      rung.style.left = ((rg.col + 0.5) * (100 / n)) + "%";
+      rung.style.width = (100 / n) + "%";
+      rung.style.top = (24 + rg.row * (54 / (rows - 1))) + "%";
+      stage.appendChild(rung);
+    });
+    const resultEl = document.getElementById("ladder-result");
+    resultEl.innerHTML = "";
+    const pending = document.createElement("div");
+    pending.className = "ladder-result-row";
+    pending.textContent = "🪜 사다리를 타는 중... 두구두구!";
+    resultEl.appendChild(pending);
+    results.forEach(function (r, idx) {
+      setTimeout(function () {
+        if (idx === 0) resultEl.innerHTML = "";
+        const row = document.createElement("div");
+        row.className = "ladder-result-row";
+        row.setAttribute("data-result", r.name);
+        const left = document.createElement("span");
+        left.textContent = r.name;
+        const right = document.createElement("strong");
+        right.textContent = r.outcome;
+        row.appendChild(left); row.appendChild(right);
+        resultEl.appendChild(row);
+        // 결과 열 강조
+        const cols = stage.children || [];
+        for (let ci = 0; ci < cols.length; ci++) {
+          if (cols[ci].getAttribute && cols[ci].getAttribute("data-col") === String(r.col)) cols[ci].classList.add("winner");
+        }
+      }, 700 + idx * 220);
+    });
+  }
+
+  // ---- 초성 퀴즈 ----
+  let quizCurrent = null, quizScore = 0, quizStreak = 0, quizAnswered = false, quizLastIndex = -1;
+  function updateQuizUI() {
+    document.getElementById("quiz-score").textContent = quizScore;
+    document.getElementById("quiz-total").textContent = progress.quizCorrect || 0;
+    document.getElementById("quiz-streak").textContent = quizStreak;
+  }
+  function pickQuiz() {
+    let idx = Math.floor(Math.random() * QUIZ_POOL.length);
+    if (QUIZ_POOL.length > 1 && idx === quizLastIndex) idx = (idx + 1) % QUIZ_POOL.length;
+    quizLastIndex = idx;
+    quizCurrent = QUIZ_POOL[idx];
+    quizAnswered = false;
+    document.getElementById("quiz-cho").textContent = quizCurrent.cho;
+    document.getElementById("quiz-hint-text").textContent = "힌트가 필요하면 💡 힌트 버튼을 눌러요!";
+    document.getElementById("quiz-input").value = "";
+    const msg = document.getElementById("quiz-msg");
+    msg.textContent = "정답을 입력하고 [정답 확인]을 눌러 보세요!";
+    msg.style.color = "#ffd699";
+    document.getElementById("quiz-check-btn").textContent = "정답 확인";
+    updateQuizUI();
+  }
+  function openQuiz() {
+    quizScore = 0; quizStreak = 0;
+    pickQuiz();
+    openModal("quiz-modal");
+  }
+  document.getElementById("quiz-hint-btn").addEventListener("click", function () {
+    if (!quizCurrent) return;
+    document.getElementById("quiz-hint-text").textContent = "💡 힌트: " + quizCurrent.hint + " (" + quizCurrent.cho.length + "글자)";
+  });
+  document.getElementById("quiz-check-btn").addEventListener("click", function () {
+    if (!quizCurrent) return;
+    const msg = document.getElementById("quiz-msg");
+    if (quizAnswered) { pickQuiz(); return; }
+    const raw = document.getElementById("quiz-input").value.replace(/\s+/g, "");
+    if (!raw) { msg.textContent = "정답을 입력해 주세요!"; msg.style.color = "#fda4af"; return; }
+    if (raw === quizCurrent.answer) {
+      quizAnswered = true;
+      quizScore += 1; quizStreak += 1;
+      progress.quizCorrect = (progress.quizCorrect || 0) + 1;
+      if (quizStreak > (progress.quizBestStreak || 0)) progress.quizBestStreak = quizStreak;
+      progress.coins += 6; progress.xp += 10;
+      saveAll(); updateHUD(); updateQuizUI();
+      msg.textContent = "🎉 정답! '" + quizCurrent.answer + "' · 🪙+6 · +10XP (" + quizStreak + "연속 정답!)";
+      msg.style.color = "#86efac";
+      document.getElementById("quiz-check-btn").textContent = "다음 문제 ▶";
+      if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__();
+    } else {
+      quizStreak = 0;
+      updateQuizUI();
+      msg.textContent = "❌ 아쉬워요! 다시 생각해 보세요. (" + quizCurrent.cho.length + "글자)";
+      msg.style.color = "#fda4af";
+    }
+  });
+  document.getElementById("quiz-input").addEventListener("keydown", function (e) {
+    if (e && e.key === "Enter") { e.preventDefault && e.preventDefault(); document.getElementById("quiz-check-btn").click && document.getElementById("quiz-check-btn").click(); }
+  });
+
+  // ---- 포토존 (단체 사진 촬영 모드) ----
+  const PHOTO_VIEW_IDS = ["campfire", "tent", "pitch", "free"];
+  function setPhotoView(v) {
+    if (PHOTO_VIEW_IDS.indexOf(v) < 0) return;
+    photoView = v;
+    PHOTO_VIEW_IDS.forEach(function (id) {
+      const b = document.getElementById("photo-view-" + id);
+      if (b) b.classList.toggle("active", id === v);
+    });
+    if (v === "free") { photoYaw = 0.35; photoPitch = 0.32; photoDist = 10.0; }
+    else if (v === "campfire") { photoYaw = 0.35; }
+    else if (v === "pitch") { photoYaw = 0.0; }
+    const st = document.getElementById("photo-status");
+    if (st) st.textContent = {
+      campfire: "🔥 모닥불 앞 구도",
+      tent: "⛺ 내 텐트 앞 구도",
+      pitch: "⚽ 축구장 전경 구도",
+      free: "🎥 자유 각도 — 드래그로 회전, 스크롤로 줌!"
+    }[v];
+  }
+  function enterPhotoMode() {
+    if (!entered) return;
+    photoMode = true;
+    document.body.classList.add("photo-mode");
+    hud.classList.add("hidden");
+    labelsLayer.style.display = "none";
+    contextBtn.classList.add("hidden");
+    const ui = document.getElementById("photo-ui");
+    if (ui) ui.classList.remove("hidden");
+    setPhotoView("campfire");
+    showToast("📷 포토존 모드! 구도를 고르고 찰칵 해 보세요");
+  }
+  function exitPhotoMode() {
+    photoMode = false;
+    document.body.classList.remove("photo-mode");
+    if (entered) hud.classList.remove("hidden");
+    labelsLayer.style.display = "";
+    const ui = document.getElementById("photo-ui");
+    if (ui) ui.classList.add("hidden");
+    const st = document.getElementById("photo-status");
+    if (st) st.textContent = "카메라 구도를 고르고 찰칵!";
+  }
+  function takePhoto() {
+    const flash = document.getElementById("photo-flash");
+    if (flash) {
+      flash.classList.add("flash");
+      setTimeout(function () { flash.classList.remove("flash"); }, 240);
+    }
+    // 셔터 직전 강제 렌더 → preserveDrawingBuffer:true 캔버스에서 PNG 캡처
+    try { renderer.render(scene, camera); } catch (e) {}
+    const cv = renderer.domElement;
+    let dataUrl = "";
+    if (cv && typeof cv.toDataURL === "function") {
+      try { dataUrl = cv.toDataURL("image/png"); } catch (e) { dataUrl = ""; }
+    }
+    const d = new Date();
+    function p2(n) { return (n < 10 ? "0" : "") + n; }
+    const fname = "camp-photo-" + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + ".png";
+    lastPhotoName = fname;
+    if (dataUrl) {
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.setAttribute("href", dataUrl);
+      a.setAttribute("download", fname);
+      document.body.appendChild(a);
+      if (typeof a.click === "function") a.click();
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }
+    const st = document.getElementById("photo-status");
+    if (st) st.textContent = "📸 저장 완료: " + fname;
+    showToast("📸 사진 저장 완료! " + fname);
+    return fname;
+  }
+  document.getElementById("photo-btn").addEventListener("click", enterPhotoMode);
+  document.getElementById("photo-close-btn").addEventListener("click", exitPhotoMode);
+  document.getElementById("photo-shoot-btn").addEventListener("click", takePhoto);
+  PHOTO_VIEW_IDS.forEach(function (id) {
+    const b = document.getElementById("photo-view-" + id);
+    if (b) b.addEventListener("click", function () { setPhotoView(id); });
+  });
+  document.getElementById("open-bet-btn").addEventListener("click", function () { openModal("bet-modal"); });
+  document.getElementById("bet-dice-btn").addEventListener("click", function () { closeModal("bet-modal"); openDiceModal(); });
+  document.getElementById("bet-ladder-btn").addEventListener("click", function () { closeModal("bet-modal"); openLadderModal(); });
+  document.getElementById("bet-quiz-btn").addEventListener("click", function () { closeModal("bet-modal"); openQuiz(); });
+  document.getElementById("fire-dice-btn").addEventListener("click", openDiceModal);
+  document.getElementById("fire-ladder-btn").addEventListener("click", openLadderModal);
+  document.getElementById("fire-quiz-btn").addEventListener("click", openQuiz);
+  document.getElementById("fire-stand-btn").addEventListener("click", standUp);
+  document.getElementById("dice-mode-6").addEventListener("click", function () { setDiceMode(6); });
+  document.getElementById("dice-mode-100").addEventListener("click", function () { setDiceMode(100); });
+  document.getElementById("dice-roll-btn").addEventListener("click", rollDice);
+  document.getElementById("dice-share-btn").addEventListener("click", function () {
+    if (!diceFinal) return;
+    setSpeech("🎲 주사위 결과: " + diceFinal + " (1~" + diceMode + ")!");
+    showToast("💬 주사위 결과를 채팅으로 공유했어요!");
+  });
+  document.getElementById("ladder-build-btn").addEventListener("click", buildLadder);
+
+  // ---- 팀 스코어보드 & GOAL! 배너 ----
+  function updateTeamHUD() {
+    const a = document.getElementById("team-a-score"), b = document.getElementById("team-b-score");
+    if (a) a.textContent = progress.teamScores.A;
+    if (b) b.textContent = progress.teamScores.B;
+  }
+  function broadcastTeamScores() {
+    if (typeof window.__CAMP_SEND_TEAM__ === "function") {
+      try { window.__CAMP_SEND_TEAM__(); } catch (e) {}
+    }
+  }
+  function addTeamScore(team, n) {
+    if (!TEAMS[team]) return;
+    progress.teamScores[team] += (n || 1);
+    saveAll();
+    updateTeamHUD();
+    broadcastTeamScores();
+  }
+  document.getElementById("team-reset-btn").addEventListener("click", function () {
+    progress.teamScores.A = 0; progress.teamScores.B = 0;
+    saveAll();
+    updateTeamHUD();
+    broadcastTeamScores();
+    showToast("🧹 A팀 vs B팀 스코어를 초기화했어요!");
+  });
+  function showGoalBanner(mainText, subText) {
+    const el = document.getElementById("goal-banner");
+    const m = document.getElementById("goal-banner-main");
+    const s = document.getElementById("goal-banner-sub");
+    if (!el) return;
+    if (m) m.textContent = mainText || "GOAL!";
+    if (s) s.textContent = subText || "";
+    el.classList.remove("hidden");
+    el.classList.add("show");
+    if (goalBannerTimer) clearTimeout(goalBannerTimer);
+    goalBannerTimer = setTimeout(function () {
+      el.classList.remove("show");
+      el.classList.add("hidden");
+      goalBannerTimer = null;
+    }, 2200);
+  }
+
   // Contextual interaction near spots
   let activeContextAction = null;
   contextBtn.addEventListener("click", function () {
@@ -2514,19 +3322,97 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  function resetBallToCenter(isGoal) {
-    ball.position.set(0, isGoal ? 1.2 : 0.6, PITCH_Z);
-    ballState.vx = 0; ballState.vz = 0; ballState.vy = isGoal ? 2.0 : 0;
+  function resetBallToCenter() {
+    ball.position.set(0, 0.6, PITCH_Z);
+    ballState.vx = 0; ballState.vz = 0; ballState.vy = 0;
     ballResetCooldown = 0.6;
-    if (!isGoal) {
-      spawnRing(0, 0.08, PITCH_Z, 0xffe066, 0.6, 3.6, 0.75, 0.1);
-      spawnRing(0, 0.08, PITCH_Z, 0xffffff, 0.5, 2.1, 0.5, 0.07);
-      spawnBurst(0, 0.7, PITCH_Z, [0xffe066, 0xffffff, 0x5ab2ff], 14, 0.1);
-      spawnPopup(0, 1.9, PITCH_Z, "센터로 복귀!", "gold");
-      showToast("⚽ 축구공이 축구장 밖으로 나가서 센터로 자동 복귀!");
-    } else {
-      spawnRing(0, 0.08, PITCH_Z, 0x86efac, 0.6, 3.0, 0.6, 0.09);
+    ballOutTimer = 0; ballOutWarned = false; ballPower = 0;
+    ball.visible = true;
+    spawnRing(0, 0.08, PITCH_Z, 0xffe066, 0.6, 3.6, 0.75, 0.1);
+    spawnRing(0, 0.08, PITCH_Z, 0xffffff, 0.5, 2.1, 0.5, 0.07);
+    spawnBurst(0, 0.7, PITCH_Z, [0xffe066, 0xffffff, 0x5ab2ff], 14, 0.1);
+    spawnPopup(0, 1.9, PITCH_Z, "센터로 복귀!", "gold");
+    showToast("⚽ 축구공이 축구장 밖으로 나가서 센터로 자동 복귀!");
+  }
+  function resetBallAfterGoal() {
+    ball.position.set(0, 1.2, PITCH_Z);
+    ballState.vx = 0; ballState.vz = 0; ballState.vy = 2.0;
+    ballResetCooldown = 0.6;
+    ballOutTimer = 0; ballOutWarned = false; ballPower = 0;
+    ball.visible = true;
+    spawnRing(0, 0.08, PITCH_Z, 0x86efac, 0.6, 3.0, 0.6, 0.09);
+    spawnPopup(0, 1.9, PITCH_Z, "센터 리스폰!", "gold");
+    showToast("⚽ 공이 축구장 중앙으로 리스폰됐어요!");
+  }
+  function onGoal(side) {
+    // side: -1 = 왼쪽 골대(A팀 골대 · 빨강) / +1 = 오른쪽 골대(B팀 골대 · 파랑)
+    const team = side < 0 ? "A" : "B";
+    progress.goals += 1;
+    progress.coins += 15;
+    progress.xp += 20;
+    progress.teamScores[team] += 1;
+    saveAll(); updateHUD(); updateTeamHUD();
+    const scorer = (ballLastKicker && ballLastKicker.name) ? ballLastKicker.name : (profile.name || "캠퍼");
+    showGoalBanner("GOAL! " + scorer, TEAMS[team].name + " +1  ·  " + progress.teamScores.A + " : " + progress.teamScores.B);
+    const gx = side * PITCH_HALF_W;
+    spawnFirework(gx + side * 0.4, 2.2, PITCH_Z);
+    spawnBurst(gx + side * 0.4, 2.0, PITCH_Z, [TEAMS[team].colorHex, 0xffe066, 0xffffff, 0x5ab2ff], 18, 0.12);
+    spawnRing(gx, 0.1, PITCH_Z, TEAMS[team].colorHex, 0.6, 4.2, 0.8, 0.12);
+    showToast("⚽ GOAL!! " + scorer + " · " + TEAMS[team].name + " +1 · 🪙+15 · +20XP 🎉");
+    broadcastTeamScores();
+    if (typeof window.__CAMP_SEND_GOAL__ === "function") {
+      try { window.__CAMP_SEND_GOAL__(scorer, team); } catch (e) {}
     }
+    goalPending = true; goalTimer = 2.0;
+    ballState.vx *= 0.25; ballState.vz *= 0.25;
+    ball.visible = false;
+    ballPower = 0;
+  }
+  function knockPlayerFromBall() {
+    const sp = Math.hypot(ballState.vx, ballState.vz) || 1;
+    knockSelfT = 1.0;
+    knockSelfVx = (ballState.vx / sp) * 7.5;
+    knockSelfVz = (ballState.vz / sp) * 7.5;
+    selfKnockCd = 1.2;
+    const p = playerObj.root.position;
+    spawnBurst(p.x, 1.2, p.z, [0xffe066, 0xffffff, 0xffd166], 12, 0.1);
+    spawnRing(p.x, 0.1, p.z, 0xffe066, 0.4, 2.2, 0.45, 0.08);
+    spawnPopup(p.x, 2.0, p.z, "💫 띵~!", "combo");
+    ballState.vx *= -0.3; ballState.vz *= -0.3; ballState.vy = 2.4;
+    ballPower = 0;
+    showToast("⚽ 앙! 공에 맞아서 빙글빙글 💫");
+  }
+  function knockNpc(o) {
+    const sp = Math.hypot(ballState.vx, ballState.vz) || 1;
+    o.knockT = 1.0; o.knockCd = 1.1;
+    o.knockVx = (ballState.vx / sp) * 6.5; o.knockVz = (ballState.vz / sp) * 6.5;
+    o.knockSpinBase = o.m.root.rotation.y;
+    spawnBurst(o.d.x, 1.3, o.d.z, [0xffe066, 0xffffff, 0xffd166], 12, 0.1);
+    spawnRing(o.d.x, 0.1, o.d.z, 0xffe066, 0.4, 2.0, 0.45, 0.08);
+    spawnPopup(o.d.x, 2.0, o.d.z, "💫 빙글!", "combo");
+    ballState.vx *= -0.35; ballState.vz *= -0.35; ballState.vy = 2.0;
+    ballPower = 0;
+    showToast("💫 " + o.d.name + "가 공에 맞아서 빙글빙글!");
+  }
+
+  function applyPhotoCamera() {
+    if (photoView === "tent") {
+      const tc = tentCoords[2], yd = yards[2];
+      let ddx = yd.cx - tc.x, ddz = yd.cz - tc.z;
+      const dl = Math.hypot(ddx, ddz) || 1; ddx /= dl; ddz /= dl;
+      camera.position.set(tc.x + ddx * 9.2, 3.6, tc.z + ddz * 9.2);
+      camera.lookAt(tc.x, 1.7, tc.z);
+      return;
+    }
+    let lx = 0, ly = 1.0, lz = 0, yaw = photoYaw, pitch = photoPitch, dist = photoDist;
+    if (photoView === "campfire") { lx = 0; ly = 1.0; lz = 0; yaw = photoYaw; pitch = 0.30; dist = 9.6; }
+    else if (photoView === "pitch") { lx = 0; ly = 0.6; lz = PITCH_Z; yaw = photoYaw; pitch = 0.42; dist = 17.0; }
+    camera.position.set(
+      lx + Math.sin(yaw) * Math.cos(pitch) * dist,
+      ly + Math.sin(pitch) * dist,
+      lz + Math.cos(yaw) * Math.cos(pitch) * dist
+    );
+    camera.lookAt(lx, ly, lz);
   }
 
   // =========================================================
@@ -2538,6 +3424,12 @@
     const dt = Math.min((now - lastT) / 1000, 0.05);
     lastT = now;
     const elapsed = now * 0.001;
+    // v5: 히트스톱(0.05s) — 렌더·연출은 유지, 물리 업데이트(pdt)만 0.05초 정지
+    let pdt = dt;
+    if (hitstopTimer > 0) {
+      hitstopTimer = Math.max(0, hitstopTimer - dt);
+      pdt = 0;
+    }
 
     // Campfire flicker
     if (fireBoost > 0) fireBoost = Math.max(0, fireBoost - dt * 1.1);
@@ -2547,7 +3439,19 @@
       f.mesh.scale.set(bs, bs * s, bs);
       f.mesh.position.y = 0.32 + f.h * bs * s * 0.48;
     });
-    fireLight.intensity = (2.3 + Math.sin(elapsed * 9) * 0.32) * (1 + fireBoost * 0.55) * TIMES[timeIdx].lamp + 0.4;
+    fireLight.intensity = (2.3 + Math.sin(elapsed * 9) * 0.32) * (1 + fireBoost * 0.55) * TIMES[timeIdx].lamp + 0.4 + (sitting ? 0.6 : 0);
+
+    // 불멍 중 모닥불 불똥 파티클
+    if (sitting) {
+      emberAcc += dt;
+      if (emberAcc > 0.15) {
+        emberAcc = 0;
+        const em = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
+        em.position.set((Math.random() - 0.5) * 0.7, 0.8 + Math.random() * 0.5, (Math.random() - 0.5) * 0.7);
+        scene.add(em);
+        particles.push({ mesh: em, vx: (Math.random() - 0.5) * 0.6, vy: 1.4 + Math.random() * 1.2, vz: (Math.random() - 0.5) * 0.6, gravity: -0.8, life: 1.3, max: 1.3, spin: 3 });
+      }
+    }
 
     // Timers
     if (comboTimer > 0) {
@@ -2555,6 +3459,24 @@
       if (comboTimer <= 0 && comboCount > 0) { comboCount = 0; updateComboHud(); }
     }
     if (attackCooldown > 0) attackCooldown = Math.max(0, attackCooldown - dt);
+    if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+    if (selfKnockCd > 0) selfKnockCd = Math.max(0, selfKnockCd - pdt);
+    if (ballDribbleGrace > 0) ballDribbleGrace = Math.max(0, ballDribbleGrace - pdt);
+    if (ballPower > 0) ballPower = Math.max(0, ballPower - pdt);
+    if (goalPending) {
+      goalTimer -= dt;
+      if (goalTimer <= 0) { goalPending = false; resetBallAfterGoal(); }
+    }
+    updateChopTimers(dt);
+    updateDiceRoll(now, dt);
+    // 도끼 스윙 모션
+    if (chopAnimT > 0) {
+      chopAnimT = Math.max(0, chopAnimT - dt);
+      const pr = 1 - chopAnimT / 0.22;
+      axeGroup.rotation.z = -0.55 - Math.sin(pr * Math.PI) * 1.15;
+    } else {
+      axeGroup.rotation.z = -0.55;
+    }
 
     // ---- Movement ----
     let ix = joyX, iy = joyY;
@@ -2564,10 +3486,11 @@
     if (keys["KeyD"] || keys["ArrowRight"]) ix += 1;
     const mag = Math.hypot(ix, iy);
     if (mag > 1) { ix /= mag; iy /= mag; }
+    if (sitting && mag > 0.08) standUp();
 
     const sprintKey = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
     isMoving = false; isSprinting = false;
-    if (entered && mag > 0.08) {
+    if (entered && !photoMode && !sitting && knockSelfT <= 0 && mag > 0.08) {
       isMoving = true;
       isSprinting = sprintKey || mag > 0.985;
       const sp = isSprinting ? 8.2 : 5.8;
@@ -2575,17 +3498,25 @@
       const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
       const mx = (rx * ix - fx * iy) * sp;
       const mz = (rz * ix - fz * iy) * sp;
-      playerObj.root.position.x += mx * dt;
-      playerObj.root.position.z += mz * dt;
+      playerObj.root.position.x += mx * pdt;
+      playerObj.root.position.z += mz * pdt;
       const targetRot = Math.atan2(mx, mz);
       let diff = targetRot - playerObj.root.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      playerObj.root.rotation.y += diff * Math.min(1, dt * 12);
-      walkPhase += dt * (isSprinting ? 16 : 11.2) * Math.max(0.55, mag);
+      playerObj.root.rotation.y += diff * Math.min(1, pdt * 12);
+      walkPhase += pdt * (isSprinting ? 16 : 11.2) * Math.max(0.55, mag);
+    }
+    // v5: 공에 맞고 튕겨나가는 넉백 (약 1초 빙글빙글 + 뒤로 밀림)
+    if (knockSelfT > 0) {
+      knockSelfT = Math.max(0, knockSelfT - pdt);
+      playerObj.root.position.x += knockSelfVx * pdt;
+      playerObj.root.position.z += knockSelfVz * pdt;
+      knockSelfVx *= Math.pow(0.12, pdt);
+      knockSelfVz *= Math.pow(0.12, pdt);
     }
 
-    // ---- Sheep animation (walk / run / jump / double jump / wave / attack) ----
+    // ---- Sheep animation (walk / run / jump / double jump / wave / attack / sit / knock) ----
     const L = playerObj.legs;
     const bob = grounded ? (isMoving ? Math.abs(Math.sin(walkPhase)) * (isSprinting ? 0.11 : 0.07) : Math.sin(elapsed * 2.4) * 0.025) : 0.02;
     playerObj.bg.position.y = bob;
@@ -2629,11 +3560,24 @@
       playerObj.bg.rotation.x = a;
       playerObj.bg.position.y = 0.9 - 0.9 * Math.cos(a) + bob;
     }
+    if (sitting) {
+      L[0].rotation.x = -1.25; L[1].rotation.x = -1.25; L[2].rotation.x = -1.2; L[3].rotation.x = -1.2;
+      playerObj.bg.position.y = -0.04 + Math.sin(elapsed * 1.6) * 0.012;
+      playerObj.bg.rotation.x = -0.08;
+      playerObj.bg.rotation.y = 0;
+      playerObj.headG.rotation.z = Math.sin(elapsed * 1.1) * 0.07;
+      playerObj.headG.rotation.x = Math.sin(elapsed * 0.8) * 0.05;
+    }
+    if (knockSelfT > 0) {
+      const kp = 1 - knockSelfT; // 0 → 1
+      playerObj.bg.rotation.y = kp * Math.PI * 4;
+      playerObj.bg.rotation.x = Math.sin(kp * Math.PI) * 0.4;
+    }
 
     // ---- Gravity & landing ----
     if (!grounded || pVy !== 0) {
-      playerObj.root.position.y += pVy * dt;
-      pVy -= 18.5 * dt;
+      playerObj.root.position.y += pVy * pdt;
+      pVy -= 18.5 * pdt;
       if (playerObj.root.position.y <= 0) {
         playerObj.root.position.y = 0; pVy = 0;
         if (!grounded) {
@@ -2644,7 +3588,6 @@
     }
 
     // ---- Collisions ----
-    const px = playerObj.root.position.x, pz = playerObj.root.position.z;
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
       if (c.r <= 0) continue;
@@ -2656,6 +3599,23 @@
         playerObj.root.position.z += (dz / d) * (c.r + 0.45 - d);
       }
     }
+    // v5: 축구장 울타리 플레이어 충돌 (남쪽 중앙 입구 제외)
+    if (entered && !sitting) {
+      const PR = 0.45;
+      const ppx = playerObj.root.position.x, ppz = playerObj.root.position.z;
+      if (Math.abs(ppz - FENCE_Z_N) < PR && Math.abs(ppx) <= FENCE_HALF_X + 0.1) {
+        playerObj.root.position.z = FENCE_Z_N + (ppz < FENCE_Z_N ? -PR : PR);
+      }
+      if (Math.abs(ppz - FENCE_Z_S) < PR && Math.abs(ppx) <= FENCE_HALF_X + 0.1 && Math.abs(ppx) > FENCE_SOUTH_GAP + 0.1) {
+        playerObj.root.position.z = FENCE_Z_S + (ppz < FENCE_Z_S ? -PR : PR);
+      }
+      if (Math.abs(ppx - (-FENCE_HALF_X)) < PR && ppz > FENCE_Z_N - 0.1 && ppz < FENCE_Z_S + 0.1) {
+        playerObj.root.position.x = -FENCE_HALF_X + (ppx < -FENCE_HALF_X ? -PR : PR);
+      }
+      if (Math.abs(ppx - FENCE_HALF_X) < PR && ppz > FENCE_Z_N - 0.1 && ppz < FENCE_Z_S + 0.1) {
+        playerObj.root.position.x = FENCE_HALF_X + (ppx < FENCE_HALF_X ? -PR : PR);
+      }
+    }
     const dc = Math.hypot(playerObj.root.position.x, playerObj.root.position.z);
     if (dc > WORLD_RADIUS - 0.7) {
       const s = (WORLD_RADIUS - 0.7) / dc;
@@ -2663,12 +3623,15 @@
     }
 
     // ---- Context prompt near spots ----
-    if (entered) {
+    if (entered && !photoMode) {
       const npx = playerObj.root.position.x, npz = playerObj.root.position.z;
       let ctxText = "", ctxAct = null;
-      if (Math.hypot(npx - chopSpot.x, npz - chopSpot.z) < 2.8) {
+      if (Math.hypot(npx, npz) < 4.9) {
+        if (sitting) { ctxText = "🚶 일어나기"; ctxAct = function () { standUp(); }; }
+        else { ctxText = "🔥 불멍 앉기"; ctxAct = function () { toggleSit(); }; }
+      } else if (Math.hypot(npx - chopSpot.x, npz - chopSpot.z) < 2.8) {
         ctxText = "🪓 장작 패기 시작";
-        ctxAct = function () { openModal("chop-modal"); startChopLoop(); };
+        ctxAct = function () { openChopModal(); };
       } else if (Math.hypot(npx - dockPos.x, npz - dockPos.z) < 3.0) {
         ctxText = "🎣 연못 낚시하기";
         ctxAct = function () { updateFishUI(); resetFishState(); openModal("fish-modal"); };
@@ -2678,9 +3641,6 @@
       } else if (Math.hypot(npx - shopSpot.x, npz - shopSpot.z) < 2.9) {
         ctxText = "🛒 소품 상점 열기";
         ctxAct = function () { renderShop(); openModal("shop-modal"); };
-      } else if (Math.hypot(npx - archSpot.x, npz - archSpot.z) < 3.6) {
-        ctxText = "🏹 양궁 활 쏘기";
-        ctxAct = function () { openModal("archery-modal"); startArcheryRound(); startArcheryLoop(); };
       } else if (Math.hypot(npx - trainCenter.x, npz - trainCenter.z) < 4.2) {
         ctxText = "🥊 허수아비·샌드백 공격!";
         ctxAct = function () { doAttack(); };
@@ -2693,47 +3653,131 @@
         contextBtn.classList.add("hidden");
         activeContextAction = null;
       }
+    } else if (photoMode) {
+      contextBtn.classList.add("hidden");
+      activeContextAction = null;
     }
 
-    // ---- Soccer ball physics + goal + out-of-bounds auto center return ----
-    if (ballResetCooldown > 0) ballResetCooldown -= dt;
-    const bdx = ball.position.x - playerObj.root.position.x;
-    const bdz = ball.position.z - playerObj.root.position.z;
-    const bdist = Math.hypot(bdx, bdz);
-    if (entered && ballResetCooldown <= 0 && bdist < 1.05 && playerObj.root.position.y < 1.2 && bdist > 0.001) {
-      const nx = bdx / bdist, nz = bdz / bdist;
-      const kickPow = isSprinting ? 9.2 : 7.8;
-      ballState.vx = nx * kickPow; ballState.vz = nz * kickPow; ballState.vy = 2.6;
-      ball.position.x += nx * 0.16; ball.position.z += nz * 0.16;
+    // ---- Soccer ball physics (v5: 파워킥 히트스톱 · 울타리 바운드 · 5초 이탈 복귀 · 골 연출 · 넉백) ----
+    if (ballResetCooldown > 0) ballResetCooldown -= pdt;
+    if (!goalPending) {
+      const bdx = ball.position.x - playerObj.root.position.x;
+      const bdz = ball.position.z - playerObj.root.position.z;
+      const bdist = Math.hypot(bdx, bdz);
+      const ballSpdNow = Math.hypot(ballState.vx, ballState.vz);
+      // 드리블은 느린 공에만 (빠르게 날아오는 파워킥·발리슛 공은 맞고 튕겨나가는 넉백 대상)
+      if (entered && !photoMode && ballResetCooldown <= 0 && bdist < 1.05 && playerObj.root.position.y < 1.2 && bdist > 0.001 && ballSpdNow < 9 && ballPower <= 0) {
+        const nx = bdx / bdist, nz = bdz / bdist;
+        const kickPow = isSprinting ? 9.2 : 7.8;
+        ballState.vx = nx * kickPow; ballState.vz = nz * kickPow; ballState.vy = 2.6;
+        ball.position.x += nx * 0.16; ball.position.z += nz * 0.16;
+        ballLastKicker = { name: profile.name || "캠퍼", team: myTeam };
+      }
+      if (pdt > 0) {
+        ball.position.x += ballState.vx * pdt;
+        ball.position.z += ballState.vz * pdt;
+        ball.position.y += ballState.vy * pdt;
+        ball.rotation.x += ballState.vz * pdt * 1.4;
+        ball.rotation.z -= ballState.vx * pdt * 1.4;
+        ballState.vx *= Math.pow(0.42, pdt);
+        ballState.vz *= Math.pow(0.42, pdt);
+        ballState.vy -= 12 * pdt;
+        if (ball.position.y < 0.44) {
+          ball.position.y = 0.44;
+          ballState.vy = Math.abs(ballState.vy) > 0.6 ? -ballState.vy * 0.5 : 0;
+        }
+        // 1) 골 판정 먼저 (왼쪽 골대 = A팀, 오른쪽 골대 = B팀)
+        const inGoalZ = Math.abs(ball.position.z - PITCH_Z) < 1.5 && ball.position.y < 2.05;
+        if (inGoalZ && Math.abs(ball.position.x) > PITCH_HALF_W - 0.12 && Math.abs(ball.position.x) < PITCH_HALF_W + 1.5) {
+          onGoal(ball.position.x < 0 ? -1 : 1);
+        } else if (ball.position.y < FENCE_HEIGHT + 0.35) {
+          // 2) 울타리 바운드 (낮은 공만; 공중으로 넘긴 공은 넘어감)
+          const BR = 0.44;
+          if (ball.position.z < FENCE_Z_N + BR && ball.position.z > FENCE_Z_N - 0.8 && Math.abs(ball.position.x) < FENCE_HALF_X + 0.2) {
+            if (ballState.vz < 0) { ballState.vz = -ballState.vz * 0.72; ballState.vx *= 0.86; spawnBurst(ball.position.x, 0.4, FENCE_Z_N, [0xd9c9a8, 0xffffff], 5, 0.08); }
+            ball.position.z = FENCE_Z_N + BR;
+          }
+          if (ball.position.z > FENCE_Z_S - BR && ball.position.z < FENCE_Z_S + 0.8 && Math.abs(ball.position.x) < FENCE_HALF_X + 0.2 && Math.abs(ball.position.x) > FENCE_SOUTH_GAP) {
+            if (ballState.vz > 0) { ballState.vz = -ballState.vz * 0.72; ballState.vx *= 0.86; spawnBurst(ball.position.x, 0.4, FENCE_Z_S, [0xd9c9a8, 0xffffff], 5, 0.08); }
+            ball.position.z = FENCE_Z_S - BR;
+          }
+          if (ball.position.x < -FENCE_HALF_X + BR && ball.position.x > -FENCE_HALF_X - 0.8 && ball.position.z > FENCE_Z_N - 0.2 && ball.position.z < FENCE_Z_S + 0.2) {
+            if (ballState.vx < 0) { ballState.vx = -ballState.vx * 0.72; ballState.vz *= 0.86; spawnBurst(-FENCE_HALF_X, 0.4, ball.position.z, [0xd9c9a8, 0xffffff], 5, 0.08); }
+            ball.position.x = -FENCE_HALF_X + BR;
+          }
+          if (ball.position.x > FENCE_HALF_X - BR && ball.position.x < FENCE_HALF_X + 0.8 && ball.position.z > FENCE_Z_N - 0.2 && ball.position.z < FENCE_Z_S + 0.2) {
+            if (ballState.vx > 0) { ballState.vx = -ballState.vx * 0.72; ballState.vz *= 0.86; spawnBurst(FENCE_HALF_X, 0.4, ball.position.z, [0xd9c9a8, 0xffffff], 5, 0.08); }
+            ball.position.x = FENCE_HALF_X - BR;
+          }
+        }
+      }
+      // 3) 경기장 밖 5초 이상 → 중앙 복귀
+      const bx2 = ball.position.x, bz2 = ball.position.z;
+      const insidePitch = Math.abs(bx2) <= FENCE_HALF_X + 0.6 && Math.abs(bz2 - PITCH_Z) <= FENCE_HALF_Z + 0.6 && Math.hypot(bx2, bz2) < WORLD_RADIUS - 0.5;
+      if (!insidePitch && !goalPending) {
+        ballOutTimer += pdt;
+        if (!ballOutWarned && ballOutTimer > 0.15) {
+          ballOutWarned = true;
+          spawnPopup(bx2, 1.6, bz2, "⚠️ 공이 밖으로! 5초 뒤 복귀", "combo");
+          showToast("⚠️ 축구공이 경기장 밖으로 나갔어요! 5초 뒤 중앙으로 복귀해요");
+        }
+        if (ballOutTimer >= 5.0) resetBallToCenter();
+      } else if (insidePitch) {
+        ballOutTimer = 0; ballOutWarned = false;
+      }
+      // 4) 빠른 공에 맞은 캐릭터 리액션 (자신 · 로컬 NPC · 원격 친구)
+      const ballSpeed = Math.hypot(ballState.vx, ballState.vz);
+      const fastBall = (ballPower > 0 || ballSpeed > 11);
+      if (fastBall && pdt > 0) {
+        if (ballDribbleGrace <= 0 && selfKnockCd <= 0 && knockSelfT <= 0) {
+          const sd = Math.hypot(ball.position.x - playerObj.root.position.x, ball.position.z - playerObj.root.position.z);
+          if (sd < 0.95 && ball.position.y < 1.9) knockPlayerFromBall();
+        }
+        for (let ni = 0; ni < npcObjs.length; ni++) {
+          const o = npcObjs[ni];
+          if (!o.m.root.visible || o.knockCd > 0) continue;
+          const nd = Math.hypot(ball.position.x - o.d.x, ball.position.z - o.d.z);
+          if (nd < 0.85 && ball.position.y < 1.9) knockNpc(o);
+        }
+        if (typeof window.__CAMP_REMOTE_TARGETS__ === "function") {
+          const rts = window.__CAMP_REMOTE_TARGETS__() || [];
+          for (let ri = 0; ri < rts.length; ri++) {
+            const rt = rts[ri];
+            if (rt.cd > 0) continue;
+            const rd = Math.hypot(ball.position.x - rt.x, ball.position.z - rt.z);
+            if (rd < 0.85 && ball.position.y < 1.9) {
+              const sp = ballSpeed || 1;
+              if (typeof window.__CAMP_KNOCK_REMOTE__ === "function" && window.__CAMP_KNOCK_REMOTE__(rt.id, ballState.vx / sp, ballState.vz / sp)) {
+                spawnBurst(rt.x, 1.3, rt.z, [0xffe066, 0xffffff, 0xffd166], 12, 0.1);
+                spawnRing(rt.x, 0.1, rt.z, 0xffe066, 0.4, 2.0, 0.45, 0.08);
+                spawnPopup(rt.x, 2.0, rt.z, "💫 빙글!", "combo");
+                ballState.vx *= -0.35; ballState.vz *= -0.35; ballState.vy = 2.0;
+                ballPower = 0;
+                showToast("💫 " + (rt.name || "친구") + "가 공에 맞아서 빙글빙글!");
+              }
+            }
+          }
+        }
+      }
     }
-    ball.position.x += ballState.vx * dt;
-    ball.position.z += ballState.vz * dt;
-    ball.position.y += ballState.vy * dt;
-    ball.rotation.x += ballState.vz * dt * 1.4;
-    ball.rotation.z -= ballState.vx * dt * 1.4;
-    ballState.vx *= Math.pow(0.3, dt);
-    ballState.vz *= Math.pow(0.3, dt);
-    ballState.vy -= 12 * dt;
-    if (ball.position.y < 0.44) {
-      ball.position.y = 0.44;
-      ballState.vy = Math.abs(ballState.vy) > 0.6 ? -ballState.vy * 0.5 : 0;
+    // v5: A/B 팀 발판 밟으면 팀 컬러 변경
+    if (entered && !photoMode && !sitting) {
+      const tpx = playerObj.root.position.x, tpz = playerObj.root.position.z;
+      if (Math.hypot(tpx - teamPads.A.x, tpz - teamPads.A.z) < teamPads.A.r) setMyTeam("A");
+      else if (Math.hypot(tpx - teamPads.B.x, tpz - teamPads.B.z) < teamPads.B.r) setMyTeam("B");
     }
-    // Goal!
-    if (Math.abs(ball.position.x) > PITCH_HALF_W - 0.12 && Math.abs(ball.position.x) < PITCH_HALF_W + 1.5 && Math.abs(ball.position.z - PITCH_Z) < 1.5 && ball.position.y < 2.05) {
-      progress.goals += 1;
-      progress.coins += 15;
-      progress.xp += 20;
-      saveAll();
-      updateHUD();
-      spawnFirework(ball.position.x, 2.0, PITCH_Z);
-      showToast("⚽ GOAL!! +15 코인 · +20 XP 🎉");
-      resetBallToCenter(true);
-    } else if (ballResetCooldown <= 0 && (
-      Math.abs(ball.position.x) > BALL_BOUND_X ||
-      Math.abs(ball.position.z - PITCH_Z) > BALL_BOUND_Z ||
-      Math.hypot(ball.position.x, ball.position.z) > WORLD_RADIUS - 1.2
-    )) {
-      resetBallToCenter(false);
+    // NPC 넉백 애니메이션 + 쿨다운
+    for (let ni = 0; ni < npcObjs.length; ni++) {
+      const o = npcObjs[ni];
+      if (o.knockCd > 0) o.knockCd = Math.max(0, o.knockCd - pdt);
+      if (o.knockT > 0) {
+        o.knockT = Math.max(0, o.knockT - pdt);
+        o.d.x += o.knockVx * pdt; o.d.z += o.knockVz * pdt;
+        o.knockVx *= Math.pow(0.15, pdt); o.knockVz *= Math.pow(0.15, pdt);
+        o.m.root.position.x = o.d.x; o.m.root.position.z = o.d.z;
+        o.col.x = o.d.x; o.col.z = o.d.z;
+        o.m.root.rotation.y = o.knockSpinBase + (1 - o.knockT) * Math.PI * 4;
+      }
     }
 
     // ---- Training target wobble ----
@@ -2818,13 +3862,25 @@
     }
 
     // ---- Camera ----
-    if (!entered) {
+    if (photoMode) {
+      applyPhotoCamera();
+    } else if (!entered) {
       previewAngle += dt * 0.42;
       const px0 = playerObj.root.position.x, pz0 = playerObj.root.position.z;
       const camX = px0 + Math.sin(previewAngle) * 4.4;
       const camZ = pz0 + Math.cos(previewAngle) * 4.4;
       camera.position.set(camX, 2.15, camZ);
       camera.lookAt(px0, 0.1, pz0);
+    } else if (sitting) {
+      // 불멍 클로즈업: 모닥불을 바라보는 가까운 시점
+      const distS = 7.4, pitS = 0.27;
+      const tx = Math.sin(camYaw) * Math.cos(pitS) * distS;
+      const ty = 1.0 + Math.sin(pitS) * distS;
+      const tz = Math.cos(camYaw) * Math.cos(pitS) * distS;
+      camera.position.x += (tx - camera.position.x) * Math.min(1, dt * 4);
+      camera.position.y += (ty - camera.position.y) * Math.min(1, dt * 4);
+      camera.position.z += (tz - camera.position.z) * Math.min(1, dt * 4);
+      camera.lookAt(0, 0.95, 0);
     } else {
       const tx = playerObj.root.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
       const ty = playerObj.root.position.y + 1.5 + Math.sin(camPitch) * camDist;
@@ -2834,6 +3890,13 @@
       camera.position.z += (tz - camera.position.z) * Math.min(1, dt * 8);
       camera.lookAt(playerObj.root.position.x, playerObj.root.position.y + 1.3, playerObj.root.position.z);
     }
+    // 카메라 쉐이크 (파워킥·발리슛 타격감)
+    if (!photoMode && shakeTimer > 0) {
+      const m = shakePower * Math.min(1, shakeTimer / 0.12);
+      camera.position.x += (Math.random() - 0.5) * m;
+      camera.position.y += (Math.random() - 0.5) * m;
+      camera.position.z += (Math.random() - 0.5) * m;
+    }
 
     renderer.render(scene, camera);
 
@@ -2841,17 +3904,17 @@
     if (window.__CAMP_TICK__) window.__CAMP_TICK__(dt, elapsed);
 
     // Floating labels
-    if (entered) {
+    if (entered && !photoMode) {
       playerLbl.anchor.style.display = "flex";
       placeLabel(playerObj.root.position.x, playerObj.root.position.y + 2.35, playerObj.root.position.z, playerLbl);
     } else {
       playerLbl.anchor.style.display = "none";
     }
     npcObjs.forEach(function (o) {
-      if (o.m.root.visible) placeLabel(o.d.x, 2.3, o.d.z, o.lbl);
+      if (o.m.root.visible && !photoMode) placeLabel(o.d.x, 2.3, o.d.z, o.lbl);
       else { o.lbl.anchor.style.opacity = "0"; o.lbl.anchor.style.display = "none"; }
     });
-    spotLabels.forEach(function (s) { placeLabel(s.x, s.y, s.z, s.lbl); });
+    if (!photoMode) spotLabels.forEach(function (s) { placeLabel(s.x, s.y, s.z, s.lbl); });
   }
 
   // =========================================================
@@ -2869,13 +3932,19 @@
         sprint: isSprinting,
         waving: waveTimer > 0,
         attacking: attackTimer > 0,
+        sitting: sitting,
         chat: chatText,
+        team: myTeam,
+        teamScores: { A: progress.teamScores.A, B: progress.teamScores.B },
         profile: Object.assign({}, profile),
         progress: Object.assign({}, progress),
         score: getScore(),
         name: profile.name || "캠퍼",
         tentLv: progress.tentLv,
-        yardItems: progress.yardItems.slice()
+        yardItems: progress.yardItems.slice(),
+        collection: JSON.parse(JSON.stringify(progress.collection || {})),
+        chopBest: progress.chopBest || 0,
+        quizCorrect: progress.quizCorrect || 0
       };
     },
     scene: scene,
@@ -2914,13 +3983,37 @@
       tentOwner[slot].accentIdx = d.accentIdx;
       tentOwner[slot].yard = [];
       rebuildTent(slot);
-    }
+    },
+    // ---- v5 realtime hooks ----
+    applyRemoteTeamScores: function (a, b) {
+      if (typeof a !== "number" || !isFinite(a)) return;
+      if (typeof b !== "number" || !isFinite(b)) return;
+      progress.teamScores.A = Math.max(0, Math.floor(a));
+      progress.teamScores.B = Math.max(0, Math.floor(b));
+      saveAll();
+      updateTeamHUD();
+    },
+    applyRemoteGoal: function (scorer, team) {
+      const tm = TEAMS[team] || TEAMS.A;
+      showGoalBanner("GOAL! " + (scorer || "친구"), tm.name + " +1  ·  " + progress.teamScores.A + " : " + progress.teamScores.B);
+      const gx = team === "A" ? -PITCH_HALF_W : PITCH_HALF_W;
+      spawnFirework(gx, 2.2, PITCH_Z);
+      spawnBurst(gx, 2.0, PITCH_Z, [tm.colorHex, 0xffe066, 0xffffff, 0x5ab2ff], 18, 0.12);
+      spawnRing(gx, 0.1, PITCH_Z, tm.colorHex, 0.6, 4.2, 0.8, 0.12);
+      showToast("⚽ 친구 골! GOAL!! " + (scorer || "친구") + " · " + tm.name + " +1");
+    },
+    showGoalBanner: showGoalBanner,
+    getTeam: function () { return myTeam; },
+    getTeamColorHex: function (team) { return team && TEAMS[team] ? TEAMS[team].colorHex : null; },
+    getTeamCss: function (team) { return team && TEAMS[team] ? TEAMS[team].css : null; }
   };
 
   // ---- Init ----
   renderCustomizerUI();
   updateHUD();
   updateComboHud();
+  updateTeamHUD();
+  applyOwnLabelTeam();
   if (chatText) pushLastChat("me", profile.name || "나", chatText, true);
   syncOwnBubble();
   requestAnimationFrame(animate);

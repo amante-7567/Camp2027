@@ -23,7 +23,7 @@
 
   // Show room code input when Supabase is configured
   if (roomWrap && cfg.ROOM_CODE) roomWrap.style.display = "block";
-  if (entrySub) entrySub.textContent = "🐑 양 캐릭터 실시간 미리보기 · 실시간 5인 캠핑장 연결됨 · 입장 코드 입력";
+  if (entrySub) entrySub.textContent = "🐑 동글동글 양 실시간 미리보기 · 실시간 5인 캠핑장 연결됨 · 입장 코드 입력";
   if (netStatusEl) netStatusEl.textContent = "🟡 연결 중";
 
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
@@ -51,14 +51,36 @@
     if (!joined) startRealtime();
   }, true);
 
+  function teamColorOf(team) {
+    return (team && window.__CAMP__ && typeof window.__CAMP__.getTeamColorHex === "function") ? window.__CAMP__.getTeamColorHex(team) : null;
+  }
+  function teamCssOf(team) {
+    return (team && window.__CAMP__ && typeof window.__CAMP__.getTeamCss === "function") ? window.__CAMP__.getTeamCss(team) : null;
+  }
+  function applyLabelTeam(lbl, team) {
+    if (!lbl || !lbl.name) return;
+    lbl.name.classList.remove("nick-team-a", "nick-team-b");
+    if (team === "A") lbl.name.classList.add("nick-team-a");
+    else if (team === "B") lbl.name.classList.add("nick-team-b");
+    lbl.name.style.background = teamCssOf(team) || "";
+    lbl.name.style.color = team ? "#ffffff" : "";
+  }
+
   function profileExtras(prof) {
     const st = window.__CAMP__.getState();
+    const col = st.collection || {};
+    let dexCount = 0;
+    Object.keys(col).forEach(function (k) { if (col[k] && col[k].count > 0) dexCount += 1; });
     return Object.assign({}, prof, {
+      team: st.team || null,
       __v4: {
         tentLv: st.tentLv,
         yard: st.yardItems,
         comboBest: st.progress.comboBest || 0,
-        archeryBest: st.progress.archeryBest || 0
+        chopBest: st.chopBest || 0,
+        quizCorrect: st.quizCorrect || 0,
+        fishDexCount: dexCount,
+        collection: col
       }
     });
   }
@@ -149,7 +171,9 @@
     const camp = window.__CAMP__;
     if (!camp || id === playerId) return;
     const prof = cleanProfile(data.profile);
-    const pKey = JSON.stringify(prof);
+    const team = (data.team === "A" || data.team === "B") ? data.team : null;
+    const teamCol = teamColorOf(team);
+    const pKey = JSON.stringify(prof) + "|" + (team || "");
     const name = String(data.name || prof.name || "친구").slice(0, 10);
     const x = typeof data.x === "number" ? data.x : 0;
     const y = typeof data.y === "number" ? data.y : 0;
@@ -161,19 +185,28 @@
     const yardKey = yard.join(",");
     const now = Date.now();
 
+    function buildRemoteMesh(profileObj) {
+      const cfgObj = Object.assign({}, profileObj);
+      if (teamCol !== null) cfgObj.teamColor = teamCol;
+      return camp.buildCharacter(cfgObj);
+    }
+
     let rec = remotePlayers.get(id);
     if (!rec) {
-      const m = camp.buildCharacter(prof);
+      const m = buildRemoteMesh(prof);
       m.root.position.set(x, y, z);
       camp.scene.add(m.root);
       const lbl = camp.mkLabel(name, "");
+      applyLabelTeam(lbl, team);
       rec = {
         mesh: m, lbl: lbl, profileKey: pKey,
         tx: x, ty: y, tz: z, trot: rot,
         chat: "", waving: !!data.waving, attacking: !!data.attacking, sprint: !!data.sprint,
         grounded: y < 0.08, moving: false, walkPhase: 0,
         name: name, accentIdx: prof.accentIdx | 0, tentLv: tentLv, yardKey: yardKey,
-        slot: assignSlot(id), tentKey: "", lastSeen: now
+        slot: assignSlot(id), tentKey: "", lastSeen: now,
+        team: team,
+        knock: { t: 0, vx: 0, vz: 0, ox: 0, oz: 0, cd: 0 }
       };
       remotePlayers.set(id, rec);
       if (rec.slot !== undefined) {
@@ -188,12 +221,14 @@
     } else {
       if (rec.profileKey !== pKey) {
         camp.scene.remove(rec.mesh.root);
-        rec.mesh = camp.buildCharacter(prof);
+        rec.mesh = buildRemoteMesh(prof);
         rec.mesh.root.position.set(rec.tx, rec.ty, rec.tz);
         camp.scene.add(rec.mesh.root);
         rec.profileKey = pKey;
         rec.lbl.name.textContent = name;
         rec.accentIdx = prof.accentIdx | 0;
+        rec.team = team;
+        applyLabelTeam(rec.lbl, team);
       }
       rec.tx = x; rec.ty = y; rec.tz = z; rec.trot = rot;
       rec.waving = !!data.waving;
@@ -252,6 +287,16 @@
         const payload = msg && msg.payload;
         if (payload && payload.id) upsertRemoteAvatar(payload.id, payload);
       })
+      .on("broadcast", { event: "team" }, function (msg) {
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (typeof camp.applyRemoteTeamScores === "function") camp.applyRemoteTeamScores(p.A, p.B);
+      })
+      .on("broadcast", { event: "goal" }, function (msg) {
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (typeof camp.applyRemoteGoal === "function") camp.applyRemoteGoal(p.scorer, p.team);
+      })
       .on("presence", { event: "leave" }, function (ev) {
         if (ev && ev.key) removeRemoteAvatar(ev.key);
       })
@@ -267,6 +312,37 @@
         }
       });
 
+    // v5: 팀 스코어 / 골 / 게시판 자랑 / 원격 넉백 훅
+    window.__CAMP_SEND_TEAM__ = function () {
+      if (!joined) return;
+      const st = camp.getState();
+      channel.send({ type: "broadcast", event: "team", payload: { id: playerId, A: st.teamScores.A, B: st.teamScores.B } });
+    };
+    window.__CAMP_SEND_GOAL__ = function (scorer, team) {
+      if (!joined) return;
+      channel.send({ type: "broadcast", event: "goal", payload: { id: playerId, scorer: String(scorer || "캠퍼").slice(0, 12), team: team } });
+    };
+    window.__CAMP_POST_NOTE__ = async function (author, text) {
+      if (!joined) return;
+      try { await sb.from("camp_notes").insert({ author: String(author || "캠퍼").slice(0, 20), text: String(text || "").slice(0, 200), likes: 0 }); } catch (err) {}
+    };
+    window.__CAMP_REMOTE_TARGETS__ = function () {
+      const arr = [];
+      remotePlayers.forEach(function (rec, id) {
+        arr.push({ id: id, name: rec.name, x: rec.mesh.root.position.x, z: rec.mesh.root.position.z, cd: rec.knock.cd });
+      });
+      return arr;
+    };
+    window.__CAMP_KNOCK_REMOTE__ = function (id, nx, nz) {
+      const rec = remotePlayers.get(id);
+      if (!rec || rec.knock.cd > 0 || rec.knock.t > 0) return false;
+      rec.knock.t = 1.0;
+      rec.knock.cd = 1.1;
+      rec.knock.vx = nx * 6.5;
+      rec.knock.vz = nz * 6.5;
+      return true;
+    };
+
     // Save note to Supabase when posted
     const postBtn = document.getElementById("post-note-btn");
     if (postBtn) {
@@ -281,7 +357,7 @@
       }, true);
     }
 
-    // Periodic player row sync (ranking / tent level / yard items) every 15s
+    // Periodic player row sync (ranking / tent level / yard items / v5 기록) every 15s
     setInterval(function () {
       if (joined) syncPlayerRow();
     }, 15000);
@@ -309,6 +385,8 @@
               sprint: st.sprint,
               waving: st.waving,
               attacking: st.attacking,
+              sitting: !!st.sitting,
+              team: st.team || null,
               chat: st.chat,
               profile: st.profile,
               tentLv: st.tentLv,
@@ -331,9 +409,21 @@
         r.y += (rec.ty - r.y) * k;
         r.z += (rec.tz - r.z) * k;
         rec.mesh.root.rotation.y += (rec.trot - rec.mesh.root.rotation.y) * k;
+        // v5: 원격 친구 넉백 연출 (1초 빙글빙글 + 뒤로 밀림)
+        if (rec.knock.cd > 0) rec.knock.cd = Math.max(0, rec.knock.cd - dt);
+        if (rec.knock.t > 0) {
+          rec.knock.t = Math.max(0, rec.knock.t - dt);
+          rec.tx += rec.knock.vx * dt;
+          rec.tz += rec.knock.vz * dt;
+          rec.knock.vx *= Math.pow(0.15, dt);
+          rec.knock.vz *= Math.pow(0.15, dt);
+        }
         const spd = Math.hypot(r.x - ox, r.z - oz) / Math.max(dt, 0.001);
         rec.moving = spd > 0.5;
         camp.animateRemote(rec.mesh, rec, dt, elapsed);
+        if (rec.knock.t > 0) {
+          rec.mesh.bg.rotation.y = (1 - rec.knock.t) * Math.PI * 4;
+        }
         if (rec.chat) {
           rec.lbl.bubble.textContent = rec.chat;
           rec.lbl.bubble.style.display = "block";
