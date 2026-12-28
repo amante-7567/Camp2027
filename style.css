@@ -2203,3 +2203,74 @@ body.arcade-active .arcade-touch-controls { display: grid; }
 }
 .invite-copy-btn:hover { background: rgba(255, 255, 255, 0.13); }
 .invite-copy-btn:active { transform: scale(0.97); }
+
+/* =========================================================
+   v7.4: 초성 퀴즈 카테고리 태그 · 실시간 참여 초대 카드(컴팩트) · [🎯 참여] 버튼
+   ========================================================= */
+.quiz-cat {
+  display: inline-block; margin: 0 auto 8px; padding: 3px 12px; border-radius: 999px;
+  font-size: 12px; font-weight: 900; color: #fbbf24;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 209, 102, 0.45);
+}
+.quiz-cat.hidden { display: none; }
+.quiz-live-cat {
+  display: inline-block; margin-bottom: 4px; padding: 2px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 900; color: #ffe066;
+  background: rgba(255, 209, 102, 0.14); border: 1px solid rgba(255, 209, 102, 0.45);
+}
+.quiz-live-cat.hidden { display: none; }
+.quiz-live-btn.join {
+  background: linear-gradient(180deg, #67e8a9 0%, #34c98a 100%);
+  color: #0c2a1d; border-color: rgba(210, 255, 235, 0.7); font-weight: 900;
+}
+.quiz-live-btn.hidden { display: none; }
+.quiz-invite-modal {
+  position: fixed; left: 50%; top: calc(118px + var(--safe-top)); transform: translateX(-50%);
+  z-index: 46; width: min(94vw, 400px); pointer-events: none;
+}
+.quiz-invite-modal.hidden { display: none; }
+.quiz-invite-card {
+  pointer-events: auto; padding: 14px 16px 13px; border-radius: 20px; text-align: center;
+  background: linear-gradient(180deg, rgba(24, 38, 74, 0.97), rgba(14, 20, 40, 0.97));
+  border: 2px solid #67e8a9;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 0 24px rgba(103, 232, 169, 0.3);
+  animation: popIn 0.16s ease;
+}
+.quiz-invite-head { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.quiz-invite-badge { font-size: 13px; font-weight: 900; color: #a7f3d0; }
+.quiz-invite-cat {
+  padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 900; color: #fbbf24;
+  background: rgba(255, 209, 102, 0.14); border: 1px solid rgba(255, 209, 102, 0.45);
+}
+.quiz-invite-cat.hidden { display: none; }
+.quiz-invite-host { margin-top: 4px; font-size: 12px; font-weight: 800; color: #dbeafe; }
+.quiz-invite-cho {
+  margin-top: 4px; font-size: 38px; font-weight: 900; letter-spacing: 10px; color: #ffe066;
+  line-height: 1.15; text-shadow: 0 0 18px rgba(255, 224, 102, 0.45);
+}
+.quiz-invite-hint { margin-top: 4px; font-size: 11.5px; font-weight: 700; color: rgba(255, 244, 224, 0.8); }
+.quiz-invite-actions { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.quiz-invite-actions .primary-btn,
+.quiz-invite-actions .secondary-btn {
+  margin-top: 0; height: 40px; padding: 0 16px; font-size: 13px; width: auto; flex: 0 1 auto; min-width: 110px;
+}
+.quiz-invite-join-btn { font-weight: 900; }
+/* 미니게임 플레이 중 컴팩트 모드: 화면 상단의 얇은 토스트형 배너 (게임 화면을 크게 가리지 않음) */
+.quiz-invite-modal.compact { top: calc(6px + var(--safe-top)); width: min(96vw, 520px); }
+.quiz-invite-modal.compact .quiz-invite-card {
+  display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+  padding: 6px 10px; border-radius: 14px; text-align: left; animation: none;
+}
+.quiz-invite-modal.compact .quiz-invite-head { flex: 0 0 auto; }
+.quiz-invite-modal.compact .quiz-invite-host { margin-top: 0; font-size: 11px; }
+.quiz-invite-modal.compact .quiz-invite-cho { margin-top: 0; font-size: 20px; letter-spacing: 4px; }
+.quiz-invite-modal.compact .quiz-invite-hint { display: none; }
+.quiz-invite-modal.compact .quiz-invite-actions { margin-top: 0; gap: 5px; }
+.quiz-invite-modal.compact .quiz-invite-actions .primary-btn,
+.quiz-invite-modal.compact .quiz-invite-actions .secondary-btn {
+  height: 30px; min-width: 0; padding: 0 10px; font-size: 11.5px;
+}
+@media (max-width: 520px) {
+  .quiz-invite-modal { top: calc(112px + var(--safe-top)); }
+  .quiz-invite-cho { font-size: 32px; letter-spacing: 8px; }
+}

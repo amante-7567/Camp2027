@@ -278,18 +278,31 @@
     { id: "day", icon: "☀️", sky: 0x87c5f5, fog: 0xaad5f7, fogFar: 150, amb: 1.0, ambColor: 0xffffff, sun: 1.15, sunColor: 0xfff5de, star: 0.0, lamp: 0.18 }
   ];
 
-  // 텐트 등급: Lv.1 ~ Lv.5 고정, Lv.6+ 무한 레벨업 (cost = 그 레벨에 도달하는 데 드는 코인)
+  // 텐트 등급: Lv.1 ~ Lv.20 고정 구간 + Lv.21+ 무한 레벨업 (cost = 그 레벨에 도달하는 데 드는 코인)
+  //   v7.4: Lv.6~7 오라 각성 · Lv.8~9 캠핑장 전설 · Lv.10~14 신화 구간 · Lv.15~19 초월 구간 · Lv.20+ 최상위 무한 구간
   const TENT_TIERS = [
     { lv: 1, name: "Lv.1 기본 텐트", title: "새싹 캠퍼", desc: "작고 아늑한 시작 텐트예요.", color: "#9fb3c8", cost: 0 },
     { lv: 2, name: "Lv.2 가랜드 전구", title: "전구 수집가", desc: "밤에 반짝이는 전구 줄이 텐트를 감쌌어요!", color: "#ffb347", cost: 60 },
     { lv: 3, name: "Lv.3 별빛 글램핑", title: "별빛 글램퍼", desc: "별 장식과 러그가 있는 대형 글램핑 텐트!", color: "#ffe066", cost: 140 },
     { lv: 4, name: "Lv.4 나무 데크·테라스", title: "테라스 마스터", desc: "나무 데크와 난간, 계단이 딸린 테라스 텐트!", color: "#4ade80", cost: 260 },
     { lv: 5, name: "Lv.5 통나무 오두막", title: "오두막 주인", desc: "창문에 불이 켜진 진짜 통나무 오두막이에요!", color: "#a78bfa", cost: 460 },
-    { lv: 6, name: "Lv.6 오라 텐트", title: "오라 각성자", desc: "빛나는 오라 링과 회전하는 별빛 파티클이 생겼어요!", color: "#38bdf8", cost: 700 },
-    { lv: 7, name: "Lv.7 별빛 지배자", title: "별빛 지배자", desc: "더 크고 화려한 오라와 칭호가 따라와요!", color: "#f472b6", cost: 950 },
-    { lv: 8, name: "Lv.8 캠핑장 전설", title: "캠핑장 전설", desc: "캠핑장에서 제일 눈에 띄는 전설의 텐트!", color: "#fb923c", cost: 1300 }
+    { lv: 6, name: "Lv.6 오라 텐트", title: "오라 각성자", desc: "빛나는 오라 링과 회전하는 별빛 파티클, 은은한 바닥 글로우가 생겼어요!", color: "#38bdf8", cost: 700 },
+    { lv: 7, name: "Lv.7 별빛 지배자", title: "별빛 지배자", desc: "더 선명한 오라와 촘촘해진 별빛 파티클이 감싸요!", color: "#f472b6", cost: 950 },
+    { lv: 8, name: "Lv.8 캠핑장 전설", title: "캠핑장 전설", desc: "역회전 룬 링과 황금 등불·깃발이 어우러진 전설의 텐트!", color: "#fb923c", cost: 1300 },
+    { lv: 9, name: "Lv.9 황금 전설", title: "황금 전설", desc: "한층 커진 쌍오라와 황금 장식이 캠핑장을 환하게 밝혀요!", color: "#facc15", cost: 1800 },
+    { lv: 10, name: "Lv.10 신화의 빛기둥", title: "신화의 수호자", desc: "하늘로 뻗는 빛기둥과 황금 왕관이 떠오르는 신화 구간 시작!", color: "#c084fc", cost: 2550 },
+    { lv: 11, name: "Lv.11 별빛 신화", title: "별빛 신화", desc: "빛기둥과 왕관이 더 선명해지고 포인트 라이트가 은은히 번져요.", color: "#a78bfa", cost: 3550 },
+    { lv: 12, name: "Lv.12 은하 신화", title: "은하 신화", desc: "황금 왕관과 빛기둥이 한층 웅장해진 신화 텐트!", color: "#8b5cf6", cost: 5000 },
+    { lv: 13, name: "Lv.13 천상 신화", title: "천상 신화", desc: "은은한 왕관 광채가 밤하늘 위로 이어져요.", color: "#818cf8", cost: 7000 },
+    { lv: 14, name: "Lv.14 신화의 정점", title: "신화의 정점", desc: "빛기둥과 황금 왕관이 완성된 신화 구간의 정점!", color: "#60a5fa", cost: 9800 },
+    { lv: 15, name: "Lv.15 초월의 별자리", title: "초월의 별자리", desc: "다중 헤일로와 별자리 링, 바닥 파동과 오로라 빛기둥이 피어나요!", color: "#22d3ee", cost: 13700 },
+    { lv: 16, name: "Lv.16 오로라 초월자", title: "오로라 초월자", desc: "오로라 빛기둥과 별자리 헤일로가 밤하늘을 물들여요.", color: "#2dd4bf", cost: 19200 },
+    { lv: 17, name: "Lv.17 별바다 초월자", title: "별바다 초월자", desc: "겹겹의 헤일로와 퍼지는 파동이 별바다처럼 번져요.", color: "#34d399", cost: 26850 },
+    { lv: 18, name: "Lv.18 우주 초월자", title: "우주 초월자", desc: "초월 구간이 깊어질수록 별자리 링이 더 풍성해져요.", color: "#38bdf8", cost: 37500 },
+    { lv: 19, name: "Lv.19 초월의 왕", title: "초월의 왕", desc: "초월 구간의 마지막 — 오로라와 별자리가 완전히 피어났어요!", color: "#818cf8", cost: 52650 },
+    { lv: 20, name: "Lv.20 캠핑 신화왕", title: "캠핑 신화왕", desc: "이중 빛기둥과 황금 후광이 감도는 최상위 무한 구간 돌입!", color: "#fde047", cost: 73700 }
   ];
-  const EXTRA_TENT_TITLES = ["초월 오라 마스터", "무지개 별빛 군주", "캠핑 신화"];
+  const EXTRA_TENT_TITLES = ["무한 신화왕", "우주 초월신", "영원의 별빛 군주"];
 
   function upgradeCostTo(lv) {
     if (lv <= 1) return 0;
@@ -304,16 +317,18 @@
       return { lv: n, name: t.name, title: t.title, desc: t.desc, color: t.color, cost: t.cost };
     }
     const hue = (n * 47) % 360;
-    const title = EXTRA_TENT_TITLES[(n - 9) % EXTRA_TENT_TITLES.length];
+    const title = EXTRA_TENT_TITLES[(n - 20) % EXTRA_TENT_TITLES.length];
     return {
       lv: n,
       name: "Lv." + n + " " + title,
       title: title,
-      desc: "무한 레벨업 구간! 레벨이 오를수록 오라·별빛 파티클이 더 커지고 색이 바뀌어요.",
+      desc: "최상위 무한 구간! 레벨이 오를수록 이중 빛기둥·황금 후광·별자리가 더 웅장해져요.",
       color: hslCss(hue, 85, 66),
       cost: upgradeCostTo(n)
     };
   }
+  // v7.4: scaleForLv 상한 유지 (Lv.14+ 2.115 고정) — 마당(반경 5.0)·콜라이더(r = 1.5×scale ≤ 3.17) 침범 방지
+  const TENT_SCALE_MAX = 1.62 + 9 * 0.055; // 2.115
   function scaleForLv(lv) {
     const n = Math.max(1, lv || 1);
     if (n === 1) return 1.0;
@@ -642,66 +657,499 @@
   ];
 
   // =========================================================
-  // v5: 초성 퀴즈 문제 풀 (55개 · 캠핑/일상)
+  // v7.4: 초성 퀴즈 문제 풀 대폭 확장 (487문제 · 17개 카테고리 태그 · 중복 정답 0 · 중복 초성 0 · 초성 100% 자동 추출 검증)
+  //   cat = 퀴즈 모달 · 실시간 상단 배너 · 참여 팝업 · 채팅 시스템 공지에 [음식] 같은 태그로 표시
   // =========================================================
+  const QUIZ_CATS = {"캠핑":{"label":"캠핑","emoji":"🏕️","color":"#7dd3fc"},"스포츠":{"label":"스포츠","emoji":"⚽","color":"#fca5a5"},"자연":{"label":"자연","emoji":"🌿","color":"#6ee7b7"},"음식":{"label":"음식","emoji":"🍽️","color":"#fbbf24"},"취미":{"label":"취미","emoji":"🎨","color":"#fdba74"},"동물":{"label":"동물","emoji":"🐾","color":"#86efac"},"일상":{"label":"일상","emoji":"🏠","color":"#cbd5e1"},"여행":{"label":"여행","emoji":"✈️","color":"#67e8f9"},"카페":{"label":"카페","emoji":"☕","color":"#f9a8d4"},"영화":{"label":"영화","emoji":"🎬","color":"#f0abfc"},"드라마":{"label":"드라마","emoji":"📺","color":"#c4b5fd"},"애니":{"label":"애니","emoji":"✨","color":"#fda4af"},"장소":{"label":"장소","emoji":"📍","color":"#93c5fd"},"게임":{"label":"게임","emoji":"🎮","color":"#a3e635"},"학교":{"label":"학교","emoji":"🎒","color":"#fcd34d"},"직장":{"label":"직장","emoji":"💼","color":"#a5b4fc"},"IT":{"label":"IT","emoji":"💻","color":"#38bdf8"}};
   const QUIZ_POOL = [
-    { cho: "ㅁㄷㅂ", answer: "모닥불", hint: "캠핑장에서 활활 타는 불" },
-    { cho: "ㅌㅌ", answer: "텐트", hint: "캠핑장에서 잠자는 곳" },
-    { cho: "ㅋㅍ", answer: "캠핑", hint: "야외에서 즐기는 outdoor 활동" },
-    { cho: "ㅈㅈ", answer: "장작", hint: "도끼로 쪼개는 통나무" },
-    { cho: "ㅂㅁ", answer: "불멍", hint: "불을 바라보며 그냥 멍때리기" },
-    { cho: "ㄹㅌ", answer: "랜턴", hint: "밤에 길을 밝혀 주는 램프" },
-    { cho: "ㅊㄴ", answer: "침낭", hint: "텐트 안에서 몸을 감싸 자는 침구" },
-    { cho: "ㄷㅅ", answer: "등산", hint: "산에 오르는 것" },
-    { cho: "ㅇㅁ", answer: "연못", hint: "낚시하는 작은 물웅덩이" },
-    { cho: "ㄴㅅ", answer: "낚시", hint: "물고기를 잡는 것" },
-    { cho: "ㄴㅅㄷ", answer: "낚시대", hint: "낚싯줄과 바늘이 달린 막대" },
-    { cho: "ㄷㅈㄱㄱ", answer: "돼지고기", hint: "불판에 굽는 삼겹살의 정체" },
-    { cho: "ㅅㅅㅈ", answer: "소시지", hint: "꼬치에 꿰어 굽는 것" },
-    { cho: "ㅁㅅㅁㄹ", answer: "마시멜로", hint: "불에 구워 먹는 달콤한 간식" },
-    { cho: "ㅅㄴㅁ", answer: "소나무", hint: "캠핑장 울타리를 감싸는 늘푸른 나무" },
-    { cho: "ㅂㅈㄹ", answer: "별자리", hint: "밤하늘의 별을 이은 모양" },
-    { cho: "ㄴㅊㅂ", answer: "나침반", hint: "방향을 알려 주는 도구" },
-    { cho: "ㅂㄴ", answer: "배낭", hint: "등에 지고 다니는 가방" },
-    { cho: "ㅇㅇ", answer: "야영", hint: "텐트를 치고 하룻밤 머무는 것" },
-    { cho: "ㅋㅍㅍㅇㅇ", answer: "캠프파이어", hint: "모두가 모닥불을 둘러싸고 즐기는 시간" },
-    { cho: "ㅂㅂㅋ", answer: "바비큐", hint: "숯불에 고기를 굽는 파티" },
-    { cho: "ㅎㅁ", answer: "해먹", hint: "두 나무 사이에 매달아 누워 자는 침대" },
-    { cho: "ㅁㄱㅎ", answer: "모기향", hint: "모기를 쫓는 연기" },
-    { cho: "ㅅㄱㄷ", answer: "삼각대", hint: "사진 찍을 때 카메라를 받쳐 주는 것" },
-    { cho: "ㅇㅈㅌ", answer: "아지트", hint: "우리만의 비밀스러운 공간" },
-    { cho: "ㅅㅂㅎㅊ", answer: "수박화채", hint: "여름 캠핑 간식으로 최고!" },
-    { cho: "ㄹㅁ", answer: "라면", hint: "캠핑에서 끓여 먹는 국물 음식" },
-    { cho: "ㄷㅅㄹ", answer: "도시락", hint: "반찬과 밥을 담아 가는 통" },
-    { cho: "ㄱㅂ", answer: "김밥", hint: "썬 김에 밥과 재료를 말아 넣은 것" },
-    { cho: "ㅂㄷㅂ", answer: "반딧불", hint: "여름밤에 반짝이는 벌레" },
-    { cho: "ㅇㅎㅅ", answer: "은하수", hint: "밤하늘에 수놓은 우유빛 강" },
-    { cho: "ㅂㄹㄷ", answer: "보름달", hint: "음력 15일에 동그랗게 뜨는 달" },
-    { cho: "ㅂㄸㅂ", answer: "별똥별", hint: "소원을 빌어야 하는 별" },
-    { cho: "ㅈㅎ", answer: "장화", hint: "비 올 때 신는 신발" },
-    { cho: "ㅂㅂㅇ", answer: "빗방울", hint: "하늘에서 떨어지는 물방울" },
-    { cho: "ㅇㅅ", answer: "우산", hint: "비를 막아 주는 것" },
-    { cho: "ㅈㄹㅇ", answer: "지렁이", hint: "낚시 미끼로 쓰는 꼬물이" },
-    { cho: "ㄸㅂㅇ", answer: "떡볶이", hint: "매콤한 국물의 분식 최애" },
-    { cho: "ㅂㅌㄱㅅ", answer: "부탄가스", hint: "버너에 끼우는 연료 통" },
-    { cho: "ㅁㄱㄱ", answer: "물고기", hint: "연못에서 낚는 친구들" },
-    { cho: "ㄱㄱ", answer: "계곡", hint: "산 사이로 물이 흐르는 곳" },
-    { cho: "ㅅㅊ", answer: "산책", hint: "천천히 걷는 것" },
-    { cho: "ㅇㅊ", answer: "아침", hint: "해가 떠오르는 시간" },
-    { cho: "ㅈㄴ", answer: "저녁", hint: "해가 지는 시간" },
-    { cho: "ㅊㄱ", answer: "친구", hint: "함께 캠핑하는 소중한 사람" },
-    { cho: "ㅊㅇ", answer: "추억", hint: "나중에 떠올리는 소중한 기억" },
-    { cho: "ㅁㅎ", answer: "모험", hint: "새로운 곳으로 떠나는 것" },
-    { cho: "ㄱㅈ", answer: "감자", hint: "숯불에 구워 먹으면 꿀맛" },
-    { cho: "ㅇㅅㅅ", answer: "옥수수", hint: "불에 구워 먹는 노란 알갱이" },
-    { cho: "ㄷㅇ", answer: "담요", hint: "밤에 몸을 덮는 포근한 것" },
-    { cho: "ㅂㄱ", answer: "베개", hint: "머리 밑에 베는 것" },
-    { cho: "ㄹㄷㅇ", answer: "라디오", hint: "소리가 나오는 상자" },
-    { cho: "ㄴㅇ", answer: "노을", hint: "해 질 녘 빨간 하늘" },
-    { cho: "ㄱㄹ", answer: "그릴", hint: "불판" },
-    { cho: "ㅅㅂ", answer: "숯불", hint: "고기를 구울 때 피우는 불" }
+    { cho: "ㅁㄷㅂ", answer: "모닥불", hint: "캠핑장에서 활활 타는 불", cat: "캠핑" },
+    { cho: "ㅌㅌ", answer: "텐트", hint: "캠핑장에서 잠자는 곳", cat: "캠핑" },
+    { cho: "ㅋㅍ", answer: "캠핑", hint: "야외에서 즐기는 outdoor 활동", cat: "캠핑" },
+    { cho: "ㅈㅈ", answer: "장작", hint: "도끼로 쪼개는 통나무", cat: "캠핑" },
+    { cho: "ㅂㅁ", answer: "불멍", hint: "불을 바라보며 그냥 멍때리기", cat: "캠핑" },
+    { cho: "ㄹㅌ", answer: "랜턴", hint: "밤에 길을 밝혀 주는 램프", cat: "캠핑" },
+    { cho: "ㅊㄴ", answer: "침낭", hint: "텐트 안에서 몸을 감싸 자는 침구", cat: "캠핑" },
+    { cho: "ㄷㅅ", answer: "등산", hint: "산에 오르는 것", cat: "스포츠" },
+    { cho: "ㅇㅁ", answer: "연못", hint: "낚시하는 작은 물웅덩이", cat: "자연" },
+    { cho: "ㄴㅅ", answer: "낚시", hint: "물고기를 잡는 것", cat: "스포츠" },
+    { cho: "ㄴㅅㄷ", answer: "낚시대", hint: "낚싯줄과 바늘이 달린 막대", cat: "스포츠" },
+    { cho: "ㄷㅈㄱㄱ", answer: "돼지고기", hint: "불판에 굽는 삼겹살의 정체", cat: "음식" },
+    { cho: "ㅅㅅㅈ", answer: "소시지", hint: "꼬치에 꿰어 굽는 것", cat: "음식" },
+    { cho: "ㅁㅅㅁㄹ", answer: "마시멜로", hint: "불에 구워 먹는 달콤한 간식", cat: "음식" },
+    { cho: "ㅅㄴㅁ", answer: "소나무", hint: "캠핑장 울타리를 감싸는 늘푸른 나무", cat: "자연" },
+    { cho: "ㅂㅈㄹ", answer: "별자리", hint: "밤하늘의 별을 이은 모양", cat: "자연" },
+    { cho: "ㄴㅊㅂ", answer: "나침반", hint: "방향을 알려 주는 도구", cat: "캠핑" },
+    { cho: "ㅂㄴ", answer: "배낭", hint: "등에 지고 다니는 가방", cat: "캠핑" },
+    { cho: "ㅇㅇ", answer: "야영", hint: "텐트를 치고 하룻밤 머무는 것", cat: "캠핑" },
+    { cho: "ㅋㅍㅍㅇㅇ", answer: "캠프파이어", hint: "모두가 모닥불을 둘러싸고 즐기는 시간", cat: "캠핑" },
+    { cho: "ㅂㅂㅋ", answer: "바비큐", hint: "숯불에 고기를 굽는 파티", cat: "음식" },
+    { cho: "ㅎㅁ", answer: "해먹", hint: "두 나무 사이에 매달아 누워 자는 침대", cat: "캠핑" },
+    { cho: "ㅁㄱㅎ", answer: "모기향", hint: "모기를 쫓는 연기", cat: "캠핑" },
+    { cho: "ㅅㄱㄷ", answer: "삼각대", hint: "사진 찍을 때 카메라를 받쳐 주는 것", cat: "취미" },
+    { cho: "ㅇㅈㅌ", answer: "아지트", hint: "우리만의 비밀스러운 공간", cat: "캠핑" },
+    { cho: "ㅅㅂㅎㅊ", answer: "수박화채", hint: "여름 캠핑 간식으로 최고!", cat: "음식" },
+    { cho: "ㄹㅁ", answer: "라면", hint: "캠핑에서 끓여 먹는 국물 음식", cat: "음식" },
+    { cho: "ㄷㅅㄹ", answer: "도시락", hint: "반찬과 밥을 담아 가는 통", cat: "음식" },
+    { cho: "ㄱㅂ", answer: "김밥", hint: "썬 김에 밥과 재료를 말아 넣은 것", cat: "음식" },
+    { cho: "ㅂㄷㅂ", answer: "반딧불", hint: "여름밤에 반짝이는 벌레", cat: "동물" },
+    { cho: "ㅇㅎㅅ", answer: "은하수", hint: "밤하늘에 수놓은 우유빛 강", cat: "자연" },
+    { cho: "ㅂㄹㄷ", answer: "보름달", hint: "음력 15일에 동그랗게 뜨는 달", cat: "자연" },
+    { cho: "ㅂㄸㅂ", answer: "별똥별", hint: "소원을 빌어야 하는 별", cat: "자연" },
+    { cho: "ㅈㅎ", answer: "장화", hint: "비 올 때 신는 신발", cat: "일상" },
+    { cho: "ㅂㅂㅇ", answer: "빗방울", hint: "하늘에서 떨어지는 물방울", cat: "자연" },
+    { cho: "ㅇㅅ", answer: "우산", hint: "비를 막아 주는 것", cat: "일상" },
+    { cho: "ㅈㄹㅇ", answer: "지렁이", hint: "낚시 미끼로 쓰는 꼬물이", cat: "동물" },
+    { cho: "ㄸㅂㅇ", answer: "떡볶이", hint: "매콤한 국물의 분식 최애", cat: "음식" },
+    { cho: "ㅂㅌㄱㅅ", answer: "부탄가스", hint: "버너에 끼우는 연료 통", cat: "캠핑" },
+    { cho: "ㅁㄱㄱ", answer: "물고기", hint: "연못에서 낚는 친구들", cat: "동물" },
+    { cho: "ㄱㄱ", answer: "계곡", hint: "산 사이로 물이 흐르는 곳", cat: "자연" },
+    { cho: "ㅅㅊ", answer: "산책", hint: "천천히 걷는 것", cat: "일상" },
+    { cho: "ㅇㅊ", answer: "아침", hint: "해가 떠오르는 시간", cat: "일상" },
+    { cho: "ㅈㄴ", answer: "저녁", hint: "해가 지는 시간", cat: "일상" },
+    { cho: "ㅊㄱ", answer: "친구", hint: "함께 캠핑하는 소중한 사람", cat: "일상" },
+    { cho: "ㅊㅇ", answer: "추억", hint: "나중에 떠올리는 소중한 기억", cat: "일상" },
+    { cho: "ㅁㅎ", answer: "모험", hint: "새로운 곳으로 떠나는 것", cat: "여행" },
+    { cho: "ㄱㅈ", answer: "감자", hint: "숯불에 구워 먹으면 꿀맛", cat: "음식" },
+    { cho: "ㅇㅅㅅ", answer: "옥수수", hint: "불에 구워 먹는 노란 알갱이", cat: "음식" },
+    { cho: "ㄷㅇ", answer: "담요", hint: "밤에 몸을 덮는 포근한 것", cat: "일상" },
+    { cho: "ㅂㄱ", answer: "베개", hint: "머리 밑에 베는 것", cat: "일상" },
+    { cho: "ㄹㄷㅇ", answer: "라디오", hint: "소리가 나오는 상자", cat: "일상" },
+    { cho: "ㄴㅇ", answer: "노을", hint: "해 질 녘 빨간 하늘", cat: "자연" },
+    { cho: "ㄱㄹ", answer: "그릴", hint: "불판", cat: "캠핑" },
+    { cho: "ㅅㅂ", answer: "숯불", hint: "고기를 구울 때 피우는 불", cat: "캠핑" },
+    { cho: "ㅅㄱㅅ", answer: "삼겹살", hint: "불판에 굽는 대표적인 돼지고기", cat: "음식" },
+    { cho: "ㅂㅂㅂ", answer: "비빔밥", hint: "여러 나물을 섞어 먹는 밥", cat: "음식" },
+    { cho: "ㄱㅊㅉㄱ", answer: "김치찌개", hint: "잘 익은 김치로 끓인 찌개", cat: "음식" },
+    { cho: "ㄸㄱ", answer: "떡국", hint: "새해에 먹는 떡이 든 국물", cat: "음식" },
+    { cho: "ㅊㅋ", answer: "치킨", hint: "배달의 대명사인 튀김 닭", cat: "음식" },
+    { cho: "ㅍㅈ", answer: "피자", hint: "치즈가 늘어나는 둥근 빵", cat: "음식" },
+    { cho: "ㅋㄹ", answer: "카레", hint: "노란 향신료로 만든 국물 요리", cat: "음식" },
+    { cho: "ㄱㄱㅁ", answer: "고구마", hint: "달콤한 뿌리 채소", cat: "음식" },
+    { cho: "ㅇㅁㄹㅋㄴ", answer: "아메리카노", hint: "물과 에스프레소만 담은 커피", cat: "카페" },
+    { cho: "ㅋㅍㄹㄸ", answer: "카페라떼", hint: "우유를 넣은 커피", cat: "카페" },
+    { cho: "ㅊㅈㅋㅇㅋ", answer: "치즈케이크", hint: "크림치즈로 만든 케이크", cat: "카페" },
+    { cho: "ㄷㄴ", answer: "도넛", hint: "가운데 구멍이 뚫린 튀긴 빵", cat: "카페" },
+    { cho: "ㅇㅍ", answer: "와플", hint: "격자무늬에 벌꿀을 얹은 빵", cat: "카페" },
+    { cho: "ㄷㄹㅈ", answer: "다람쥐", hint: "도토리를 모으는 작은 동물", cat: "동물" },
+    { cho: "ㅌㄲ", answer: "토끼", hint: "긴 귀가 달린 깡충이", cat: "동물" },
+    { cho: "ㅅㅅ", answer: "사슴", hint: "뿔이 멋진 숲속 동물", cat: "동물" },
+    { cho: "ㄱㄹㄴ", answer: "고라니", hint: "우리나라 숲에 사는 작은 사슴과 동물", cat: "동물" },
+    { cho: "ㄴㄱㄹ", answer: "너구리", hint: "검은 눈가면을 쓴 야행성 동물", cat: "동물" },
+    { cho: "ㄴㄷ", answer: "늑대", hint: "무리 생활을 하는 야생 개과 동물", cat: "동물" },
+    { cho: "ㅎㄹㅇ", answer: "호랑이", hint: "산군이라 불리는 줄무늬 맹수", cat: "동물" },
+    { cho: "ㅅㅈ", answer: "사자", hint: "갈기가 멋진 초원의 왕", cat: "동물" },
+    { cho: "ㅋㄲㄹ", answer: "코끼리", hint: "긴 코를 가진 가장 큰 육상 동물", cat: "동물" },
+    { cho: "ㅍㄱ", answer: "펭귄", hint: "남극의 뒤뚱뒤뚱 걷는 새", cat: "동물" },
+    { cho: "ㅂㅇㅇ", answer: "부엉이", hint: "밤을 지키는 둥근 눈의 새", cat: "동물" },
+    { cho: "ㅊㅅ", answer: "참새", hint: "도시에서 흔한 작은 새", cat: "동물" },
+    { cho: "ㄲㅊ", answer: "까치", hint: "검은 등에 흰 배가 있는 새", cat: "동물" },
+    { cho: "ㅂㄷㄱ", answer: "비둘기", hint: "구구 소리를 내는 도시 새", cat: "동물" },
+    { cho: "ㄱㅁㄱ", answer: "갈매기", hint: "바닷가에서 날아다니는 흰 새", cat: "동물" },
+    { cho: "ㄱㄱㄹ", answer: "개구리", hint: "연못의 폴짝폴짝 뛰는 양서류", cat: "동물" },
+    { cho: "ㅁㅈㄱ", answer: "무지개", hint: "비 온 뒤 하늘에 뜨는 일곱 빛", cat: "자연" },
+    { cho: "ㅍㅍ", answer: "폭포", hint: "절벽에서 쏟아지는 물", cat: "자연" },
+    { cho: "ㅂㄷ", answer: "바다", hint: "짠물이 가득한 넓은 곳", cat: "자연" },
+    { cho: "ㅁㄹㅅㅈ", answer: "모래사장", hint: "바닷가에 모래가 펼쳐진 곳", cat: "자연" },
+    { cho: "ㅁㅇㄷ", answer: "무인도", hint: "사람이 살지 않는 물에 둘러싸인 땅", cat: "자연" },
+    { cho: "ㅈㄷㄹ", answer: "진달래", hint: "봄 산을 물들이는 분홍 꽃", cat: "자연" },
+    { cho: "ㅋㅅㅁㅅ", answer: "코스모스", hint: "가을 길가에 피는 연분홍 꽃", cat: "자연" },
+    { cho: "ㅎㅂㄹㄱ", answer: "해바라기", hint: "해를 닮은 커다란 노란 꽃", cat: "자연" },
+    { cho: "ㅈㅁ", answer: "장미", hint: "가시가 달린 향기로운 꽃", cat: "자연" },
+    { cho: "ㅂㄲ", answer: "벚꽃", hint: "봄에 피는 분홍 꽃", cat: "자연" },
+    { cho: "ㅂㄱㅅ", answer: "북극성", hint: "북쪽 하늘의 길잡이 별", cat: "자연" },
+    { cho: "ㅎㅎ", answer: "황혼", hint: "해 질 무렵의 붉은 하늘", cat: "자연" },
+    { cho: "ㅅㄴㄱ", answer: "소나기", hint: "갑자기 쏟아지는 비", cat: "자연" },
+    { cho: "ㄱㅅㅊ", answer: "기생충", hint: "계급 갈등을 그린 봉준호 감독 영화", cat: "영화" },
+    { cho: "ㅇㅂㅈㅅ", answer: "어벤져스", hint: "마블 영웅들이 힘을 합친 영화", cat: "영화" },
+    { cho: "ㅇㅂㅌ", answer: "아바타", hint: "판도라 행성을 배경으로 한 SF 영화", cat: "영화" },
+    { cho: "ㅌㅇㅌㄴ", answer: "타이타닉", hint: "침몰하는 대형 여객선을 그린 영화", cat: "영화" },
+    { cho: "ㅇㅌㅅㅌㄹ", answer: "인터스텔라", hint: "블랙홀과 우주를 다룬 SF 영화", cat: "영화" },
+    { cho: "ㅁㅌㄹㅅ", answer: "매트릭스", hint: "가상현실을 다룬 SF 영화", cat: "영화" },
+    { cho: "ㅎㄹㅍㅌ", answer: "해리포터", hint: "마법사 학교를 다룬 판타지 영화", cat: "영화" },
+    { cho: "ㅈㄹㄱㄱㅇ", answer: "쥬라기공원", hint: "공룡 테마파크를 그린 영화", cat: "영화" },
+    { cho: "ㅅㅌㅇㅈ", answer: "스타워즈", hint: "우주 전쟁을 그린 SF 시리즈", cat: "영화" },
+    { cho: "ㅂㅈㄷㅅ", answer: "범죄도시", hint: "마석도 형사의 액션 영화", cat: "영화" },
+    { cho: "ㄱㅎㅈㅇ", answer: "극한직업", hint: "닭튀김 형사들의 코미디 영화", cat: "영화" },
+    { cho: "ㅁㄹ", answer: "명량", hint: "이순신 장군의 해전을 그린 영화", cat: "영화" },
+    { cho: "ㄱㅈㅅㅈ", answer: "국제시장", hint: "부산의 한 가장을 그린 영화", cat: "영화" },
+    { cho: "ㄹㄹㄹㄷ", answer: "라라랜드", hint: "재즈와 사랑을 그린 뮤지컬 영화", cat: "영화" },
+    { cho: "ㅂㅅㅎ", answer: "부산행", hint: "좀비가 된 열차를 그린 영화", cat: "영화" },
+    { cho: "ㅇㅈㅇㄱㅇ", answer: "오징어게임", hint: "초록 트레이닝복의 서바이벌 드라마", cat: "드라마" },
+    { cho: "ㅇㅇㅇ", answer: "우영우", hint: "돌고래를 좋아하는 변호사 드라마", cat: "드라마" },
+    { cho: "ㅈㄱㅇ", answer: "장금이", hint: "궁중 요리사로 유명한 드라마 주인공", cat: "드라마" },
+    { cho: "ㅇㄷㅎㄹ", answer: "응답하라", hint: "복고 청춘을 그린 시리즈", cat: "드라마" },
+    { cho: "ㄷㄲㅂ", answer: "도깨비", hint: "저승사자와 신부의 판타지 드라마", cat: "드라마" },
+    { cho: "ㅈㅇㅇㅈ", answer: "종이의집", hint: "빨간 작업복을 입은 강도들 드라마", cat: "드라마" },
+    { cho: "ㅈㅇㅇㄱ", answer: "전원일기", hint: "농촌 가족의 장수 드라마", cat: "드라마" },
+    { cho: "ㅅㅌㅋ", answer: "시트콤", hint: "웃음을 중심으로 한 짧은 드라마", cat: "드라마" },
+    { cho: "ㄷㄹㅁ", answer: "드라마", hint: "연속으로 이어지는 텔레비전극", cat: "드라마" },
+    { cho: "ㅅㅋㅇㅋㅅ", answer: "스카이캐슬", hint: "입시 경쟁을 다룬 드라마", cat: "드라마" },
+    { cho: "ㅁㅂ", answer: "무빙", hint: "초능력을 가진 학생들 드라마", cat: "드라마" },
+    { cho: "ㄷㄱㄹㄹ", answer: "더글로리", hint: "복수를 다룬 드라마", cat: "드라마" },
+    { cho: "ㄴㅇㅇㅈㅆ", answer: "나의아저씨", hint: "동네 사람들의 이야기를 그린 드라마", cat: "드라마" },
+    { cho: "ㄱㅇㅇㄱ", answer: "겨울왕국", hint: "엘사와 안나가 나오는 디즈니 애니", cat: "애니" },
+    { cho: "ㅌㅇㅅㅌㄹ", answer: "토이스토리", hint: "장난감이 살아 움직이는 애니", cat: "애니" },
+    { cho: "ㅋㅍㅍㄷ", answer: "쿵푸팬더", hint: "무술을 배우는 판다 애니", cat: "애니" },
+    { cho: "ㅁㄴㅇㅈ", answer: "미니언즈", hint: "노란 캐릭터들의 애니", cat: "애니" },
+    { cho: "ㅇㅍㅅ", answer: "원피스", hint: "해적 루피의 모험 만화", cat: "애니" },
+    { cho: "ㄴㄹㅌ", answer: "나루토", hint: "닌자 소년의 만화", cat: "애니" },
+    { cho: "ㅅㄹㄷㅋ", answer: "슬램덩크", hint: "농구부의 청춘 만화", cat: "애니" },
+    { cho: "ㅁㅌㅈㅋㄴ", answer: "명탐정코난", hint: "어려진 탐정의 만화", cat: "애니" },
+    { cho: "ㄷㄹㅇㅁ", answer: "도라에몽", hint: "미래에서 온 로봇 고양이 만화", cat: "애니" },
+    { cho: "ㅉㄱ", answer: "짱구", hint: "장난꾸러기 다섯 살 아이", cat: "애니" },
+    { cho: "ㅍㅋㅁ", answer: "포켓몬", hint: "몬스터볼로 잡는 애니", cat: "애니" },
+    { cho: "ㅅㅍㅈㅂ", answer: "스폰지밥", hint: "바다 속 노란 스펀지 캐릭터", cat: "애니" },
+    { cho: "ㄹㅇㅇㅋ", answer: "라이온킹", hint: "사자 왕의 이야기를 그린 애니", cat: "애니" },
+    { cho: "ㅇㅇㄱㅈ", answer: "인어공주", hint: "바다 공주와 왕자의 애니", cat: "애니" },
+    { cho: "ㅂㅅㄱㅈ", answer: "백설공주", hint: "일곱 난쟁이와 사과의 애니", cat: "애니" },
+    { cho: "ㅅㄷㄹㄹ", answer: "신데렐라", hint: "유리구두의 공주 애니", cat: "애니" },
+    { cho: "ㅍㄴㅋㅇ", answer: "피노키오", hint: "코가 길어지는 나무 인형", cat: "애니" },
+    { cho: "ㅈㅌㅍㅇ", answer: "주토피아", hint: "동물들이 사는 도시 애니", cat: "애니" },
+    { cho: "ㅁㅇㄴ", answer: "모아나", hint: "바다를 항해하는 공주 애니", cat: "애니" },
+    { cho: "ㅇㄱㅅㅇ", answer: "아기상어", hint: "상어 가족 노래로 유명한 캐릭터", cat: "애니" },
+    { cho: "ㅃㄹㄹ", answer: "뽀로로", hint: "펭귄 주인공의 유아 애니", cat: "애니" },
+    { cho: "ㅇㄹㅅㄱ", answer: "알람시계", hint: "아침에 울려 주는 시계", cat: "일상" },
+    { cho: "ㅅㅁㅌㅍ", answer: "스마트폰", hint: "손안에 쏙 들어오는 휴대전화", cat: "일상" },
+    { cho: "ㅇㅇㅍ", answer: "이어폰", hint: "귀에 끼고 듣는 소리 기기", cat: "일상" },
+    { cho: "ㅊㅈㄱ", answer: "충전기", hint: "배터리를 채워 주는 기기", cat: "일상" },
+    { cho: "ㅈㄱ", answer: "지갑", hint: "돈과 카드를 넣는 것", cat: "일상" },
+    { cho: "ㅊㅅㄱ", answer: "청소기", hint: "먼지를 빨아들이는 기기", cat: "일상" },
+    { cho: "ㄴㅈㄱ", answer: "냉장고", hint: "음식을 차갑게 보관하는 가전", cat: "일상" },
+    { cho: "ㅈㅈㄹㅇㅈ", answer: "전자레인지", hint: "음식을 데워 주는 가전", cat: "일상" },
+    { cho: "ㅅㅌㄱ", answer: "세탁기", hint: "빨래를 돌려 주는 가전", cat: "일상" },
+    { cho: "ㅇㅇㅋ", answer: "에어컨", hint: "여름을 시원하게 해 주는 가전", cat: "일상" },
+    { cho: "ㅅㅍㄱ", answer: "선풍기", hint: "돌아가는 날개로 바람을 내는 가전", cat: "일상" },
+    { cho: "ㅅㄱㄹ", answer: "숟가락", hint: "국물을 뜨는 식기", cat: "일상" },
+    { cho: "ㅈㄱㄹ", answer: "젓가락", hint: "반찬을 집는 식기", cat: "일상" },
+    { cho: "ㅇㅍㄲㅇ", answer: "연필깎이", hint: "필기구를 뾰족하게 깎는 도구", cat: "일상" },
+    { cho: "ㅂㅍ", answer: "볼펜", hint: "잉크로 쓰는 필기구", cat: "일상" },
+    { cho: "ㅇㅎ", answer: "여행", hint: "새로운 곳으로 떠나는 일", cat: "여행" },
+    { cho: "ㅂㅎㄱ", answer: "비행기", hint: "하늘을 나는 탈것", cat: "여행" },
+    { cho: "ㄱㅊㅍ", answer: "기차표", hint: "철길을 달리는 탈것을 타는 표", cat: "여행" },
+    { cho: "ㅅㅇㅂㅅ", answer: "시외버스", hint: "큰 길을 달리는 대중교통", cat: "여행" },
+    { cho: "ㅈㅈㄱ", answer: "자전거", hint: "페달을 밟아 달리는 두 바퀴", cat: "여행" },
+    { cho: "ㄱㅎ", answer: "공항", hint: "비행기를 타는 곳", cat: "여행" },
+    { cho: "ㅎㅌ", answer: "호텔", hint: "여행자가 묵는 숙소", cat: "여행" },
+    { cho: "ㅈㄷ", answer: "지도", hint: "길과 장소를 그린 종이", cat: "여행" },
+    { cho: "ㅅㅎㅇㅎ", answer: "수학여행", hint: "학교에서 떠나는 단체 여행", cat: "여행" },
+    { cho: "ㅅㅍ", answer: "소풍", hint: "간식 들고 가는 봄가을 나들이", cat: "여행" },
+    { cho: "ㅂㅁㄱ", answer: "박물관", hint: "유물을 전시하는 곳", cat: "장소" },
+    { cho: "ㅁㅅㄱ", answer: "미술관", hint: "그림을 전시하는 곳", cat: "장소" },
+    { cho: "ㄷㅅㄱ", answer: "도서관", hint: "책을 빌리는 조용한 곳", cat: "장소" },
+    { cho: "ㅇㅎㄱ", answer: "영화관", hint: "큰 화면으로 영화를 보는 곳", cat: "장소" },
+    { cho: "ㄴㅇㄱㅇ", answer: "놀이공원", hint: "놀이기구가 모인 곳", cat: "장소" },
+    { cho: "ㄷㅁㅇ", answer: "동물원", hint: "동물을 구경하는 곳", cat: "장소" },
+    { cho: "ㅅㅈㄱ", answer: "수족관", hint: "물고기를 구경하는 곳", cat: "장소" },
+    { cho: "ㅍㅇㅈ", answer: "편의점", hint: "밤낮으로 열린 작은 가게", cat: "장소" },
+    { cho: "ㅂㅎㅈ", answer: "백화점", hint: "여러 매장이 모인 큰 점", cat: "장소" },
+    { cho: "ㅊㅂ", answer: "책방", hint: "책을 파는 가게", cat: "장소" },
+    { cho: "ㅂㅇ", answer: "병원", hint: "아플 때 가는 곳", cat: "장소" },
+    { cho: "ㅈㅁㅅㅌ", answer: "주민센터", hint: "동 행정 업무를 보는 곳", cat: "장소" },
+    { cho: "ㅈㄹㅅㅈ", answer: "재래시장", hint: "좌판이 늘어선 곳", cat: "장소" },
+    { cho: "ㅊㄱㅈ", answer: "축구장", hint: "발로 공을 차는 운동을 하는 잔디밭", cat: "스포츠" },
+    { cho: "ㅇㄱㅈ", answer: "야구장", hint: "방망이로 공을 치는 경기를 하는 곳", cat: "스포츠" },
+    { cho: "ㄴㄱ", answer: "농구", hint: "손으로 공을 튕겨 골대에 넣는 운동", cat: "스포츠" },
+    { cho: "ㅂㄱㅈ", answer: "배구장", hint: "네트를 사이에 두고 공을 넘기는 경기장", cat: "스포츠" },
+    { cho: "ㅌㄱ", answer: "탁구", hint: "작은 공을 라켓으로 주고받는 경기", cat: "스포츠" },
+    { cho: "ㅌㄴㅅ", answer: "테니스", hint: "라켓으로 공을 주고받는 경기", cat: "스포츠" },
+    { cho: "ㄱㅍ", answer: "골프", hint: "작은 공을 홀에 넣는 경기", cat: "스포츠" },
+    { cho: "ㅎㅆㄱ", answer: "활쏘기", hint: "과녁을 향해 화살을 날리는 경기", cat: "스포츠" },
+    { cho: "ㅅㅇㅈ", answer: "수영장", hint: "물에서 헤엄치는 운동을 하는 곳", cat: "스포츠" },
+    { cho: "ㅁㄹㅌ", answer: "마라톤", hint: "42.195킬로미터를 달리는 경기", cat: "스포츠" },
+    { cho: "ㅌㄱㄷ", answer: "태권도", hint: "발차기 중심의 한국 무술", cat: "스포츠" },
+    { cho: "ㅇㄷㅂ", answer: "유도복", hint: "상대를 메치는 무술에서 입는 옷", cat: "스포츠" },
+    { cho: "ㅆㄹ", answer: "씨름", hint: "모래판에서 힘을 겨루는 전통 경기", cat: "스포츠" },
+    { cho: "ㅅㅋㅇㅌ", answer: "스케이트", hint: "얼음판 위를 미끄러지듯 타는 것", cat: "스포츠" },
+    { cho: "ㅅㅋㅈ", answer: "스키장", hint: "눈 위를 활강하는 운동을 하는 곳", cat: "스포츠" },
+    { cho: "ㅂㄹ", answer: "볼링", hint: "핀을 공으로 넘어뜨리는 경기", cat: "스포츠" },
+    { cho: "ㅂㄷㅁㅌ", answer: "배드민턴", hint: "셔틀콕을 라켓으로 치는 경기", cat: "스포츠" },
+    { cho: "ㅈㄴㄱ", answer: "줄넘기", hint: "줄을 넘으며 뛰는 운동", cat: "스포츠" },
+    { cho: "ㅍㄱㅎ", answer: "풍경화", hint: "자연 풍경을 담은 그림", cat: "취미" },
+    { cho: "ㄷㅈㄱ", answer: "도자기", hint: "흙을 빚어 구운 그릇", cat: "취미" },
+    { cho: "ㄸㄱㅈ", answer: "뜨개질", hint: "털실로 옷을 짜는 것", cat: "취미" },
+    { cho: "ㅈㅇㅈㄱ", answer: "종이접기", hint: "종이를 접어 모양을 만드는 것", cat: "취미" },
+    { cho: "ㅂㄱㅆ", answer: "붓글씨", hint: "붓으로 쓰는 예술", cat: "취미" },
+    { cho: "ㅍㅇㄴ", answer: "피아노", hint: "건반을 누르는 악기", cat: "취미" },
+    { cho: "ㅂㅇㅇㄹ", answer: "바이올린", hint: "활로 켜는 현악기", cat: "취미" },
+    { cho: "ㅌㄱㅌ", answer: "통기타", hint: "줄을 뜯어 소리 내는 나무 악기", cat: "취미" },
+    { cho: "ㄴㄹ", answer: "노래", hint: "목소리로 부르는 음악", cat: "취미" },
+    { cho: "ㄱㄹㅇㄱ", answer: "그림일기", hint: "하루를 그림과 함께 적는 글", cat: "취미" },
+    { cho: "ㅈㅅㅇ", answer: "주사위", hint: "눈이 새겨진 육면체", cat: "게임" },
+    { cho: "ㅅㄷㄹ", answer: "사다리", hint: "내기에서 타는 계단 그림", cat: "게임" },
+    { cho: "ㅇㄴㅇ", answer: "윷놀이", hint: "윷가락을 던지는 명절 놀이", cat: "게임" },
+    { cho: "ㅎㄹㄱㄹ", answer: "할리갈리", hint: "종을 치며 즐기는 카드 게임", cat: "게임" },
+    { cho: "ㄸㅈ", answer: "딱지", hint: "접어서 바닥에 치는 종이 장난감", cat: "게임" },
+    { cho: "ㄱㅅㅊㄱ", answer: "구슬치기", hint: "알록달록 구슬을 튕기는 놀이", cat: "게임" },
+    { cho: "ㅅㅂㄲㅈ", answer: "숨바꼭질", hint: "숨어서 찾는 놀이", cat: "게임" },
+    { cho: "ㅍㅇ", answer: "팽이", hint: "돌리며 노는 도는 장난감", cat: "게임" },
+    { cho: "ㅇㄴㄹㄱ", answer: "연날리기", hint: "바람을 타고 띄우는 놀이", cat: "게임" },
+    { cho: "ㅈㄱㅊㄱ", answer: "제기차기", hint: "발로 제기를 차는 전통 놀이", cat: "게임" },
+    { cho: "ㅅㄹㅈㄱ", answer: "술래잡기", hint: "쫓고 쫓기는 놀이", cat: "게임" },
+    { cho: "ㅈㄷㄹㄱ", answer: "줄다리기", hint: "두 편이 밧줄을 당기는 놀이", cat: "게임" },
+    { cho: "ㅊㅅㅍ", answer: "체스판", hint: "왕을 지키는 보드게임을 두는 판", cat: "게임" },
+    { cho: "ㅇㅁㅍ", answer: "오목판", hint: "다섯 개를 나란히 잇는 놀이를 두는 판", cat: "게임" },
+    { cho: "ㅂㄷㅍ", answer: "바둑판", hint: "흑백 돌을 두는 동양 게임을 두는 판", cat: "게임" },
+    { cho: "ㅈㄱㅍ", answer: "장기판", hint: "한자 말을 움직이는 전통 게임을 두는 판", cat: "게임" },
+    { cho: "ㄲㅁㅇㄱ", answer: "끝말잇기", hint: "앞 단어의 끝 글자로 이어가는 놀이", cat: "게임" },
+    { cho: "ㅅㅁㄱㄱ", answer: "스무고개", hint: "질문으로 답을 맞히는 놀이", cat: "게임" },
+    { cho: "ㄱㅇㅂㅇㅂ", answer: "가위바위보", hint: "손 모양으로 승부하는 놀이", cat: "게임" },
+    { cho: "ㅂㄷㄱㅇ", answer: "보드게임", hint: "판 위에서 하는 게임", cat: "게임" },
+    { cho: "ㅎㄱ", answer: "학교", hint: "배우고 자라는 곳", cat: "학교" },
+    { cho: "ㄱㅅ", answer: "교실", hint: "수업을 듣는 방", cat: "학교" },
+    { cho: "ㅅㅅㄴ", answer: "선생님", hint: "학생을 가르치는 사람", cat: "학교" },
+    { cho: "ㅎㅅ", answer: "학생", hint: "배우는 사람", cat: "학교" },
+    { cho: "ㄱㄱㅅ", answer: "교과서", hint: "배울 내용이 담긴 책", cat: "학교" },
+    { cho: "ㅊㅍ", answer: "칠판", hint: "분필로 글을 쓰는 판", cat: "학교" },
+    { cho: "ㅅㅎ", answer: "시험", hint: "실력을 평가하는 것", cat: "학교" },
+    { cho: "ㅂㅎ", answer: "방학", hint: "쉬는 기간", cat: "학교" },
+    { cho: "ㅈㅇ", answer: "졸업", hint: "과정을 마치는 일", cat: "학교" },
+    { cho: "ㅇㄷㅈ", answer: "운동장", hint: "달리기를 하는 학교 공간", cat: "학교" },
+    { cho: "ㅅㅁㅎ", answer: "사물함", hint: "물건을 넣어 두는 칸", cat: "학교" },
+    { cho: "ㅇㄹㅈ", answer: "알림장", hint: "할 일을 적어 오는 노트", cat: "학교" },
+    { cho: "ㅎㅇ", answer: "학원", hint: "방과 후 다니는 공부방", cat: "학교" },
+    { cho: "ㄷㅇㄹ", answer: "동아리", hint: "관심사가 같은 모임", cat: "학교" },
+    { cho: "ㅂㅈ", answer: "반장", hint: "반을 대표하는 학생", cat: "학교" },
+    { cho: "ㅅㅎㅈ", answer: "시험지", hint: "문제가 적힌 종이", cat: "학교" },
+    { cho: "ㅎㅅㅇ", answer: "회사원", hint: "다니며 일하는 곳에서 일하는 사람", cat: "직장" },
+    { cho: "ㅋㅌㄱ", answer: "칼퇴근", hint: "정시에 바로 집으로 가는 일", cat: "직장" },
+    { cho: "ㅇㄱ", answer: "야근", hint: "늦은 밤까지 하는 일", cat: "직장" },
+    { cho: "ㅇㅁㅇ", answer: "이메일", hint: "컴퓨터로 주고받는 편지", cat: "직장" },
+    { cho: "ㅂㄴㅅ", answer: "보너스", hint: "성과에 따라 더 받는 돈", cat: "직장" },
+    { cho: "ㅅㅁㅅ", answer: "사무실", hint: "일하는 방", cat: "직장" },
+    { cho: "ㅅㄹ", answer: "서류", hint: "업무와 관련된 문서", cat: "직장" },
+    { cho: "ㄱㅇㅅ", answer: "계약서", hint: "약속 내용을 적은 문서", cat: "직장" },
+    { cho: "ㅅㅈㅅ", answer: "사직서", hint: "그만둘 때 내는 문서", cat: "직장" },
+    { cho: "ㅇㄹㅅ", answer: "이력서", hint: "경력을 적은 문서", cat: "직장" },
+    { cho: "ㅁㅈ", answer: "면접", hint: "채용을 위해 만나는 자리", cat: "직장" },
+    { cho: "ㅋㅍㅌ", answer: "컴퓨터", hint: "계산하고 작업하는 기기", cat: "IT" },
+    { cho: "ㄴㅌㅂ", answer: "노트북", hint: "들고 다니는 접히는 기기", cat: "IT" },
+    { cho: "ㅁㄴㅌ", answer: "모니터", hint: "화면을 보여 주는 장치", cat: "IT" },
+    { cho: "ㅋㅂㄷ", answer: "키보드", hint: "타자를 치는 장치", cat: "IT" },
+    { cho: "ㅁㅇㅅ", answer: "마우스", hint: "화면의 포인터를 움직이는 장치", cat: "IT" },
+    { cho: "ㅇㅌㄴ", answer: "인터넷", hint: "세계를 이어 주는 망", cat: "IT" },
+    { cho: "ㅇㅇㅍㅇ", answer: "와이파이", hint: "전파로 이어 주는 무선 망", cat: "IT" },
+    { cho: "ㅂㅁㅂㅎ", answer: "비밀번호", hint: "계정을 지키는 잠금 열쇠", cat: "IT" },
+    { cho: "ㄹㄱㅇ", answer: "로그인", hint: "계정에 들어가는 일", cat: "IT" },
+    { cho: "ㄹㄱㅇㅇ", answer: "로그아웃", hint: "계정에서 나오는 일", cat: "IT" },
+    { cho: "ㄷㅇㅌ", answer: "데이터", hint: "정보의 원료", cat: "IT" },
+    { cho: "ㅍㄷ", answer: "폴더", hint: "파일을 담아 두는 칸", cat: "IT" },
+    { cho: "ㅋㄹㅇㄷ", answer: "클라우드", hint: "인터넷에 저장하는 공간", cat: "IT" },
+    { cho: "ㅇㄷㅇㅌ", answer: "업데이트", hint: "새 버전으로 바꾸는 일", cat: "IT" },
+    { cho: "ㄷㅇㄹㄷ", answer: "다운로드", hint: "내려받기", cat: "IT" },
+    { cho: "ㅇㄹㄷ", answer: "업로드", hint: "올리기", cat: "IT" },
+    { cho: "ㅂㄹㅇㅈ", answer: "브라우저", hint: "인터넷을 여는 프로그램", cat: "IT" },
+    { cho: "ㅇㅅㅇㅌ", answer: "웹사이트", hint: "인터넷의 페이지 묶음", cat: "IT" },
+    { cho: "ㄹㅋ", answer: "링크", hint: "누르면 다른 곳으로 이동하는 연결", cat: "IT" },
+    { cho: "ㅅㅋㄹ", answer: "스크롤", hint: "화면을 밀어 내리는 일", cat: "IT" },
+    { cho: "ㅌㅊ", answer: "터치", hint: "손가락으로 누르는 일", cat: "IT" },
+    { cho: "ㅂㅌㄹ", answer: "배터리", hint: "전기를 담아 두는 저장고", cat: "IT" },
+    { cho: "ㅇㄹ", answer: "알림", hint: "새 소식을 알려 주는 것", cat: "IT" },
+    { cho: "ㅇㅁㅌㅋ", answer: "이모티콘", hint: "표정을 그림으로 나타낸 문자", cat: "IT" },
+    { cho: "ㅎㄹㄷ", answer: "화롯대", hint: "숯과 장작을 올려 불을 피우는 받침대", cat: "캠핑" },
+    { cho: "ㄱㅅㅂㄴ", answer: "가스버너", hint: "가스로 불을 켜는 조리 기구", cat: "캠핑" },
+    { cho: "ㅋㅍㅅㅌ", answer: "코펠세트", hint: "캠핑에서 쓰는 냄비 세트", cat: "캠핑" },
+    { cho: "ㅌㅍ", answer: "타프", hint: "햇빛과 비를 막아 주는 천막", cat: "캠핑" },
+    { cho: "ㅈㅈㅂ", answer: "장작불", hint: "통나무를 쪼개 태워 피운 불", cat: "캠핑" },
+    { cho: "ㅎㅂ", answer: "횃불", hint: "길을 밝히려고 막대 끝에 붙인 불", cat: "캠핑" },
+    { cho: "ㅋㅍㅋ", answer: "캠핑카", hint: "바퀴 달린 이동식 숙소", cat: "캠핑" },
+    { cho: "ㅋㄹㅂ", answer: "카라반", hint: "견인해서 다니는 캠핑 트레일러", cat: "캠핑" },
+    { cho: "ㅇㅌㅋㅍ", answer: "오토캠핑", hint: "차로 편하게 즐기는 야영", cat: "캠핑" },
+    { cho: "ㅂㅍㅋ", answer: "백패킹", hint: "배낭 하나 메고 떠나는 야영", cat: "캠핑" },
+    { cho: "ㄱㄹㅍ", answer: "글램핑", hint: "화려하고 편리한 호화 야영", cat: "캠핑" },
+    { cho: "ㅋㅍㅈ", answer: "캠핑장", hint: "텐트를 치는 야외 공간", cat: "캠핑" },
+    { cho: "ㅊㅅㅈ", answer: "취사장", hint: "요리하는 공용 공간", cat: "캠핑" },
+    { cho: "ㄷㅈㄹ", answer: "돗자리", hint: "야외에 펼쳐 앉는 자리", cat: "캠핑" },
+    { cho: "ㅍㅋㄴ", answer: "피크닉", hint: "야외에서 즐기는 소풍", cat: "캠핑" },
+    { cho: "ㅂㄹㅁㅇ", answer: "바람막이", hint: "바람을 막아 주는 겉옷", cat: "캠핑" },
+    { cho: "ㄷㅅㅋㅅ", answer: "등산코스", hint: "산을 오르는 길", cat: "캠핑" },
+    { cho: "ㅇㅇㅈ", answer: "야영지", hint: "텐트를 치는 장소", cat: "캠핑" },
+    { cho: "ㅁㄸ", answer: "말뚝", hint: "천막을 땅에 고정하는 못", cat: "캠핑" },
+    { cho: "ㄷㅌㅌ", answer: "돔텐트", hint: "반구형으로 생긴 천막", cat: "캠핑" },
+    { cho: "ㅇㅇㅁㅌ", answer: "에어매트", hint: "바람을 넣어 쓰는 침대 매트", cat: "캠핑" },
+    { cho: "ㅁㅅ", answer: "목살", hint: "삼겹살 옆 부위의 돼지고기", cat: "음식" },
+    { cho: "ㄱㅂㅉ", answer: "갈비찜", hint: "달콤짭짤하게 조린 소갈비 요리", cat: "음식" },
+    { cho: "ㅂㄱㄱ", answer: "불고기", hint: "단짠 양념에 재운 고기", cat: "음식" },
+    { cho: "ㄷㅈㅉㄱ", answer: "된장찌개", hint: "구수한 된장으로 끓인 찌개", cat: "음식" },
+    { cho: "ㅂㄷㅉㄱ", answer: "부대찌개", hint: "햄과 라면을 넣어 끓인 찌개", cat: "음식" },
+    { cho: "ㅅㄷㅂ", answer: "순두부", hint: "몽글몽글 부드러운 두부", cat: "음식" },
+    { cho: "ㅅㄱㅌ", answer: "삼계탕", hint: "여름 보양식으로 먹는 닭백숙", cat: "음식" },
+    { cho: "ㄷㄱㅂ", answer: "닭갈비", hint: "매콤한 닭고기 볶음", cat: "음식" },
+    { cho: "ㅈㅇㅂㅇ", answer: "제육볶음", hint: "매콤하게 볶은 돼지고기 요리", cat: "음식" },
+    { cho: "ㅌㅅㅇ", answer: "탕수육", hint: "새콤달콤한 중국식 튀김 요리", cat: "음식" },
+    { cho: "ㅉㅈㅁ", answer: "짜장면", hint: "검은 춘장 소스에 비벼 먹는 면", cat: "음식" },
+    { cho: "ㅉㅃ", answer: "짬뽕", hint: "얼큰한 해물 국물 국수", cat: "음식" },
+    { cho: "ㅋㄱㅅ", answer: "칼국수", hint: "손칼로 썬 면을 넣은 국수", cat: "음식" },
+    { cho: "ㄴㅁ", answer: "냉면", hint: "차가운 국물에 말아 먹는 면", cat: "음식" },
+    { cho: "ㅁㄷ", answer: "만두", hint: "피 안에 소를 넣어 빚은 음식", cat: "음식" },
+    { cho: "ㄹㅂㅇ", answer: "라볶이", hint: "라면과 떡볶이를 합친 분식", cat: "음식" },
+    { cho: "ㅅㄷ", answer: "순대", hint: "돼지 창자에 찹쌀을 채운 음식", cat: "음식" },
+    { cho: "ㅁㄷㅌㄱ", answer: "모둠튀김", hint: "여러 가지를 기름에 바삭하게 튀긴 분식", cat: "음식" },
+    { cho: "ㅇㅁㄲㅊ", answer: "어묵꼬치", hint: "꼬치에 꿰어 국물에 담가 먹는 것", cat: "음식" },
+    { cho: "ㅂㅇㅃ", answer: "붕어빵", hint: "겨울 길거리에서 파는 팥 든 빵", cat: "음식" },
+    { cho: "ㅎㄸ", answer: "호떡", hint: "달콤한 흑당 시럽이 든 겨울 간식", cat: "음식" },
+    { cho: "ㄱㄹㅁㅇ", answer: "계란말이", hint: "돌돌 말아 만든 달걀 요리", cat: "음식" },
+    { cho: "ㅈㅁㅂ", answer: "주먹밥", hint: "손으로 뭉쳐 먹는 밥", cat: "음식" },
+    { cho: "ㄱㅂㅌ", answer: "갈비탕", hint: "진한 소갈비 국물", cat: "음식" },
+    { cho: "ㅅㄹㅌ", answer: "설렁탕", hint: "뽀얀 사골 국물", cat: "음식" },
+    { cho: "ㄱㅌ", answer: "곰탕", hint: "오래 끓인 소고기 국물", cat: "음식" },
+    { cho: "ㅁㅇㄱ", answer: "미역국", hint: "생일에 먹는 미역 국물", cat: "음식" },
+    { cho: "ㅈㅊ", answer: "잡채", hint: "당면과 채소를 볶은 요리", cat: "음식" },
+    { cho: "ㄱㅊㅈ", answer: "김치전", hint: "김치를 넣어 부친 전", cat: "음식" },
+    { cho: "ㅎㅁㅍㅈ", answer: "해물파전", hint: "해물과 파를 넣어 부친 전", cat: "음식" },
+    { cho: "ㅂㄷㄸ", answer: "빈대떡", hint: "녹두를 갈아 부친 전", cat: "음식" },
+    { cho: "ㄷㅂ", answer: "두부", hint: "콩을 갈아 굳힌 음식", cat: "음식" },
+    { cho: "ㄱㄹㅉ", answer: "계란찜", hint: "봉긋하게 쪄 낸 달걀 요리", cat: "음식" },
+    { cho: "ㅋㅊㅈ", answer: "콘치즈", hint: "옥수수와 치즈를 구운 간식", cat: "음식" },
+    { cho: "ㄷㄱㅈ", answer: "닭강정", hint: "바삭달콤한 닭 튀김", cat: "음식" },
+    { cho: "ㅎㅂㄱ", answer: "햄버거", hint: "패티를 넣은 둥근 빵", cat: "음식" },
+    { cho: "ㅎㄷㄱ", answer: "핫도그", hint: "소시지를 빵에 끼운 간식", cat: "음식" },
+    { cho: "ㄷㄲㅅ", answer: "돈까스", hint: "바삭하게 튀긴 돼지고기", cat: "음식" },
+    { cho: "ㅇㅁㄹㅇㅅ", answer: "오므라이스", hint: "달걀로 감싼 볶음밥", cat: "음식" },
+    { cho: "ㅂㅇㅂ", answer: "볶음밥", hint: "팬에 볶아 만든 밥", cat: "음식" },
+    { cho: "ㄴㄹㅈ", answer: "누룽지", hint: "솥 바닥에 눌은 밥", cat: "음식" },
+    { cho: "ㄱㄱㄱㅁ", answer: "군고구마", hint: "숯불에 구워 단맛이 살아난 겨울 간식", cat: "음식" },
+    { cho: "ㅋㅍㅊㄴ", answer: "카푸치노", hint: "우유 거품이 풍성한 커피", cat: "카페" },
+    { cho: "ㅂㄴㄹㄹㄸ", answer: "바닐라라떼", hint: "달콤한 향이 나는 우유 커피", cat: "카페" },
+    { cho: "ㅋㄷㅂㄹ", answer: "콜드브루", hint: "찬물로 오래 추출한 커피", cat: "카페" },
+    { cho: "ㅇㅅㅍㄹㅅ", answer: "에스프레소", hint: "진하고 작은 한 잔의 커피", cat: "카페" },
+    { cho: "ㅁㅋ", answer: "모카", hint: "초콜릿이 들어간 커피", cat: "카페" },
+    { cho: "ㄴㅊㄹㄸ", answer: "녹차라떼", hint: "초록빛 우유 음료", cat: "카페" },
+    { cho: "ㄸㄱㄹㄸ", answer: "딸기라떼", hint: "빨간 과일이 들어간 우유 음료", cat: "카페" },
+    { cho: "ㅁㅋㅌ", answer: "밀크티", hint: "홍차에 우유를 탄 음료", cat: "카페" },
+    { cho: "ㄹㅁㅇㅇㄷ", answer: "레몬에이드", hint: "상큼한 탄산 음료", cat: "카페" },
+    { cho: "ㅅㅁㄷ", answer: "스무디", hint: "얼음을 갈아 만든 음료", cat: "카페" },
+    { cho: "ㅇㅇㄷ", answer: "에이드", hint: "탄산에 과일청을 탄 음료", cat: "카페" },
+    { cho: "ㅇㅇㅅㅌ", answer: "아이스티", hint: "차갑게 마시는 달콤한 차", cat: "카페" },
+    { cho: "ㅇㅍㄱㅌ", answer: "아포가토", hint: "커피를 부은 아이스크림 디저트", cat: "카페" },
+    { cho: "ㅌㄹㅁㅅ", answer: "티라미수", hint: "커피 향 가득한 이탈리아 케이크", cat: "카페" },
+    { cho: "ㅁㅋㄹ", answer: "마카롱", hint: "알록달록한 프랑스 과자", cat: "카페" },
+    { cho: "ㅋㄹㅇㅅ", answer: "크루아상", hint: "겹겹이 부풀린 버터 빵", cat: "카페" },
+    { cho: "ㅂㅇㄱ", answer: "베이글", hint: "쫄깃한 링 모양 빵", cat: "카페" },
+    { cho: "ㅍㅋㅇㅋ", answer: "팬케이크", hint: "둥글게 구워 시럽을 뿌린 것", cat: "카페" },
+    { cho: "ㅂㄹㅇㄴ", answer: "브라우니", hint: "진한 초콜릿으로 구운 과자", cat: "카페" },
+    { cho: "ㅋㅋ", answer: "쿠키", hint: "동그랗게 구운 달콤한 과자", cat: "카페" },
+    { cho: "ㅈㄹㄸ", answer: "젤라또", hint: "이탈리아식 아이스크림", cat: "카페" },
+    { cho: "ㅂㅅ", answer: "빙수", hint: "얼음에 팥과 시럽을 얹은 간식", cat: "카페" },
+    { cho: "ㅅㅋ", answer: "스콘", hint: "영국식 버터 빵", cat: "카페" },
+    { cho: "ㄱㅅㄷㅊ", answer: "고슴도치", hint: "등에 가시가 난 작은 동물", cat: "동물" },
+    { cho: "ㅇㄹㅁ", answer: "얼룩말", hint: "검고 하얀 줄무늬가 있는 말", cat: "동물" },
+    { cho: "ㅇㅅㅇ", answer: "원숭이", hint: "나무 타기를 잘하는 영장류", cat: "동물" },
+    { cho: "ㅋㄱㄹ", answer: "캥거루", hint: "배 주머니에 새끼를 넣는 호주 동물", cat: "동물" },
+    { cho: "ㄱㄹㅇ", answer: "구렁이", hint: "논밭에서 볼 수 있는 큰 뱀", cat: "동물" },
+    { cho: "ㄱㅂㅇ", answer: "거북이", hint: "등딱지가 단단한 느림보", cat: "동물" },
+    { cho: "ㄷㅁㅂ", answer: "도마뱀", hint: "꼬리를 자르는 작은 파충류", cat: "동물" },
+    { cho: "ㅈㅈㄹ", answer: "잠자리", hint: "여름 하늘을 나는 날씬한 곤충", cat: "동물" },
+    { cho: "ㅁㅁ", answer: "매미", hint: "여름에 쉴 새 없이 우는 곤충", cat: "동물" },
+    { cho: "ㄴㅂ", answer: "나비", hint: "꽃밭을 나는 곤충", cat: "동물" },
+    { cho: "ㄲㅂ", answer: "꿀벌", hint: "꽃가루를 옮기는 벌", cat: "동물" },
+    { cho: "ㅁㄷㅂㄹ", answer: "무당벌레", hint: "빨간 날개에 점박이가 있는 곤충", cat: "동물" },
+    { cho: "ㅇㄱㅁ", answer: "일개미", hint: "떼 지어 부지런히 일하는 곤충", cat: "동물" },
+    { cho: "ㅁㄸㄱ", answer: "메뚜기", hint: "논밭에서 뛰어다니는 곤충", cat: "동물" },
+    { cho: "ㄱㄸㄹㅁ", answer: "귀뚜라미", hint: "가을밤에 우는 곤충", cat: "동물" },
+    { cho: "ㅅㅁㄱ", answer: "사마귀", hint: "앞발이 낫처럼 생긴 곤충", cat: "동물" },
+    { cho: "ㄷㅍㅇ", answer: "달팽이", hint: "등에 집을 진 느린 동물", cat: "동물" },
+    { cho: "ㅁㅇ", answer: "문어", hint: "다리가 여덟 개인 바다 동물", cat: "동물" },
+    { cho: "ㅇㅈㅇ", answer: "오징어", hint: "다리가 열 개인 바다 동물", cat: "동물" },
+    { cho: "ㄷㄱㄹ", answer: "돌고래", hint: "영리한 바다 포유류", cat: "동물" },
+    { cho: "ㅅㅇ", answer: "상어", hint: "뾰족한 이빨의 바다 포식자", cat: "동물" },
+    { cho: "ㅎㅍㄹ", answer: "해파리", hint: "우산 모양의 바다 생물", cat: "동물" },
+    { cho: "ㄲㄱ", answer: "꽃게", hint: "가을에 많이 잡히는 집게발 갑각류", cat: "동물" },
+    { cho: "ㅂㄱㅅㄹ", answer: "불가사리", hint: "별 모양의 바다 생물", cat: "동물" },
+    { cho: "ㅂㅂ", answer: "비버", hint: "댐을 짓는 동물", cat: "동물" },
+    { cho: "ㄱㄹㄹ", answer: "고릴라", hint: "덩치가 큰 영장류", cat: "동물" },
+    { cho: "ㅋㅃㅅ", answer: "코뿔소", hint: "코에 뿔이 난 동물", cat: "동물" },
+    { cho: "ㄴㅌ", answer: "낙타", hint: "사막에서 등이 솟은 동물", cat: "동물" },
+    { cho: "ㄷㄷㅈ", answer: "두더지", hint: "땅을 파고 사는 동물", cat: "동물" },
+    { cho: "ㅎㅅㄱ", answer: "호숫가", hint: "육지에 둘러싸인 넓은 물가", cat: "자연" },
+    { cho: "ㅎㅅㅇㅈ", answer: "해수욕장", hint: "여름에 물놀이하러 가는 모래사장", cat: "자연" },
+    { cho: "ㅅㅂㅇㄹ", answer: "산봉우리", hint: "산의 가장 높이 솟은 꼭대기", cat: "자연" },
+    { cho: "ㅇㄷ", answer: "언덕", hint: "낮게 솟은 비탈", cat: "자연" },
+    { cho: "ㅇㄲ", answer: "이끼", hint: "바위에 낀 초록색 식물", cat: "자연" },
+    { cho: "ㄷㅍ", answer: "단풍", hint: "가을에 물든 붉은 잎", cat: "자연" },
+    { cho: "ㅅㅆ", answer: "새싹", hint: "봄에 돋아나는 어린 순", cat: "자연" },
+    { cho: "ㅁㄷㄹ", answer: "민들레", hint: "노란 꽃이 피는 봄 들꽃", cat: "자연" },
+    { cho: "ㅌㄹ", answer: "튤립", hint: "컵 모양의 봄 꽃", cat: "자연" },
+    { cho: "ㅇㅊㅇㄱ", answer: "아침안개", hint: "하늘과 땅 사이에 하얗게 낀 물방울", cat: "자연" },
+    { cho: "ㅇㅂ", answer: "우박", hint: "콩알처럼 떨어지는 얼음", cat: "자연" },
+    { cho: "ㅊㄷ", answer: "천둥", hint: "하늘에서 쾅쾅 울리는 소리", cat: "자연" },
+    { cho: "ㅇㅈㄹㅇ", answer: "아지랑이", hint: "봄날 먼 곳에 아른거리는 기운", cat: "자연" },
+    { cho: "ㄱㅁ", answer: "괴물", hint: "한강에 나타난 괴생물체 영화", cat: "영화" },
+    { cho: "ㅅㄱㅎㄲ", answer: "신과함께", hint: "저승 차사를 그린 판타지 영화", cat: "영화" },
+    { cho: "ㅇㅍㄹㅅ", answer: "위플래시", hint: "드럼과 스승을 그린 음악 영화", cat: "영화" },
+    { cho: "ㅇㄷㅂㅇ", answer: "올드보이", hint: "복수를 그린 박찬욱 감독 영화", cat: "영화" },
+    { cho: "ㅇㅇㅇㅁ", answer: "아이언맨", hint: "강철 슈트를 입은 히어로 영화", cat: "영화" },
+    { cho: "ㅅㅍㅇㄷㅁ", answer: "스파이더맨", hint: "거미줄을 쏘는 히어로 영화", cat: "영화" },
+    { cho: "ㅂㅌㅁ", answer: "배트맨", hint: "고담시의 박쥐 영웅", cat: "영화" },
+    { cho: "ㅅㅍㅁ", answer: "슈퍼맨", hint: "빨간 망토를 두른 영웅", cat: "영화" },
+    { cho: "ㅇㅇㅅㄷ", answer: "야인시대", hint: "시대극으로 그려진 드라마", cat: "드라마" },
+    { cho: "ㅌㅇ", answer: "타요", hint: "버스 친구들의 유아 애니", cat: "애니" },
+    { cho: "ㅇㅊㅌ", answer: "우체통", hint: "편지를 넣는 상자", cat: "일상" },
+    { cho: "ㅂㄴㅂㅇ", answer: "비누방울", hint: "동글동글 날아다니는 거품 놀이", cat: "일상" },
+    { cho: "ㅅㄱㅇ", answer: "손거울", hint: "내 얼굴을 비추는 것", cat: "일상" },
+    { cho: "ㄱㅅㄱ", answer: "가습기", hint: "물을 내뿜어 습도를 높이는 가전", cat: "일상" },
+    { cho: "ㄷㄹㅇㅇ", answer: "드라이어", hint: "머리를 말려 주는 기기", cat: "일상" },
+    { cho: "ㅍㄹㅇㅍ", answer: "프라이팬", hint: "기름을 두르고 굽는 조리 도구", cat: "일상" },
+    { cho: "ㅈㅈㅈ", answer: "주전자", hint: "물을 끓이는 조리 도구", cat: "일상" },
+    { cho: "ㅍㅋ", answer: "포크", hint: "음식을 찌르는 서양 식기", cat: "일상" },
+    { cho: "ㅂㅇㅋ", answer: "부엌칼", hint: "요리할 때 쓰는 칼", cat: "일상" },
+    { cho: "ㄷㅁ", answer: "도마", hint: "채소를 써는 판", cat: "일상" },
+    { cho: "ㅎㅈ", answer: "행주", hint: "설거지할 때 쓰는 천", cat: "일상" },
+    { cho: "ㅆㄹㄱㅌ", answer: "쓰레기통", hint: "버리는 것을 담는 통", cat: "일상" },
+    { cho: "ㅅㅈㄷ", answer: "손전등", hint: "어둠을 밝히는 휴대용 불빛", cat: "일상" },
+    { cho: "ㄷㅂㄱ", answer: "돋보기", hint: "글씨를 크게 보이게 하는 도구", cat: "일상" },
+    { cho: "ㅌㅇㅍ", answer: "테이프", hint: "붙일 때 쓰는 투명한 끈", cat: "일상" },
+    { cho: "ㅈㅇㄱ", answer: "지우개", hint: "연필 자국을 지우는 것", cat: "일상" },
+    { cho: "ㄱㅊ", answer: "공책", hint: "글을 쓰는 노트", cat: "일상" },
+    { cho: "ㄷㄹ", answer: "달력", hint: "날짜를 확인하는 종이", cat: "일상" },
+    { cho: "ㅈㅂ", answer: "주방", hint: "요리하는 집 안 공간", cat: "일상" },
+    { cho: "ㅅㅇㅅ", answer: "샤워실", hint: "씻을 수 있는 집 안 공간", cat: "일상" },
+    { cho: "ㅎㄱㅁ", answer: "현관문", hint: "집에 들어가는 첫 문", cat: "일상" },
+    { cho: "ㅊㅇㅈ", answer: "초인종", hint: "문 앞 손님을 알리는 버튼", cat: "일상" },
+    { cho: "ㅌㅂ", answer: "택배", hint: "문 앞에 도착하는 소포", cat: "일상" },
+    { cho: "ㅍㅈㅁ", answer: "파자마", hint: "잠잘 때 입는 옷", cat: "일상" },
+    { cho: "ㅅㄹㅍ", answer: "슬리퍼", hint: "집에서 신는 신발", cat: "일상" },
+    { cho: "ㅇㄷㅎ", answer: "운동화", hint: "달리기 좋은 신발", cat: "일상" },
+    { cho: "ㄱㄷ", answer: "구두", hint: "정장에 신는 신발", cat: "일상" },
+    { cho: "ㄱㅇ", answer: "가위", hint: "종이를 자르는 도구", cat: "일상" },
+    { cho: "ㅇㅈㄱ", answer: "입장권", hint: "안으로 들어가는 표", cat: "여행" },
+    { cho: "ㅇㅌ", answer: "요트", hint: "바람을 타고 나아가는 배", cat: "여행" },
+    { cho: "ㄱㅊㅇ", answer: "기차역", hint: "기차를 타는 장소", cat: "여행" },
+    { cho: "ㅍㅅ", answer: "펜션", hint: "여행객이 빌려 쓰는 별장형 숙소", cat: "여행" },
+    { cho: "ㄹㅈㅌ", answer: "리조트", hint: "휴양 시설이 모인 곳", cat: "여행" },
+    { cho: "ㄱㄱㅈ", answer: "관광지", hint: "구경할 만한 곳", cat: "여행" },
+    { cho: "ㅂㄴㅇㅎ", answer: "배낭여행", hint: "큰 가방 하나 메고 떠나는 먼 길", cat: "여행" },
+    { cho: "ㅎㄴㅁ", answer: "허니문", hint: "결혼 직후 떠나는 달콤한 여행", cat: "여행" },
+    { cho: "ㄴㄷㅇ", answer: "나들이", hint: "바깥으로 잠깐 떠나는 것", cat: "여행" },
+    { cho: "ㅃㅈ", answer: "빵집", hint: "빵을 파는 가게", cat: "장소" },
+    { cho: "ㅁㅌ", answer: "마트", hint: "장을 보는 큰 가게", cat: "장소" },
+    { cho: "ㅇㅊㄱ", answer: "우체국", hint: "편지를 부치는 곳", cat: "장소" },
+    { cho: "ㅅㅂㅅ", answer: "소방서", hint: "불을 끄는 일을 하는 곳", cat: "장소" },
+    { cho: "ㄱㅊㅅ", answer: "경찰서", hint: "치안을 지키는 곳", cat: "장소" },
+    { cho: "ㅅㅍㅂㄷ", answer: "서핑보드", hint: "파도 위에서 타는 판", cat: "스포츠" },
+    { cho: "ㅍㄱㅎㅍㄱ", answer: "팔굽혀펴기", hint: "바닥을 짚고 몸을 올렸다 내리는 운동", cat: "스포츠" },
+    { cho: "ㅇㅁㅇㅇㅋㄱ", answer: "윗몸일으키기", hint: "누워서 상체를 일으키는 운동", cat: "스포츠" },
+    { cho: "ㄷㄹㄱ", answer: "달리기", hint: "빠르게 뛰는 운동", cat: "스포츠" },
+    { cho: "ㅅㅊㅎ", answer: "수채화", hint: "물에 푸는 물감으로 그린 그림", cat: "취미" },
+    { cho: "ㅈㅅ", answer: "자수", hint: "천에 실로 무늬를 놓는 것", cat: "취미" },
+    { cho: "ㅍㄹㅌ", answer: "플루트", hint: "옆으로 부는 관악기", cat: "취미" },
+    { cho: "ㅈㄱㄱ", answer: "작곡가", hint: "곡을 새로 만드는 일을 하는 사람", cat: "취미" },
+    { cho: "ㅍㅈㅈㄱ", answer: "퍼즐조각", hint: "맞춰서 완성하는 놀이의 한 조각", cat: "취미" },
+    { cho: "ㅂㄹㅆㄱ", answer: "블록쌓기", hint: "조각을 쌓아 모양을 만드는 놀이", cat: "취미" },
+    { cho: "ㄱㅇㅍ", answer: "공예품", hint: "손으로 만든 쓸모 있는 물건", cat: "취미" },
+    { cho: "ㄷㅇㅇㄹ", answer: "다이어리", hint: "하루하루를 적는 공책", cat: "취미" },
+    { cho: "ㅅㅋㅊ", answer: "스케치", hint: "연필로 그리는 밑그림", cat: "취미" },
+    { cho: "ㄱㅇㄱ", answer: "게임기", hint: "즐기며 겨루는 놀이를 하는 기계", cat: "게임" },
+    { cho: "ㄹㅁㅋㅂ", answer: "루미큐브", hint: "숫자 타일을 내려놓는 보드게임", cat: "게임" },
+    { cho: "ㅌㅎ", answer: "투호", hint: "화살을 항아리에 던지는 놀이", cat: "게임" },
+    { cho: "ㅊㄱㅂㄱ", answer: "청기백기", hint: "깃발 색을 보고 움직이는 놀이", cat: "게임" },
+    { cho: "ㄷㅁㄴ", answer: "도미노", hint: "블록을 차례로 넘어뜨리는 놀이", cat: "게임" },
+    { cho: "ㅎㄱㄱㅅ", answer: "학교급식", hint: "점심으로 나오는 식사", cat: "학교" },
+    { cho: "ㄱㅇㅊ", answer: "국어책", hint: "우리말을 배우는 과목의 책", cat: "학교" },
+    { cho: "ㅇㅇㅊ", answer: "영어책", hint: "외국어를 배우는 과목의 책", cat: "학교" },
+    { cho: "ㅇㅅㅊ", answer: "역사책", hint: "과거를 배우는 과목의 책", cat: "학교" },
+    { cho: "ㅂㅍㅎ", answer: "발표회", hint: "여럿 앞에서 의견을 말하는 모임", cat: "직장" },
+    { cho: "ㅁㅅㅈ", answer: "메시지", hint: "실시간으로 주고받는 짧은 글", cat: "IT" }
   ];
-
   // 개인 마당 소품 상점 (8종 + v6.0 도감 마일스톤 전용 보상 2종)
   // slot = 마당 로컬 좌표 [x, z, rotY]
   const SHOP_ITEMS = [
@@ -3034,7 +3482,9 @@
     const t = tierInfo(ow.lv);
     drawTentLabel(sp, tentLabelText(ow.name, ow.lv), t.color);
     const s = scaleForLv(ow.lv);
-    sp.position.set(tentCoords[idx].x, 2.3 * s + 1.6, tentCoords[idx].z);
+    // v7.4: Lv.10+ 신화 구간부터 왕관·빛기둥·후광과 겹치지 않게 라벨을 살짝 위로 올림
+    const fxLift = ow.lv >= 10 ? (1.4 + Math.min(1.6, (ow.lv - 10) * 0.08)) : 0;
+    sp.position.set(tentCoords[idx].x, 2.3 * s + 1.6 + fxLift, tentCoords[idx].z);
   }
 
   // ---- Tent mesh builder: Lv.1~Lv.5 + Lv.6+ infinite aura ----
@@ -3123,7 +3573,8 @@
     }
 
     // ---- Lv.5+ : log cabin (+ aura from Lv.6) ----
-    const grow = 1 + Math.min(7, lv - 5) * 0.05;
+    // v7.4: Lv.8+ 전설 구간부터 규모감 소폭 확대 (상한 grow 1.40 → 마당 반경 5.0 안전)
+    const grow = 1 + Math.min(7, lv - 5) * 0.05 + (lv >= 8 ? 0.05 : 0);
     const cab = new THREE.Group();
     cab.scale.setScalar(grow);
     g.add(cab);
@@ -3201,29 +3652,172 @@
     const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.5), woodMat);
     step2.position.set(0, 0.14, 3.24); cab.add(step2);
 
-    // ---- Lv.6+ Aura & rotating starlight particles ----
+    // ---- v7.4: Lv.6+ 성장 연출 (오라 각성 → 캠핑장 전설 → 신화 → 초월 → 최상위 무한) ----
     if (lv >= 5) {
       const apex = new THREE.Mesh(new THREE.OctahedronGeometry(lv >= 6 ? 0.36 : 0.24, 0), new THREE.MeshBasicMaterial({ color: tierHex }));
       apex.position.set(0, 3.1 * grow, -0.55);
       g.add(apex);
-      if (lv >= 6) {
-        const auraMat1 = new THREE.MeshBasicMaterial({ color: tierHex, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
-        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.9 * grow, 0.085, 8, 56), auraMat1);
-        ring1.rotation.x = Math.PI / 2; ring1.position.y = 0.22;
-        g.add(ring1);
-        const auraMat2 = new THREE.MeshBasicMaterial({ color: tierHex, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
-        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(3.35 * grow, 0.05, 6, 56), auraMat2);
-        ring2.rotation.x = Math.PI / 2; ring2.position.y = 1.4;
-        g.add(ring2);
-        const stars = [];
-        const starCount = 6 + Math.min(6, lv - 6);
-        for (let i = 0; i < starCount; i++) {
-          const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? tierHex : 0xffffff }));
-          g.add(st);
-          stars.push(st);
-        }
-        g.userData.aura = { ring1: ring1, ring2: ring2, stars: stars, colorHex: tierHex, radius: 2.95 * grow, grow: grow };
+    }
+    if (lv >= 6) {
+      // Lv.6~7 오라 각성: 선명한 발광 오라 링 + 회전 별빛 파티클 + 은은한 바닥 글로우 원판
+      const auraMat1 = new THREE.MeshBasicMaterial({ color: tierHex, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.9 * grow, 0.085, 8, 56), auraMat1);
+      ring1.rotation.x = Math.PI / 2; ring1.position.y = 0.22;
+      g.add(ring1);
+      const auraMat2 = new THREE.MeshBasicMaterial({ color: tierHex, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(3.35 * grow, 0.05, 6, 56), auraMat2);
+      ring2.rotation.x = Math.PI / 2; ring2.position.y = 1.4;
+      g.add(ring2);
+      const glowMat = new THREE.MeshBasicMaterial({ color: tierHex, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(3.4 * grow, 36), glowMat); // v7.4: 최대 3.4×1.40=4.76 ≤ 마당 반경 5.0
+      glowDisc.rotation.x = -Math.PI / 2; glowDisc.position.y = 0.1;
+      g.add(glowDisc);
+      const stars = [];
+      const starCount = Math.min(16, 8 + Math.max(0, lv - 6));
+      const starGeo2 = new THREE.OctahedronGeometry(0.17, 0);
+      for (let i = 0; i < starCount; i++) {
+        const st = new THREE.Mesh(starGeo2, new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? tierHex : 0xffffff }));
+        g.add(st);
+        stars.push(st);
       }
+      const fx = {
+        lv: lv, tierHex: tierHex, grow: grow,
+        glowDisc: glowDisc, runeRing: null,
+        lanternMat: null, lanterns: [], flags: [],
+        lightPillar: null, lightPillarInner: null,
+        crown: null, crownStar: null, crownBaseY: 0,
+        goldenHalo: null,
+        haloRings: [], constellationStars: [], pulseRings: [],
+        pointLight: null, aurora: false, baseHue: 0
+      };
+      g.userData.fx = fx;
+
+      // Lv.8~9 캠핑장 전설: 역회전 룬 링 + 텐트 앞 황금 등불·깃발 장식 + 규모감 소폭 확대
+      if (lv >= 8) {
+        const runeMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false });
+        const runeRing = new THREE.Mesh(new THREE.TorusGeometry(3.12 * grow, 0.07, 4, 12), runeMat);
+        runeRing.rotation.x = Math.PI / 2; runeRing.position.y = 0.55;
+        g.add(runeRing);
+        fx.runeRing = runeRing;
+        const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.92 });
+        fx.lanternMat = lanternMat;
+        const poleGeo = new THREE.CylinderGeometry(0.045, 0.055, 1.55, 6);
+        const lampGeo = new THREE.BoxGeometry(0.24, 0.28, 0.24);
+        const capGeo = new THREE.ConeGeometry(0.2, 0.15, 4);
+        const flagGeo = new THREE.PlaneGeometry(0.62, 0.4);
+        const flagMatA = new THREE.MeshBasicMaterial({ color: 0xffc857, side: THREE.DoubleSide });
+        const flagMatB = new THREE.MeshBasicMaterial({ color: 0xff9f43, side: THREE.DoubleSide });
+        [-1.72, 1.72].forEach(function (sx, si) {
+          const pole = new THREE.Mesh(poleGeo, darkWoodMat);
+          pole.position.set(sx * grow, 0.78, 2.55 * grow);
+          g.add(pole);
+          const lamp = new THREE.Mesh(lampGeo, lanternMat);
+          lamp.position.set(sx * grow, 1.62, 2.55 * grow);
+          g.add(lamp);
+          const cap = new THREE.Mesh(capGeo, darkWoodMat);
+          cap.position.set(sx * grow, 1.86, 2.55 * grow); cap.rotation.y = Math.PI / 4;
+          g.add(cap);
+          const flag = new THREE.Mesh(flagGeo, si === 0 ? flagMatA : flagMatB);
+          flag.position.set(sx * 0.72 * grow, 1.95, 2.55 * grow);
+          g.add(flag);
+          fx.lanterns.push(lamp);
+          fx.flags.push(flag);
+        });
+      }
+
+      // Lv.10~14 신화 구간: 반투명 빛기둥(AdditiveBlending) + 떠서 회전하는 황금 왕관 + 부드러운 포인트 라이트
+      if (lv >= 10) {
+        const pillarH = 11 + Math.min(4, (lv - 10) * 0.25);
+        const pillarMat = new THREE.MeshBasicMaterial({ color: tierHex, transparent: true, opacity: lv >= 20 ? 0.16 : 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const lightPillar = new THREE.Mesh(new THREE.CylinderGeometry(2.0 * grow, 1.35 * grow, pillarH, 16, 1, true), pillarMat);
+        lightPillar.position.y = 0.2 + pillarH / 2;
+        g.add(lightPillar);
+        fx.lightPillar = lightPillar;
+
+        const crown = new THREE.Group();
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd166, metalness: 0.7, roughness: 0.25, emissive: 0x6b4a00, emissiveIntensity: 0.45 });
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.5, 0.34, 10, 1, true), goldMat);
+        crown.add(band);
+        const spikeGeo = new THREE.ConeGeometry(0.1, 0.3, 4);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          const spike = new THREE.Mesh(spikeGeo, goldMat);
+          spike.position.set(Math.cos(a) * 0.52, 0.28, Math.sin(a) * 0.52);
+          crown.add(spike);
+        }
+        const crownStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+        crownStar.position.y = 0.46;
+        crown.add(crownStar);
+        const crownBaseY = 4.35 * grow;
+        const crownScale = lv >= 20 ? 1 + Math.min(0.3, (lv - 20) * 0.02) : 1;
+        crown.scale.setScalar(crownScale);
+        crown.position.set(0, crownBaseY, -0.55);
+        g.add(crown);
+        fx.crown = crown; fx.crownStar = crownStar; fx.crownBaseY = crownBaseY;
+
+        const pointLight = new THREE.PointLight(tierHex, lv >= 20 ? 0.62 : 0.5, 9, 2);
+        pointLight.position.set(0, 2.4 * grow, 0.4);
+        g.add(pointLight);
+        fx.pointLight = pointLight;
+      }
+
+      // Lv.15~19 초월 구간: 다중 헤일로·별자리 링 + 바닥에 퍼졌다 사라지는 파동 링 + 오로라 빛기둥
+      if (lv >= 15) {
+        fx.aurora = true;
+        const hsl = { h: 0, s: 0, l: 0 };
+        new THREE.Color(tierHex).getHSL(hsl);
+        fx.baseHue = hsl.h;
+        const haloDefs = [
+          { r: 2.1 * grow, y: 3.7 * grow, tilt: 1.15, tube: 0.055, color: 0xa5f3fc, speed: 0.55 },
+          { r: 2.55 * grow, y: 4.4 * grow, tilt: -1.05, tube: 0.045, color: 0xc4b5fd, speed: -0.42 }
+        ];
+        if (lv >= 18) haloDefs.push({ r: 2.85 * grow, y: 5.0 * grow, tilt: 0.72, tube: 0.04, color: 0xf9a8d4, speed: 0.33 });
+        const haloStarGeo = new THREE.OctahedronGeometry(0.09, 0);
+        haloDefs.forEach(function (hd, hi) {
+          const hm = new THREE.MeshBasicMaterial({ color: hd.color, transparent: true, opacity: 0.55, depthWrite: false });
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(hd.r, hd.tube, 6, 40), hm);
+          ring.rotation.x = hd.tilt;
+          ring.position.y = hd.y;
+          const nStars = 6;
+          for (let k = 0; k < nStars; k++) {
+            const a = (k / nStars) * Math.PI * 2 + hi;
+            const cs = new THREE.Mesh(haloStarGeo, new THREE.MeshBasicMaterial({ color: hi % 2 === 0 ? 0xffffff : hd.color }));
+            cs.position.set(Math.cos(a) * hd.r, Math.sin(a) * hd.r, 0);
+            ring.add(cs);
+            fx.constellationStars.push(cs);
+          }
+          g.add(ring);
+          fx.haloRings.push({ mesh: ring, speed: hd.speed });
+        });
+        const pulseCount = lv >= 20 ? 3 : 2;
+        const pulseGeo = new THREE.RingGeometry(0.88, 1.0, 40);
+        for (let pi = 0; pi < pulseCount; pi++) {
+          const pm = new THREE.MeshBasicMaterial({ color: lv >= 20 ? 0xffe066 : tierHex, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+          const ring = new THREE.Mesh(pulseGeo, pm);
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = 0.085;
+          g.add(ring);
+          fx.pulseRings.push({ mesh: ring, phase: pi / pulseCount, maxScale: 4.1 + (lv >= 20 ? 0.3 : 0) });
+        }
+      }
+
+      // Lv.20+ 최상위 무한 구간: 이중 빛기둥 + 황금 후광 (레벨이 올라도 메시 수 고정 · 완만한 강조만)
+      if (lv >= 20) {
+        const innerH = 15;
+        const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const inner = new THREE.Mesh(new THREE.CylinderGeometry(1.85 * grow, 1.25 * grow, innerH, 12, 1, true), innerMat);
+        inner.position.y = 0.2 + innerH / 2;
+        g.add(inner);
+        fx.lightPillarInner = inner;
+        const haloMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+        const goldenHalo = new THREE.Mesh(new THREE.TorusGeometry(2.35 * grow, 0.075, 8, 48), haloMat);
+        goldenHalo.position.set(0, 4.9 * grow, -0.55);
+        goldenHalo.rotation.x = 1.2;
+        g.add(goldenHalo);
+        fx.goldenHalo = goldenHalo;
+      }
+
+      g.userData.aura = { ring1: ring1, ring2: ring2, stars: stars, colorHex: tierHex, radius: 2.95 * grow, grow: grow, glowDisc: glowDisc, runeRing: fx.runeRing, fx: fx };
     }
     return g;
   }
@@ -4837,14 +5431,16 @@
     spawnBurst(t.x, cy, t.z, [0xffd166, 0xffe9a8, 0xb08968, 0xffffff], 10, 0.11);
     spawnPopup(t.x, cy + 0.3, t.z, "-" + dmg, comboCount >= 5 ? "gold" : "");
     if (comboCount >= 3) spawnPopup(t.x, cy + 0.95, t.z, "x" + comboCount + " COMBO!", "combo");
-    const coins = 1 + Math.floor(comboCount / 4);
-    const xp = 3 + Math.min(12, Math.floor(comboCount / 2));
+    // v7.4: 사용자 요청으로 훈련장 보상 너프 (타격 이펙트·데미지 숫자·폭죽·콤보 기록은 그대로 유지)
+    //   타격당 코인: 3타마다 +1코인 · 타격당 XP: 1XP (10콤보 이상부터 2XP)
+    const coins = comboCount % 3 === 0 ? 1 : 0;
+    const xp = comboCount >= 10 ? 2 : 1;
     progress.coins += coins;
     grantXP(xp);
     progress.trainingHits = (progress.trainingHits || 0) + 1;
     if (comboCount > (progress.comboBest || 0)) progress.comboBest = comboCount;
     if (comboCount === 5 || comboCount === 10 || comboCount === 20 || comboCount === 35) {
-      const bonus = comboCount === 5 ? 10 : comboCount === 10 ? 25 : comboCount === 20 ? 60 : 120;
+      const bonus = comboCount === 5 ? 2 : comboCount === 10 ? 5 : comboCount === 20 ? 12 : 20;
       progress.coins += bonus;
       grantXP(bonus);
       spawnFirework(t.x, cy + 0.6, t.z);
@@ -5559,20 +6155,47 @@
   }
   document.getElementById("ladder-share-btn").addEventListener("click", shareLadderResult);
 
-  // ---- 초성 퀴즈 ----
+  // ---- 초성 퀴즈 (v7.4: 487문제 · 카테고리 태그 · 최근 출제 중복 방지) ----
   let quizCurrent = null, quizScore = 0, quizStreak = 0, quizAnswered = false, quizLastIndex = -1;
+  // v7.4: 최근 출제한 문제 인덱스 기억 — 최대 40개(풀이 40개 미만이면 절반)는 바로 다시 나오지 않게 함
+  const QUIZ_RECENT_MAX = 40;
+  let quizRecentIdx = [];
+  function quizRecentWindow() {
+    return Math.max(1, Math.min(QUIZ_RECENT_MAX, Math.floor(QUIZ_POOL.length / 2)));
+  }
+  function quizCatTag(q) {
+    const cat = q && q.cat ? String(q.cat) : "";
+    return cat ? "[" + cat + "]" : "";
+  }
   function updateQuizUI() {
     document.getElementById("quiz-score").textContent = quizScore;
     document.getElementById("quiz-total").textContent = progress.quizCorrect || 0;
     document.getElementById("quiz-streak").textContent = quizStreak;
   }
   function pickQuiz() {
+    const win = quizRecentWindow();
+    const recent = quizRecentIdx.slice(-win);
+    const isRecent = function (idx) { return recent.indexOf(idx) >= 0; };
     let idx = Math.floor(Math.random() * QUIZ_POOL.length);
-    if (QUIZ_POOL.length > 1 && idx === quizLastIndex) idx = (idx + 1) % QUIZ_POOL.length;
+    if (recent.length > 0 && isRecent(idx)) {
+      const candidates = [];
+      for (let i = 0; i < QUIZ_POOL.length; i++) { if (!isRecent(i)) candidates.push(i); }
+      if (candidates.length > 0) idx = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+    quizRecentIdx.push(idx);
+    if (quizRecentIdx.length > win) quizRecentIdx = quizRecentIdx.slice(-win);
     quizLastIndex = idx;
     quizCurrent = QUIZ_POOL[idx];
     quizAnswered = false;
     document.getElementById("quiz-cho").textContent = quizCurrent.cho;
+    const catEl = document.getElementById("quiz-cat");
+    if (catEl) {
+      const cat = quizCurrent.cat || "";
+      catEl.textContent = cat ? "[" + cat + "]" : "";
+      catEl.classList.toggle("hidden", !cat);
+      const meta = cat && typeof QUIZ_CATS !== "undefined" ? QUIZ_CATS[cat] : null;
+      if (meta && meta.color) catEl.style.color = meta.color;
+    }
     document.getElementById("quiz-hint-text").textContent = "힌트가 필요하면 💡 힌트 버튼을 눌러요!";
     document.getElementById("quiz-input").value = "";
     const msg = document.getElementById("quiz-msg");
@@ -5624,23 +6247,42 @@
   //   출제(broadcast quiz_start) → 상단 배너 + 채팅 system 공지
   //   → 일반 채팅창에 정답 입력 → 가장 먼저 맞힌 1명 즉시 판정 (+15코인, +20XP, quizWins++)
   //   → quiz_win broadcast로 다른 친구 화면에서도 중복 수상 차단
-  let liveQuiz = null; // { id, chosung, answer, answerNorm, hint, hostName, ts, active, solved, winnerId, winnerName, hintShown }
+  //   v7.4: 출제자 본인을 제외한 모든 접속자(불멍 중이 아니어도!)에게 #quiz-invite-modal 참여 초대 카드 표시
+  //         · 미니게임 허브에서 게임 플레이 중이면 compact 배너로 방해 최소화
+  //         · [🎯 참여하기]/[🎯 참여] → 채팅창 열고 #chat-input 자동 포커스 · [패스] → 카드만 닫음(배너로 재참여 가능)
+  //         · quiz_start/quiz_win 기존 필드는 그대로 두고 cat(선택)만 추가 (v7.3 하위 호환)
+  let liveQuiz = null; // { id, chosung, answer, answerNorm, hint, hostName, cat, ts, active, solved, winnerId, winnerName, hintShown }
   let quizBannerSeq = 0;
+  let quizInviteOpen = false;
+  let quizInviteRoundId = null;
+  let quizInviteCompact = false;
   function myPlayerId() { return window.__CAMP_PID__ || "local"; }
   function normQuizAnswer(s) { return String(s == null ? "" : s).replace(/\s+/g, "").toLowerCase(); }
   function liveQuizActive() { return !!(liveQuiz && liveQuiz.active && !liveQuiz.solved); }
+  function quizInviteVisible() { return !!(quizInviteOpen && liveQuizActive()); }
+  function isArcadeGameInProgress() {
+    const A = window.Arcade;
+    if (!A || typeof A.isStageOpen !== "function") return false;
+    if (!A.isStageOpen()) return false;
+    if (typeof A.getActiveGame === "function" && !A.getActiveGame()) return false;
+    return true;
+  }
   function renderQuizLiveBanner() {
     const el = document.getElementById("quiz-live-banner");
     if (!el || !liveQuiz) return;
     const main = document.getElementById("quiz-live-main");
     const sub = document.getElementById("quiz-live-sub");
     const hintBtn = document.getElementById("quiz-live-hint-btn");
+    const joinBtn = document.getElementById("quiz-live-join-btn");
+    const catEl = document.getElementById("quiz-live-cat");
     el.classList.remove("hidden");
     if (liveQuiz.solved) {
       el.classList.add("solved");
       if (main) main.textContent = "🎉 " + liveQuiz.winnerName + "님이 가장 먼저 정답! \"" + liveQuiz.answer + "\"";
       if (sub) sub.textContent = "(+15코인, +20XP)" + (liveQuiz.winnerId === myPlayerId() ? " · 🐑 내가 정답!" : " · " + liveQuiz.answer);
       if (hintBtn) hintBtn.classList.add("hidden");
+      if (joinBtn) joinBtn.classList.add("hidden");
+      if (catEl) catEl.classList.add("hidden");
       return;
     }
     el.classList.remove("solved");
@@ -5650,7 +6292,68 @@
         ? "💡 힌트: " + liveQuiz.hint + " (" + liveQuiz.answer.length + "글자)"
         : "채팅창에 먼저 정답을 입력해 보세요!" + (liveQuiz.hostName ? " (출제: " + liveQuiz.hostName + ")" : "");
     }
+    if (catEl) {
+      if (liveQuiz.cat) { catEl.textContent = "[" + liveQuiz.cat + "]"; catEl.classList.remove("hidden"); }
+      else { catEl.textContent = ""; catEl.classList.add("hidden"); }
+    }
     if (hintBtn) hintBtn.classList.remove("hidden");
+    if (joinBtn) joinBtn.classList.remove("hidden");
+  }
+  function renderQuizInvite() {
+    const modal = document.getElementById("quiz-invite-modal");
+    if (!modal) return;
+    if (!quizInviteVisible()) {
+      modal.classList.add("hidden");
+      modal.classList.remove("compact");
+      return;
+    }
+    const compact = !!quizInviteCompact;
+    modal.classList.remove("hidden");
+    modal.classList.toggle("compact", compact);
+    const badge = document.getElementById("quiz-invite-badge");
+    if (badge) badge.textContent = compact ? "🔤 초성 대결 진행 중!" : "🔤 초성 대결 초대!";
+    const catEl = document.getElementById("quiz-invite-cat");
+    if (catEl) {
+      if (liveQuiz.cat) { catEl.textContent = "[" + liveQuiz.cat + "]"; catEl.classList.remove("hidden"); }
+      else { catEl.textContent = ""; catEl.classList.add("hidden"); }
+    }
+    const hostEl = document.getElementById("quiz-invite-host");
+    if (hostEl) hostEl.textContent = "출제자: " + (liveQuiz.hostName || "친구");
+    const choEl = document.getElementById("quiz-invite-cho");
+    if (choEl) choEl.textContent = liveQuiz.chosung;
+    const hintEl = document.getElementById("quiz-invite-hint");
+    if (hintEl) hintEl.textContent = compact ? "🎯 참여 눌러 바로 정답 입력!" : "채팅에 정답을 먼저 입력하면 우승! (+15코인, +20XP)";
+  }
+  function showQuizInvite(quiz) {
+    if (!quiz || quiz.solved) return false;
+    quizInviteOpen = true;
+    quizInviteRoundId = quiz.id;
+    quizInviteCompact = isArcadeGameInProgress();
+    renderQuizInvite();
+    return true;
+  }
+  function hideQuizInvite() {
+    const wasOpen = quizInviteOpen;
+    quizInviteOpen = false;
+    quizInviteRoundId = null;
+    quizInviteCompact = false;
+    const modal = document.getElementById("quiz-invite-modal");
+    if (modal) { modal.classList.add("hidden"); modal.classList.remove("compact"); }
+    return wasOpen;
+  }
+  function closeArcadeForQuizChat() {
+    if (window.Arcade && typeof window.Arcade.isHubOpen === "function" && window.Arcade.isHubOpen() && typeof window.Arcade.closeHub === "function") {
+      try { window.Arcade.closeHub(); } catch (e) {}
+    }
+  }
+  function joinLiveQuizFromInvite() {
+    if (!liveQuizActive()) { hideQuizInvite(); return false; }
+    hideQuizInvite();
+    closeArcadeForQuizChat();
+    openChat();
+    if (chatInput && typeof chatInput.focus === "function") { try { chatInput.focus(); } catch (e) {} }
+    showToast("💬 채팅창에 정답을 입력해 보세요!");
+    return true;
   }
   function scheduleQuizBannerHide(ms) {
     const seq = ++quizBannerSeq;
@@ -5660,22 +6363,28 @@
       if (el) el.classList.add("hidden");
     }, ms || 6000);
   }
-  function applyRemoteQuizStart(p) {
+  function applyRemoteQuizStart(p, opts) {
     if (!p || typeof p !== "object") return false;
     const roundId = p.roundId || p.id2 || p.round;
     const chosung = String(p.chosung || "");
     const answer = String(p.answer || "");
     if (!roundId || !chosung || !answer) return false;
     if (liveQuiz && liveQuiz.id === roundId) return false;
+    const isSelf = !!(opts && opts.self);
     liveQuiz = {
       id: String(roundId), chosung: chosung, answer: answer, answerNorm: normQuizAnswer(answer),
       hint: String(p.hint || ""), hostName: String(p.hostName || "친구").slice(0, 12),
+      cat: String(p.cat || "").slice(0, 10),
       ts: p.ts || Date.now(), active: true, solved: false, winnerId: null, winnerName: null, hintShown: false
     };
     quizBannerSeq += 1;
     renderQuizLiveBanner();
-    addChatMessage({ kind: "system", name: "시스템", text: "🔤 [초성 대결] " + chosung + "! (채팅창에 먼저 정답을 입력해 보세요!)", ts: Date.now() });
-    showToast("🔤 [초성 대결] " + chosung + "! 채팅창에 먼저 정답을 입력해 보세요!");
+    const tag = quizCatTag(liveQuiz);
+    const notice = "🔤 [초성 대결] " + (tag ? tag + " " : "") + chosung + "! (채팅창에 먼저 정답을 입력해 보세요!)";
+    addChatMessage({ kind: "system", name: "시스템", text: notice, ts: Date.now() });
+    showToast("🔤 [초성 대결] " + (tag ? tag + " " : "") + chosung + "! 채팅창에 먼저 정답을 입력해 보세요!");
+    if (isSelf) { hideQuizInvite(); }
+    else { showQuizInvite(liveQuiz); }
     return true;
   }
   function declareQuizWinner(winnerId, winnerName, isMe, broadcast) {
@@ -5683,6 +6392,7 @@
     liveQuiz.solved = true; liveQuiz.active = false;
     liveQuiz.winnerId = winnerId; liveQuiz.winnerName = winnerName;
     const answer = liveQuiz.answer;
+    hideQuizInvite(); // v7.4: 정답자 확정(quiz_win) → 열려 있던 초대 팝업/컴팩트 배너 자동 닫힘
     if (isMe) {
       progress.coins += 15; grantXP(20);
       progress.quizWins = (progress.quizWins || 0) + 1;
@@ -5719,8 +6429,8 @@
     if (!quizCurrent) return null;
     const roundId = "q_" + Date.now().toString(36) + "_" + Math.floor(Math.random() * 1e6).toString(36);
     const hostName = profile.name || "캠퍼";
-    const payload = { roundId: roundId, chosung: quizCurrent.cho, answer: quizCurrent.answer, hint: quizCurrent.hint, hostName: hostName, ts: Date.now() };
-    applyRemoteQuizStart(payload);
+    const payload = { roundId: roundId, chosung: quizCurrent.cho, answer: quizCurrent.answer, hint: quizCurrent.hint, hostName: hostName, cat: quizCurrent.cat || "", ts: Date.now() };
+    applyRemoteQuizStart(payload, { self: true });
     if (typeof window.__CAMP_SEND_QUIZ_START__ === "function") {
       try { window.__CAMP_SEND_QUIZ_START__(payload); } catch (e) {}
     }
@@ -5732,10 +6442,16 @@
     liveQuiz.hintShown = true;
     renderQuizLiveBanner();
   });
+  document.getElementById("quiz-live-join-btn").addEventListener("click", function () { joinLiveQuizFromInvite(); });
   document.getElementById("quiz-live-close-btn").addEventListener("click", function () {
     quizBannerSeq += 1;
     const el = document.getElementById("quiz-live-banner");
     if (el) el.classList.add("hidden");
+  });
+  document.getElementById("quiz-invite-join-btn").addEventListener("click", function () { joinLiveQuizFromInvite(); });
+  document.getElementById("quiz-invite-pass-btn").addEventListener("click", function () {
+    hideQuizInvite();
+    showToast("🙈 초성 대결을 패스했어요! 상단 배너 [🎯 참여]로 언제든 다시 참여할 수 있어요.");
   });
 
   // ---- 포토존 (단체 사진 촬영 모드) ----
@@ -6618,25 +7334,78 @@
       p.el.style.transform = "translate(" + ((projV.x * 0.5 + 0.5) * window.innerWidth).toFixed(1) + "px, " + ((-projV.y * 0.5 + 0.5) * window.innerHeight).toFixed(1) + "px) translate(-50%, -100%)";
     }
 
-    // ---- Tent auras (Lv.6+) ----
+    // ---- Tent auras & high-level FX (v7.4: Lv.6 오라 → Lv.8 전설 → Lv.10 신화 → Lv.15 초월 → Lv.20+ 무한) ----
     for (let i = 0; i < 5; i++) {
       const tn = yards[i].tent;
       const aura = tn && tn.userData ? tn.userData.aura : null;
-      if (!aura) continue;
-      aura.ring1.rotation.z += dt * 0.9;
-      aura.ring2.rotation.z -= dt * 1.3;
-      aura.ring1.material.opacity = 0.6 + 0.28 * Math.sin(elapsed * 3 + i);
-      aura.ring2.material.opacity = 0.4 + 0.25 * Math.sin(elapsed * 4.2 + i * 2);
-      for (let k = 0; k < aura.stars.length; k++) {
-        const st = aura.stars[k];
-        const ang = elapsed * 1.1 + (k / aura.stars.length) * Math.PI * 2 + i;
-        st.position.set(Math.cos(ang) * aura.radius, 1.9 + 0.55 * Math.sin(elapsed * 2 + k * 1.7), Math.sin(ang) * aura.radius);
-        st.rotation.y += dt * 2.2;
-        st.rotation.x += dt * 1.4;
+      const fx = tn && tn.userData ? tn.userData.fx : null;
+      if (!aura && !fx) continue;
+      if (aura) {
+        aura.ring1.rotation.z += dt * 0.9;
+        aura.ring2.rotation.z -= dt * 1.3;
+        aura.ring1.material.opacity = 0.6 + 0.28 * Math.sin(elapsed * 3 + i);
+        aura.ring2.material.opacity = 0.4 + 0.25 * Math.sin(elapsed * 4.2 + i * 2);
+        for (let k = 0; k < aura.stars.length; k++) {
+          const st = aura.stars[k];
+          const ang = elapsed * 1.1 + (k / aura.stars.length) * Math.PI * 2 + i;
+          st.position.set(Math.cos(ang) * aura.radius, 1.9 + 0.55 * Math.sin(elapsed * 2 + k * 1.7), Math.sin(ang) * aura.radius);
+          st.rotation.y += dt * 2.2;
+          st.rotation.x += dt * 1.4;
+          st.scale.setScalar(0.85 + 0.3 * Math.sin(elapsed * 4 + k * 1.3 + i));
+        }
+        if (aura.ring1.material.color && aura.ring1.material.color.getHex() !== aura.colorHex) {
+          aura.ring1.material.color.setHex(aura.colorHex);
+          aura.ring2.material.color.setHex(aura.colorHex);
+        }
       }
-      if (aura.ring1.material.color && aura.ring1.material.color.getHex() !== aura.colorHex) {
-        aura.ring1.material.color.setHex(aura.colorHex);
-        aura.ring2.material.color.setHex(aura.colorHex);
+      if (!fx) continue;
+      if (fx.glowDisc) {
+        fx.glowDisc.material.opacity = 0.11 + 0.07 * Math.sin(elapsed * 1.8 + i * 0.7);
+        fx.glowDisc.rotation.z += dt * 0.25;
+      }
+      if (fx.runeRing) {
+        fx.runeRing.rotation.z -= dt * 1.7;
+        fx.runeRing.material.opacity = 0.55 + 0.3 * Math.sin(elapsed * 2.6 + i * 1.1);
+      }
+      if (fx.lanternMat) fx.lanternMat.opacity = 0.76 + 0.22 * Math.sin(elapsed * 5 + i);
+      if (fx.lightPillar) {
+        fx.lightPillar.rotation.y += dt * 0.35;
+        fx.lightPillar.material.opacity = (fx.lv >= 20 ? 0.16 : 0.11) + 0.04 * Math.sin(elapsed * 1.5 + i);
+        if (fx.aurora && fx.lightPillar.material.color && fx.lightPillar.material.color.setHSL) {
+          fx.lightPillar.material.color.setHSL((fx.baseHue + elapsed * 0.045) % 1, 0.85, 0.62);
+        }
+      }
+      if (fx.lightPillarInner) {
+        fx.lightPillarInner.rotation.y -= dt * 0.5;
+        fx.lightPillarInner.material.opacity = 0.16 + 0.05 * Math.sin(elapsed * 2.1 + i);
+      }
+      if (fx.crown) {
+        fx.crown.rotation.y += dt * 0.65;
+        fx.crown.position.y = fx.crownBaseY + Math.sin(elapsed * 1.8 + i) * 0.14;
+        if (fx.crownStar) { fx.crownStar.scale.setScalar(0.9 + 0.2 * Math.sin(elapsed * 4 + i)); fx.crownStar.rotation.y += dt * 1.5; }
+      }
+      if (fx.goldenHalo) {
+        fx.goldenHalo.rotation.z += dt * 0.5;
+        fx.goldenHalo.material.opacity = 0.65 + 0.25 * Math.sin(elapsed * 2.4 + i);
+      }
+      for (let hIdx = 0; hIdx < fx.haloRings.length; hIdx++) {
+        const hr = fx.haloRings[hIdx];
+        hr.mesh.rotation.z += dt * hr.speed;
+        hr.mesh.material.opacity = 0.42 + 0.2 * Math.sin(elapsed * 2 + hIdx * 1.7 + i);
+      }
+      for (let sIdx = 0; sIdx < fx.constellationStars.length; sIdx++) {
+        const cs = fx.constellationStars[sIdx];
+        cs.scale.setScalar(0.75 + 0.35 * Math.sin(elapsed * 3.2 + sIdx * 1.3 + i));
+      }
+      for (let pIdx = 0; pIdx < fx.pulseRings.length; pIdx++) {
+        const pr = fx.pulseRings[pIdx];
+        const t = ((elapsed * 0.42 + pr.phase) % 1 + 1) % 1;
+        const sc = 1 + t * (pr.maxScale - 1);
+        pr.mesh.scale.set(sc, sc, sc);
+        pr.mesh.material.opacity = 0.5 * (1 - t) * (t < 0.08 ? t / 0.08 : 1);
+      }
+      if (fx.pointLight) {
+        fx.pointLight.intensity = (fx.lv >= 20 ? 0.62 : 0.5) + 0.1 * Math.sin(elapsed * 2.3 + i);
       }
     }
 

@@ -12,6 +12,7 @@
   const standbyMsg = document.getElementById("standby-msg");
   const standbyReconnectBtn = document.getElementById("standby-reconnect-btn");
   // v7.3: 초대 링크 자동 입장 UI
+  // v7.4: quiz_start 브로드캐스트에 선택 필드 cat(카테고리 태그) 추가 (기존 필드 하위 호환 유지)
   const inviteBadge = document.getElementById("invite-badge");
   const inviteWarn = document.getElementById("invite-warn");
   const inviteCopyBtn = document.getElementById("invite-copy-btn");
@@ -1064,7 +1065,8 @@
     window.__CAMP_SEND_QUIZ_START__ = function (payload) {
       if (!joined || standby || !channel) return;
       const p = payload || {};
-      channel.send({ type: "broadcast", event: "quiz_start", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, roundId: p.roundId, chosung: p.chosung, answer: p.answer, hint: p.hint, hostName: p.hostName, ts: p.ts || Date.now() } });
+      // v7.4: quiz_start 에 선택 필드 cat(카테고리 태그)만 추가 — 기존 필드는 100% 유지 (v7.3 하위 호환)
+      channel.send({ type: "broadcast", event: "quiz_start", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, roundId: p.roundId, chosung: p.chosung, answer: p.answer, hint: p.hint, hostName: p.hostName, cat: String(p.cat || "").slice(0, 10), ts: p.ts || Date.now() } });
     };
     window.__CAMP_SEND_QUIZ_WIN__ = function (payload) {
       if (!joined || standby || !channel) return;
