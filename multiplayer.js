@@ -271,6 +271,9 @@
 
   if (!hasConfig) {
     if (netStatusEl) netStatusEl.textContent = "⚪ 로컬";
+    // v8.0: 승부예측·미니로또는 DB 브리지가 없으면 로컬 체험 모드로 동작 (테이블 미적용 배지)
+    window.__CAMP_DB__ = null;
+    window.__CAMP_SEND_V8__ = function () {};
     window.__CAMP_NET__ = {
       getPlayerId: function () { return playerId; },
       getSessionId: function () { return sessionId; },
@@ -300,6 +303,14 @@
 
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   const channelName = "camp-" + (cfg.ROOM_CODE || "default");
+  // v8.0: ⚽ 승부예측 · 🎟️ 미니로또 전용 DB 브리지
+  //   - 각 모듈이 이 클라이언트로 camp_match_picks / camp_lotto_tickets / camp_lotto_draws 를 읽고 씁니다.
+  //   - 테이블이 아직 없으면(404/42P01) 각 모듈이 로컬 체험 모드로 자동 폴백합니다.
+  window.__CAMP_DB__ = {
+    client: sb,
+    roomCode: cfg.ROOM_CODE || "",
+    from: function (table) { return sb.from(table); }
+  };
 
   // remote playerId -> rec (동일 player_id는 최신 세션 1개만 표시)
   const remotePlayers = new Map();
@@ -965,6 +976,18 @@
         const camp = window.__CAMP__;
         if (camp && typeof camp.pushRemoteNote === "function") camp.pushRemoteNote(p);
       })
+      // ---- v8.0: 승부예측(pick/settle/manual) · 미니로또(ticket/claim/draw) 변경 알림 ----
+      .on("broadcast", { event: "v8" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        if (p.app === "predictions") {
+          if (window.Predictions && typeof window.Predictions.onPeerEvent === "function") { try { window.Predictions.onPeerEvent(p); } catch (err) {} }
+        } else if (p.app === "lotto") {
+          if (window.Lotto && typeof window.Lotto.onPeerEvent === "function") { try { window.Lotto.onPeerEvent(p); } catch (err) {} }
+        }
+      })
       .on("presence", { event: "sync" }, function () {
         if (gen !== channelGen) return;
         onPresenceSync();
@@ -1114,6 +1137,15 @@
     window.__CAMP_SEND_NOTE__ = function (author, text) {
       if (!joined || standby || !channel) return;
       channel.send({ type: "broadcast", event: "note", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, author: String(author || "캠퍼").slice(0, 20), text: String(text || "").slice(0, 200), ts: Date.now() } });
+    };
+    // ---- v8.0 훅: 승부예측 · 미니로또 변경 알림 broadcast(v8) — 테이블 없이도 동기화 갱신 트리거 ----
+    window.__CAMP_SEND_V8__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const p = payload || {};
+      const out = { id: playerId, session_id: sessionId, session_ts: sessionTs, name: String(myName || "캠퍼").slice(0, 10), app: String(p.app || "").slice(0, 16), kind: String(p.kind || "").slice(0, 16), ts: Date.now() };
+      if (p.row && typeof p.row === "object") out.row = p.row;
+      if (p.round) out.round = String(p.round).slice(0, 16);
+      channel.send({ type: "broadcast", event: "v8", payload: out });
     };
     window.__CAMP_REMOTE_TARGETS__ = function () {
       const arr = [];

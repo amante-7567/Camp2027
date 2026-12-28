@@ -637,7 +637,10 @@
     { id: "variant_explorer", name: "심해의 탐험가", desc: "변종 도감 190종(50%) 달성", cond: function () { return variantCollectedCount() >= 190; } },
     { id: "variant_god", name: "도감의 신", desc: "변종 도감 380종(100%) 달성", cond: function () { return variantCollectedCount() >= 380; } },
     // v7.0: 미니게임 허브 종합 1위 (3개 게임 순위 포인트 합산: 1위 3점 · 2위 2점 · 3위 1점)
-    { id: "arcadeKing", name: "👑 미니게임 왕", desc: "미니게임 허브 종합 1위 (3개 게임 순위 포인트 합산)", cond: function () { return arcadeIsKing(); } }
+    { id: "arcadeKing", name: "👑 미니게임 왕", desc: "미니게임 허브 종합 1위 (3개 게임 순위 포인트 합산)", cond: function () { return arcadeIsKing(); } },
+    // v8.0: 승부예측 · 미니로또 칭호
+    { id: "footballGuru", name: "🔮 축구 도사", desc: "승부예측 5회 이상 적중 또는 3연승", cond: function () { return !!(window.Predictions && typeof window.Predictions.titleQualified === "function" && window.Predictions.titleQualified()); } },
+    { id: "lottoJackpot", name: "💸 인생역전", desc: "미니로또 1등(숫자 4개 일치) 당첨", cond: function () { return !!(window.Lotto && typeof window.Lotto.titleQualified === "function" && window.Lotto.titleQualified()); } }
   ];
   function titleById(id) {
     return TITLES.find(function (t) { return t.id === id; }) || null;
@@ -1793,6 +1796,7 @@
       }
     }
     updateTentNotifyDots(); // v7.0: 다음 텐트 레벨업 가능 시 ☰ 메뉴 · ⛺ 내 텐트·상점 알림 점
+    updateV8NotifyDots();   // v8.0: 승부예측(미정산 당첨금) · 미니로또(추첨 완료/미수령) 알림 점
   }
 
   function openModal(id) {
@@ -2021,8 +2025,8 @@
       }
     });
   }
-  // 메뉴 항목: 누르면 메뉴가 자동으로 닫힘 (v6.0: 3개 섹션 11개 항목만 유지)
-  const MENU_ITEM_IDS = ["profile-btn", "menu-home-btn", "open-shop-btn", "open-chop-btn", "open-fish-btn", "open-bet-btn", "open-board-btn", "open-rank-btn", "photo-btn", "open-arcade-btn", "time-btn", "menu-match-target-btn"];
+  // 메뉴 항목: 누르면 메뉴가 자동으로 닫힘 (v6.0: 3개 섹션 11개 항목만 유지 · v8.0: 승부예측·미니로또 2개 추가)
+  const MENU_ITEM_IDS = ["profile-btn", "menu-home-btn", "open-shop-btn", "open-chop-btn", "open-fish-btn", "open-bet-btn", "open-board-btn", "open-rank-btn", "photo-btn", "open-arcade-btn", "open-predictions-btn", "open-lotto-btn", "time-btn", "menu-match-target-btn"];
   MENU_ITEM_IDS.forEach(function (id) {
     const b = document.getElementById(id);
     if (b) b.addEventListener("click", function () { closeMenu(); });
@@ -7996,6 +8000,88 @@
   }
 
   // =========================================================
+  // 19-D. v8.0: ⚽ 승부예측 · 🎟️ 미니로또 호스트 훅
+  //   - 코인 차감/지급 · XP 지급 · 칭호 해금 · 채팅/게시판 박제 · 효과음 · 폭죽 · 토스트를 최소한으로 노출
+  // =========================================================
+  function addCoins(n) {
+    const v = Math.floor(Number(n) || 0);
+    if (v > 0) progress.coins += v;
+    saveAll(); updateHUD();
+    return progress.coins;
+  }
+  function spendCoins(n) {
+    const v = Math.floor(Number(n) || 0);
+    if (v < 0) return false;
+    if (v === 0) return true;
+    if ((progress.coins || 0) < v) return false;
+    progress.coins -= v;
+    saveAll(); updateHUD();
+    return true;
+  }
+  function unlockTitle(id) {
+    if (!titleById(id)) return false;
+    if (progress.titles.indexOf(id) < 0) {
+      progress.titles.push(id);
+      saveAll();
+      if (typeof renderTitleList === "function") { try { renderTitleList(); } catch (e) {} }
+      if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
+    }
+    return true;
+  }
+  function postBoast(text, authorName) {
+    const t = String(text || "").trim().slice(0, 80);
+    if (!t) return false;
+    const nick = String(authorName || profile.name || "캠퍼").slice(0, 10);
+    const chatName = (nick === (profile.name || "캠퍼")) ? myChatName() : nick;
+    addChatMessage({ kind: "boast", name: chatName, text: t, ts: Date.now() });
+    if (typeof window.__CAMP_SEND_CHAT__ === "function") { try { window.__CAMP_SEND_CHAT__(chatName, t, "boast"); } catch (e) {} }
+    addBoardNote(t, nick, false);
+    if (typeof window.__CAMP_SEND_NOTE__ === "function") { try { window.__CAMP_SEND_NOTE__(nick, t); } catch (e) {} }
+    return true;
+  }
+  function fireworkShow(ms) {
+    const dur = Math.max(1000, Math.min(8000, Number(ms) || 3000));
+    const endsAt = buffNow() + dur;
+    startFireworkShow(endsAt, { broadcast: true });
+    try { spawnFirework(0, 7.5, 0); } catch (e) {}
+    fireworkShots += 1;
+    return endsAt;
+  }
+  function updateV8NotifyDots() {
+    try {
+      const pb = document.getElementById("open-predictions-btn");
+      if (pb) pb.classList.toggle("has-upgrade-dot", !!(window.Predictions && typeof window.Predictions.hasNotify === "function" && window.Predictions.hasNotify()));
+      const lb = document.getElementById("open-lotto-btn");
+      if (lb) lb.classList.toggle("has-upgrade-dot", !!(window.Lotto && typeof window.Lotto.hasNotify === "function" && window.Lotto.hasNotify()));
+    } catch (e) {}
+  }
+  function getDbBridge() {
+    try { return window.__CAMP_DB__ || null; } catch (e) { return null; }
+  }
+  function initV8Modules() {
+    const host = {
+      openModal: openModal,
+      closeModal: closeModal,
+      getCoins: function () { return progress.coins; },
+      spendCoins: spendCoins,
+      addCoins: addCoins,
+      grantXP: grantXP,
+      unlockTitle: unlockTitle,
+      checkTitles: function () { try { return checkTitles(); } catch (e) { return []; } },
+      showToast: showToast,
+      sfx: sfx,
+      postBoast: postBoast,
+      fireworkShow: fireworkShow,
+      getNick: function () { return profile.name || "캠퍼"; },
+      getPid: function () { return window.__CAMP_PID__ || "local"; },
+      sync: function () { if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} } },
+      updateDots: updateV8NotifyDots
+    };
+    if (window.Predictions && typeof window.Predictions.init === "function") { try { window.Predictions.init(host); } catch (e) {} }
+    if (window.Lotto && typeof window.Lotto.init === "function") { try { window.Lotto.init(host); } catch (e) {} }
+  }
+
+  // =========================================================
   // 20. Bridge for Supabase Multiplayer (multiplayer.js)
   // =========================================================
   window.__CAMP__ = {
@@ -8115,7 +8201,19 @@
     },
     getTeam: function () { return myTeam; },
     getTeamColorHex: function (team) { return team && TEAMS[team] ? TEAMS[team].colorHex : null; },
-    getTeamCss: function (team) { return team && TEAMS[team] ? TEAMS[team].css : null; }
+    getTeamCss: function (team) { return team && TEAMS[team] ? TEAMS[team].css : null; },
+    // ---- v8.0 hooks: 승부예측 · 미니로또 (코인 차감/지급 · XP · 칭호 · 채팅/게시판 박제 · 효과음 · 폭죽 · 토스트) ----
+    getCoins: function () { return progress.coins; },
+    spendCoins: spendCoins,
+    addCoins: addCoins,
+    grantXP: grantXP,
+    unlockTitle: unlockTitle,
+    postBoast: postBoast,
+    fireworkShow: fireworkShow,
+    sfx: sfx,
+    getDb: getDbBridge,
+    getKstDateKey: getKstDateKey,
+    updateV8NotifyDots: updateV8NotifyDots
   };
 
   // =========================================================
@@ -8282,6 +8380,7 @@
   };
 
   // ---- Init ----
+  initV8Modules(); // v8.0: ⚽ 승부예측 · 🎟️ 미니로또 초기화
   initArcadeV7(); // v7.0: 🕹️ 미니게임 허브 초기화 (arcade.js)
   refreshArcadeViews();
   renderCustomizerUI();

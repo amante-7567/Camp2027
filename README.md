@@ -1,9 +1,57 @@
-# 우리만의 3D 캠핑장 아지트 v7.4.1 🐑
+# 우리만의 3D 캠핑장 아지트 v8.0 🐑
 
-> 🛠️ **v7.4.1 핫픽스**: 피버 배너(`.fever-banner`)·실시간 초성 배너(`.quiz-live-banner`)의 `z-index`를 모달(`.overlay`) 아래로 내리고 터치 영역을 정리해, 모달 헤더·`×` 닫기 버튼 터치가 가로막히던 문제를 수정했습니다.
+> ⚽🎟️ **v8.0 신규**: **승부예측**(EPL · 라리가 순위 기반 차등 배당 · 무료 0 / 20 / 50 / 100 / 200 / 🔥 올인(최대 1,000코인) 베팅 · 10분 전 마감 · 자동 정산 · 랭킹·칭호 `[🔮 축구 도사]` · 🛠️ 관리 탭 수동 경기/결과)과 **미니로또**(1~15 중 4개 · 매일 20:35 KST 추첨 · 20코인/장 · 회차당 최대 10장 · 🎲 자동 5장 100코인 / 🎰 가챠 10연차 180코인(10% 할인) · 누적 잭팟 이월 · 칭호 `[💸 인생역전]`)를 추가했습니다. `matches.json` 자동 갱신(GitHub Actions) · **`schema-v8.sql` 추가 SQL 필요** · `#xp2x-banner` z-index 핫픽스 포함.
+>
+> 🛠️ **v7.4.1 핫픽스**: 피버 배너(`.fever-banner`)·실시간 초성 배너(`.quiz-live-banner`)의 `z-index`를 모달(`.overlay`) 아래로 내리고 터치 영역을 정리해, 모달 헤더·`×` 닫기 버튼 터치가 가로막히던 문제를 수정했습니다. (v8.0에서 `#xp2x-banner`도 `z-index: 28 < .overlay 30` + `pointer-events: none`으로 마무리)
 
 친구 5명이 함께 즐기는 실시간 3D WebGL 캠핑장 아지트입니다. (Supabase 실시간 연동 · 5인 입장 코드 `camp2027`)
 
+
+---
+
+## 🆕 v8.0에서 바뀐 것 (v7.4.1 기능 전부 유지 + ⚽ 승부예측 · 🎟️ 미니로또 · 가챠/고액 베팅 · `#xp2x-banner` 핫픽스)
+
+### 0. 🛠️ `#xp2x-banner` z-index 핫픽스 (v7.4.1 후속)
+- `style.css`의 `.xp2x-banner`를 **`z-index: 28`**(< `.overlay` 30) + **`pointer-events: none`**으로 수정 → 특제 장작 XP 2배 배너가 모달 헤더·`×` 닫기 버튼 터치를 가로막지 않습니다.
+
+### 1. ⚽ 승부예측 (`predictions.js` · EPL 프리미어리그 & 스페인 라리가 1부)
+- **메뉴**: `☰ 메뉴 → 🎮 놀이 / 활동 → ⚽ 승부예측` (탭: `경기 목록` / `내 예측·정산` / `랭킹` / `🛠️ 관리`, 리그 필터: `전체` / `EPL` / `라리가`).
+- **순위 기반 차등 배당** (모든 경기 카드에 순위·배당·예상 보상 표시): `gap = awayRank - homeRank`(양수 = 홈팀이 더 높은 순위/강팀, 순위 없으면 기본 10위)
+  - 비슷한 전력 `|gap| <= 2`: 홈/원정 **1.5x**, 무 **1.9x**
+  - 강팀(정배): **1.0x ~ 1.4x** (`1.4 - (|gap|-2)*0.04`, 순위 차가 클수록 낮아짐) · 약팀(역배): **1.8x ~ 3.0x** (`1.8 + (|gap|-2)*0.12`, 순위 차가 클수록 높아짐)
+  - 무승부: **`1.7 + Math.min(0.5, |gap| * 0.03)`** (1.7x ~ 2.2x) · 모두 소수점 1자리 반올림 (`Math.round(x*10)/10`)
+- **마감**: 경기 시작 **10분 전** 자동 잠금 (`Date.now() >= kickoff - 600000`).
+- **베팅 옵션 (가챠 느낌 고액 베팅)**: `무료 0` / `20` / `50` / `100` / `200` / **`🔥 올인`** — 올인은 `Math.min(보유 코인, 1000)` 자동 계산(최대 1,000코인 상한).
+  - **오터치 방지 확인 팝업**: `100코인 이상` 또는 `올인`을 걸고 제출하면 `⚠️ 정말 N코인을 걸까요? 실패 시 전액 소멸!` 인라인 확인 카드가 한 번 뜹니다(취소/확인).
+  - **무료(0) 적중**: `+Math.round(20 × 배당)` 코인 + `+Math.round(25 × 배당)` XP (오답 시 손실 없음)
+  - **부스트 베팅(20/50/100/200/올인) 적중**: `+Math.round(베팅 × 배당)` 코인 + `+Math.round(30 × 배당)` XP · **오답 시 건 코인 소멸 + 참여 위로 `+5 XP`** (베팅 코인은 제출 시 차감)
+- **자동 정산(멱등)**: `FINISHED` 경기는 유저별 `settled` 플래그로 1회만 정산(Supabase `camp_match_picks` + localStorage 동기화). 적중 시 토스트·폭죽·코인/XP 지급, **고배당 `>= 2.2x` 적중** 또는 **고액 베팅(`>= 100코인`)·올인 적중** 시 채팅+게시판에 자동 박제 — 예: `🔥 [대박 적중!] 준범 · 아스널 vs 맨유 홈 승 · 200코인 베팅 → +280코인 · +42XP! (1.4x)`, `🎯 [역배 적중!] …`
+- **친구 분포**: 각 경기 카드에 `친구 분포: 승 N · 무 N · 패 N` 표시.
+- **랭킹**: 친구별 적중 수 · 적중률(%) · 총 획득 코인 · 연승(최고 연승) 랭킹. **칭호 `[🔮 축구 도사]`** = 승부예측 5회 이상 적중 또는 3연승.
+- **🛠️ 관리 탭**: API 키 없이도 경기 추가(리그·홈/원정팀·순위·킥오프)와 결과(`홈 승`/`무`/`원정 승`) 수동 입력 가능 — 로컬 + `camp_state.manual_matches` 연동.
+- **자동 일정 연동**: `scripts/fetch-matches.mjs`(football-data.org v4 무료 API, ESM 의존성 0) + `.github/workflows/update-matches.yml`(**2시간마다 cron `0 */2 * * *`** + 수동 실행, `secrets.FOOTBALL_DATA_API_KEY`, 변경 시 `matches.json` 자동 커밋·푸시). 가이드는 **`SETUP_MATCHES.md`**. 초기 `matches.json`은 EPL 4 + 라리가 4 샘플 경기(`"source": "sample"` → 화면에 `샘플 일정` 배지).
+
+### 2. 🎟️ 미니로또 (`lotto.js` · 매일 저녁 8시 35분 KST 추첨)
+- **메뉴**: `☰ 메뉴 → 🎮 놀이 / 활동 → 🎟️ 미니로또` (탭: `구매·추첨` / `내 티켓` / `역대 결과`).
+- **규칙**: 1~15 중 중복 없는 **숫자 4개** 선택(`🎲 자동` + 번호판) · 당첨번호 **4개 + 보너스 1개** · 1등 확률 1/1,365
+- **회차(KST)**: 당일 **20:30:00 KST 이전** 구매 → 오늘 회차(`YYYY-MM-DD`) / **20:30:00 KST 이후** 구매 → 자동으로 **다음날 회차** (항상 구매 가능)
+- **티켓 20코인/장 · 회차당 1인 최대 10장** (v8.0: 5 → 10장 확대)
+- **가챠 원클릭 버튼**: **`🎲 자동 5장 (100코인)`** · **`🎰 가챠 10연차 (180코인 · 10% 할인!)`** — 10연차는 남은 한도가 10장일 때만 활성 · 연차 구매 시 번호가 차례로 팡팡 뽑히는 **가챠 뽑기 연출**(팝 애니메이션 + 음소거 존중 효과음)
+- **보상**: 1등 4개 일치 → **누적 잭팟**(기본 **300코인** + 이전 회차 1등 없을 때마다 **+60코인 이월**, 여러 명이면 각자 `Math.max(300, Math.floor(잭팟 / 당첨자수))`) + 칭호 **`[💸 인생역전]`** · 2등 3개+보너스 **120코인** · 3등 3개 **50코인** · 4등 2개 **20코인(본전)** · 정산 멱등(`claimed`)
+- **공정한 20:35 추첨**: 20:35:00 KST 이후 처음 접속하거나 모달을 연 순간, 해당 회차 당첨번호가 DB(`camp_lotto_draws`)에 없으면 **1회만 공정 랜덤 추첨**해 `round_date` PK로 **충돌 무시 insert → 재조회** 저장 → 모든 친구가 동일한 번호 확인(사전 예측·재추첨 불가)
+- **프라이버시**: 20:35 이전에는 친구들이 **몇 장 샀는지**만 공개(선택 번호는 비공개) → 20:35 이후 공개
+- **연출·알림**: 로또 모달 안 **당첨 번호 공 굴러나오기 애니메이션**(4개 + 보너스 1개 순차 공개) · 1~2등 당첨 시 폭죽 + 채팅/게시판 자동 박제 · 역대 당첨 번호 히스토리 · 현재 누적 잭팟 · 20:30 마감 / 20:35 추첨 카운트다운 · 메뉴 알림 점(`•`)
+
+### 3. 🗄️ `schema-v8.sql` (신규 테이블 3개 + RLS + grant + realtime) · 우아한 폴백
+- 신규 테이블: **`camp_match_picks`**(match_id+player_id PK · pick · bet · all_in · odds · settled · won · payout · xp), **`camp_lotto_tickets`**(id PK · round_date · player_id · numbers jsonb · ticket_no · price · claimed · prize · rank), **`camp_lotto_draws`**(round_date PK · numbers · bonus · jackpot · winner_count) + `camp_state.manual_matches` 컬럼.
+- RLS 공용 정책 + **`grant all on table ... to anon, authenticated` 명시** + `supabase_realtime` publication을 `do $$ ... exception when duplicate_object then null; end $$;`로 안전 등록. `schema.sql`에도 같은 구문을 추가했습니다.
+- **SQL을 아직 실행하지 않았어도 앱은 절대 깨지지 않습니다**: 테이블 없음(404/42P01)을 감지하면 로컬(localStorage) 체험 모드로 안전 동작하고, 모달 안에 **`DB 테이블 미적용 · 로컬 체험 모드`** 안내 배지만 표시합니다.
+
+### 4. 메뉴·브릿지·문서
+- `index.html`: 타이틀 **v8.0**, 에셋 캐시버스터 **`?v=8.0`**, `🎮 놀이 / 활동`에 **`⚽ 승부예측`**·**`🎟️ 미니로또`** 추가(메뉴 12 → 14개) + 알림 점(`has-upgrade-dot`) 지원(승부예측 미정산 당첨금 · 미니로또 추첨 완료/미수령).
+- `app.js`: `window.__CAMP__` 브릿지에 코인 차감/지급(`spendCoins`/`addCoins`) · XP 지급 · 칭호 해금(`unlockTitle`) · 채팅/게시판 박제(`postBoast`) · 효과음(`sfx`) · 폭죽(`fireworkShow`) · 토스트 훅을 최소한으로 노출하고, 칭호 2종(`[🔮 축구 도사]`, `[💸 인생역전]`)을 추가했습니다(칭호 14 → 16종).
+- `multiplayer.js`: `window.__CAMP_DB__` 브리지(승부예측·미니로또 테이블 접근) + `v8` broadcast(피어 변경 알림).
+- `campsite-web-v8/` 폴더(루트 16개 파일 + `scripts/` · `.github/` = 총 18개 파일) · 배포용 **`campsite-3d-v8.zip`** · 캐시버스터 **`?v=8.0`**.
 
 ---
 
@@ -350,21 +398,25 @@
 ---
 
 ## 🚀 GitHub Pages 덮어쓰기 업데이트 방법 (DB 데이터 그대로 유지)
-1. `campsite-3d-v7.4.1.zip` 압축을 풀면 나오는 파일들(`index.html`, `style.css`, `arcade.js`, `app.js`, `multiplayer.js`, `config.js`, `three.min.js`, `schema.sql`, `README.md`, `SETUP_SUPABASE.md`, `ROADMAP.md` — 총 11개)을
+1. `campsite-3d-v8.zip` 압축을 풀면 나오는 파일들(`index.html`, `style.css`, `arcade.js`, `predictions.js`, `lotto.js`, `app.js`, `multiplayer.js`, `config.js`, `three.min.js`, `matches.json`, `schema.sql`, `schema-v8.sql`, `SETUP_MATCHES.md`, `SETUP_SUPABASE.md`, `README.md`, `ROADMAP.md` + `scripts/fetch-matches.mjs`, `.github/workflows/update-matches.yml` — 총 18개)을
    기존 GitHub Pages 저장소(루트 또는 기존 `index.html`이 있던 폴더)에 **그대로 덮어쓰기** → Commit.
-2. `config.js`의 Supabase 주소·anon 키·`ROOM_CODE: "camp2027"`은 **그대로 유지**되어 있어 기존 방(`camp-camp2027`)과 DB 데이터에 바로 연결됩니다.
-3. `index.html`이 `style.css?v=7.4.1`, `arcade.js?v=7.4.1`, `app.js?v=7.4.1`, `multiplayer.js?v=7.4.1`, `config.js?v=7.4.1`로 불러오므로 브라우저 캐시 때문에 옛 파일이 섞이는 문제가 줄어듭니다. (그래도 옛 화면이 보이면 새로고침 1~2회)
-4. 배포 후 1~2분 뒤 접속 → ① 입장 코드 `camp2027` 입력 또는 ② 단톡방 초대 링크 `https://<아이디>.github.io/<저장소>/?code=camp2027` 클릭 → 같은 닉네임이면 폰/PC 어디서든 기존 코인·XP·텐트 레벨·도감·양 프로필이 자동 복원됩니다. (예전 랜덤 ID 행은 랭킹에서 닉네임 중복 제거로 정리됩니다)
-5. **단톡방 공유용 초대 링크**: `https://<아이디>.github.io/<저장소>/?code=camp2027` — 입장 화면의 `🔗 초대 링크 복사` 버튼을 누르면 현재 배포 주소 기준으로 이 링크가 그대로 복사됩니다. 링크로 들어온 친구는 입장 코드를 몰라도(입력칸이 숨겨지고 `✅ 초대 링크 확인됨` 배지 표시) 닉네임만 입력하면 바로 입장됩니다.
+2. `config.js`의 Supabase 주소·anon 키·`ROOM_CODE: "camp2027"`은 **그대로 유지**되어 있어 기존 방(`camp-camp2027`)과 DB 데이터에 바로 연결됩니다. (v7.3 때와 달라진 점 없음)
+3. `index.html`이 `style.css?v=8.0`, `arcade.js?v=8.0`, `predictions.js?v=8.0`, `lotto.js?v=8.0`, `app.js?v=8.0`, `multiplayer.js?v=8.0`, `config.js?v=8.0`으로 불러오므로 브라우저 캐시 때문에 옛 파일이 섞이는 문제가 줄어듭니다. (그래도 옛 화면이 보이면 새로고침 1~2회)
+4. **v8.0 추가 SQL 실행** — Supabase 대시보드 → **SQL Editor** → `schema-v8.sql` 내용 전체를 붙여넣고 **Run** (또는 새로 만드는 경우 `schema.sql` 전체). SQL을 아직 안 돌려도 앱은 로컬 체험 모드(`DB 테이블 미적용 · 로컬 체험 모드` 배지)로 정상 동작합니다.
+5. 배포 후 1~2분 뒤 접속 → ① 입장 코드 `camp2027` 입력 또는 ② 단톡방 초대 링크 `https://<아이디>.github.io/<저장소>/?code=camp2027` 클릭 → 같은 닉네임이면 폰/PC 어디서든 기존 코인·XP·텐트 레벨·도감·양 프로필이 자동 복원됩니다. (예전 랜덤 ID 행은 랭킹에서 닉네임 중복 제거로 정리됩니다)
+6. **단톡방 공유용 초대 링크**: `https://<아이디>.github.io/<저장소>/?code=camp2027` — 입장 화면의 `🔗 초대 링크 복사` 버튼을 누르면 현재 배포 주소 기준으로 이 링크가 그대로 복사됩니다. 링크로 들어온 친구는 입장 코드를 몰라도(입력칸이 숨겨지고 `✅ 초대 링크 확인됨` 배지 표시) 닉네임만 입력하면 바로 입장됩니다.
+7. **승부예측 실제 일정 자동 갱신(선택)** — `SETUP_MATCHES.md`의 4단계(football-data.org 무료 키 → GitHub Secret `FOOTBALL_DATA_API_KEY` → Actions `Update matches.json` 첫 실행). 설정 전에는 `matches.json`의 샘플 일정(8경기 · `샘플 일정` 배지)으로 바로 동작합니다.
 
-## 🗄️ DB 추가 SQL 필요 여부 — **필요 없음!**
-- `schema.sql`을 다시 실행하지 않아도 v7.0이 오류 없이 동작합니다.
+## 🗄️ DB 추가 SQL 필요 여부 — **v8.0은 `schema-v8.sql` 실행 필요 (선택: 미실행 시 로컬 체험 모드)**
+- **v8.0 신규 테이블 3개**: `camp_match_picks`(승부예측) · `camp_lotto_tickets`(미니로또 티켓) · `camp_lotto_draws`(미니로또 당첨번호) + `camp_state.manual_matches` 컬럼. 자세한 SQL은 `schema-v8.sql`(또는 `schema.sql`)을 그대로 SQL Editor에 붙여넣으면 끝(재실행 안전).
+- **테이블이 아직 없어도 앱은 깨지지 않습니다** — 404/42P01을 감지하면 각 모달에 `DB 테이블 미적용 · 로컬 체험 모드` 배지를 띄우고 이 기기(localStorage)에서 예측·구매·추첨·정산이 그대로 동작합니다.
+- v7.0~v7.4.1 기능은 예전처럼 DB 추가 SQL 없이 동작합니다.
   - 기존 `camp_players` 컬럼(`player_id, name, profile, score, tent_lv, goals, fish_best, streak, updated_at`)만 그대로 사용합니다.
-  - 새 데이터(코인·XP·장작 최고·낚시 도감 38종·초성 퀴즈·팀 컬러·소품 `props`·낚싯대 `rodLv`/`rodMax`·칭호 `titles`/`selectedTitle`·마일스톤 `dexMilestones`·`sitCount`/`betCount`·v6.5 변종 도감 `variantDex`/`variantMilestones`·미끼/소모품 `bait`/`items`·`bestCatch`/`firstDiscovery`·v7.0 미니게임 허브 기록 `arcade`(`poopBest`/`elkBest`/`runDistBest`/`runScoreBest`/`runRankScore`/`plays`/`daily`))는 기존 `profile`(jsonb) 안의 **`__v4` 키**와 `tent_lv` 컬럼에 함께 저장되고, 실시간 `pos`(버프 `buffs` 포함) / `emote` / `fever` / `sys` / `firework` / `superfire` / v7.0 `arcade` / `note` / `chat` broadcast로 전달됩니다.
+  - 새 데이터(코인·XP·장작 최고·낚시 도감 38종·초성 퀴즈·팀 컬러·소품 `props`·낚싯대 `rodLv`/`rodMax`·칭호 `titles`/`selectedTitle`·마일스톤 `dexMilestones`·`sitCount`/`betCount`·v6.5 변종 도감 `variantDex`/`variantMilestones`·미끼/소모품 `bait`/`items`·`bestCatch`/`firstDiscovery`·v7.0 미니게임 허브 기록 `arcade`(`poopBest`/`elkBest`/`runDistBest`/`runScoreBest`/`runRankScore`/`plays`/`daily`))는 기존 `profile`(jsonb) 안의 **`__v4` 키**와 `tent_lv` 컬럼에 함께 저장되고, 실시간 `pos`(버프 `buffs` 포함) / `emote` / `fever` / `sys` / `firework` / `superfire` / v7.0 `arcade` / `note` / `chat` / v8.0 `v8` broadcast로 전달됩니다.
   - **팀 스코어/골 연출**은 `team` · `goal` **broadcast 이벤트**로, **자랑하기 게시판 글**은 기존 `camp_notes`(author, text, likes) 테이블 insert로 저장됩니다.
   - **채팅창**은 `broadcast`(기존 `pos`의 `chat`/`chatTs`/`chatKind`) + 브라우저 `localStorage`만 사용합니다. DB 테이블을 추가하지 않습니다.
   - `localStorage`에도 저장되어 실시간 연결이 없어도 내 기록·도감·스코어·대화 기록은 유지됩니다.
-- (선택) `schema.sql`은 v3와 동일하며 `if not exists` 구문이라 다시 실행해도 무해합니다.
+- (참고) 기존 `schema.sql`의 `if not exists` 구문은 다시 실행해도 무해하며, v8.0의 신규 구문도 함께 들어 있습니다.
 
 ## 💾 로컬 저장 키
 - `camp_v4_profile` — 🐑 양 프로필(양털·얼굴톤·뿔/모자·안경·목장식·표정·포인트 색·닉네임)
@@ -375,18 +427,26 @@
 - `camp_v65_sound` — 🔊/🔇 효과음 토글 상태(`"1"`/`"0"`)
 - `camp_v65_fish_point` — 마지막으로 고른 낚시 포인트(`"pond"`/`"valley"`/`"deep"`/`"secret"`)
 - `camp_room_code` — **v7.3**: 이 기기에 저장된 정상 입장 코드(초대 링크 확인 또는 직접 입력 성공 시 `camp2027` 저장 → 기본 URL 재방문 시 입장 코드 입력칸 자동 채움)
+- **v8.0**: `camp_v8_match_picks`(승부예측 내 예측·정산 미러) · `camp_v8_manual_matches`(🛠️ 관리 탭 수동 경기·결과) · `camp_v8_lotto_tickets`(내 미니로또 티켓·정산 미러) · `camp_v8_lotto_draws`(역대 당첨번호) · `camp_v8_lotto_seen`(추첨 결과 확인한 회차)
 - (v5.1부터 `camp_v3_pid` 랜덤 기기 ID는 사용하지 않습니다 — 닉네임 기반 결정론적 `player_id` 사용)
 
 ## 📁 파일 목록
 | 파일 | 설명 |
 |---|---|
-| `index.html` | 화면 구조(HUD · ☰ 메뉴 드로어 · 💬 채팅창 · 모달 · 프리셋 커스터마이저 · 포토존 · 도감 · 내기 · 스코어보드 · 대기 배너 · v7.3 초대 링크 배지·경고·복사 버튼 · **v7.4 초성 카테고리 태그 · 실시간 참여 초대 카드 · [🎯 참여] 버튼**) |
-| `style.css` | 스타일 (v7.4 퀴즈 카테고리 태그·참여 초대 카드·컴팩트 배너 + v7.3 초대 링크 배지·경고·복사 버튼 + v7.2 `stage-open` 한 화면 맞춤·92dvh 레이아웃 + v7.0 미니게임 허브 모달·캔버스·결과 팝업, 텐트 플로팅 버튼·상점 카드·알림 점 + v6.5/v6.0/v5.1 UI) |
+| `index.html` | 화면 구조(HUD · ☰ 메뉴 드로어 · 💬 채팅창 · 모달 · 프리셋 커스터마이저 · 포토존 · 도감 · 내기 · 스코어보드 · 대기 배너 · v7.3 초대 링크 배지·경고·복사 버튼 · v7.4 초성 카테고리 태그 · 실시간 참여 초대 카드 · [🎯 참여] 버튼 · **v8.0 ⚽ 승부예측 모달(탭 4·필터·인라인 확인 카드·관리 폼) · 🎟️ 미니로또 모달(번호판·가챠 버튼·공 연출)**) |
+| `style.css` | 스타일 (v8.0 승부예측 카드·배당/베팅칩·확인카드 + 미니로또 번호판·가챠/공 애니메이션 + `#xp2x-banner` z-index 28 핫픽스 + v7.4 퀴즈 카테고리 태그·참여 초대 카드·컴팩트 배너 + v7.3 초대 링크 배지·경고·복사 버튼 + v7.2 `stage-open` 한 화면 맞춤·92dvh 레이아웃 + v7.0 미니게임 허브 모달·캔버스·결과 팝업, 텐트 플로팅 버튼·상점 카드·알림 점 + v6.5/v6.0/v5.1 UI) |
+| `predictions.js` | **v8.0 신규** — ⚽ 승부예측: 순위 기반 차등 배당·10분 전 마감·무료/20/50/100/200/🔥올인 베팅·100코인 이상 확인 팝업·멱등 정산·친구 분포·랭킹·`[🔮 축구 도사]`·🛠️ 관리 탭 수동 경기/결과·테이블 미적용 로컬 폴백·`matches.json` 로드 |
+| `lotto.js` | **v8.0 신규** — 🎟️ 미니로또: 1~15 중 4개·KST 20:30/20:35 회차 경계·최대 10장·🎲 자동 5장(100)/🎰 가챠 10연차(180)·가챠 연출·공 추첨 연출·잭팟 이월(+60)·1회 공정 추첨 확정·멱등 수령·`[💸 인생역전]`·로컬 폴백 |
+| `matches.json` | **v8.0 신규** — 승부예측 경기·순위 데이터(초기 `"source": "sample"` 샘플 8경기 → Actions가 자동 갱신) |
+| `scripts/fetch-matches.mjs` | **v8.0 신규** — football-data.org v4(PL·PD) 순위/일정 → 순위 기반 배당 계산 → `matches.json` 갱신 (ESM·의존성 0) |
+| `.github/workflows/update-matches.yml` | **v8.0 신규** — 2시간마다(`0 */2 * * *`) + 수동 실행 · `secrets.FOOTBALL_DATA_API_KEY` · 변경 시 `matches.json` 자동 커밋·푸시 |
+| `SETUP_MATCHES.md` | **v8.0 신규** — football-data.org 무료 키 발급 → GitHub Secret → 첫 실행 가이드 · 배당 규칙 표 |
+| `schema-v8.sql` | **v8.0 신규** — `camp_match_picks` · `camp_lotto_tickets` · `camp_lotto_draws` + `camp_state.manual_matches` + RLS + `grant all ... to anon, authenticated` + realtime 안전 등록 |
 | `arcade.js` | **v7.0 신규**(v7.2 시작 UX 개선 · v7.3/v7.4 버전 갱신) — 🕹️ 미니게임 허브 3종(갈매기똥 피하기·고라니 잡기·양 Run) 2D Canvas 게임·입력·허브 UI 렌더링 + READY 카운트다운·스크롤 최상단 복귀 (기록·보상·랭킹은 app.js 호스트와 연동) |
-| `app.js` | 3D 씬·동글 양 빌더·텐트/마당·장작/낚시·멍/내기·포토존·축구·메뉴/채팅·게임 루프 + v7.0 미니게임 허브 기록·보상·랭킹·칭호·1위 탈환 박제·텐트 레벨업 로직 + v7.1 3D 미니게임 허브 부스 + **v7.4 487문제 초성 퀴즈·참여 초대·텐트 Lv.6~20+ 연출·훈련장 보상 너프** |
-| `multiplayer.js` | Supabase Realtime(닉네임 기반 player_id·세션 중복 정리·서버 복원·오프라인 친구 텐트·위치·팀·골·채팅·게시판·랭킹) + v7.3 초대 링크(`?code=`) 자동 입장·코드 저장·초대 링크 복사 + **v7.4 `quiz_start` 선택 필드 `cat`** |
+| `app.js` | 3D 씬·동글 양 빌더·텐트/마당·장작/낚시·멍/내기·포토존·축구·메뉴/채팅·게임 루프 + v7.0 미니게임 허브 기록·보상·랭킹·칭호·1위 탈환 박제·텐트 레벨업 로직 + v7.1 3D 미니게임 허브 부스 + v7.4 487문제 초성 퀴즈·참여 초대·텐트 Lv.6~20+ 연출·훈련장 보상 너프 + **v8.0 `window.__CAMP__` 훅(코인 차감/지급·XP·칭호 해금 `[🔮 축구 도사]`·`[💸 인생역전]`·채팅/게시판 박제·폭죽)·승부예측/미니로또 알림 점** |
+| `multiplayer.js` | Supabase Realtime(닉네임 기반 player_id·세션 중복 정리·서버 복원·오프라인 친구 텐트·위치·팀·골·채팅·게시판·랭킹) + v7.3 초대 링크(`?code=`) 자동 입장·코드 저장·초대 링크 복사 + v7.4 `quiz_start` 선택 필드 `cat` + **v8.0 `window.__CAMP_DB__` 브리지 · `v8` broadcast(승부예측·미니로또 피어 갱신)** |
 | `config.js` | Supabase URL / anon key / ROOM_CODE |
 | `three.min.js` | Three.js r128 |
-| `schema.sql` | (참고용) Supabase 테이블 정의 — v5.1 추가 SQL 불필요 |
+| `schema.sql` | Supabase 테이블 정의 — v3~v7 테이블 + **v8.0 승부예측·미니로또 테이블/권한/realtime 구문 포함** (새로 만들 때 전체 실행용) |
 | `SETUP_SUPABASE.md` | Supabase 무료 연결 가이드 |
-| `ROADMAP.md` | v7.4/v7.3/v7.2/v7.1/v7.0/v6.5/v6.0/v5.2/v5.1/v5 완료 목록 · 백로그 |
+| `ROADMAP.md` | v8.0/v7.4/v7.3/v7.2/v7.1/v7.0/v6.5/v6.0/v5.2/v5.1/v5 완료 목록 · 백로그 |
