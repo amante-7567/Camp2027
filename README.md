@@ -1,4 +1,6 @@
-# 우리만의 3D 캠핑장 아지트 v7.4 🐑
+# 우리만의 3D 캠핑장 아지트 v7.4.1 🐑
+
+> 🛠️ **v7.4.1 핫픽스**: 피버 배너(`.fever-banner`)·실시간 초성 배너(`.quiz-live-banner`)의 `z-index`를 모달(`.overlay`) 아래로 내리고 터치 영역을 정리해, 모달 헤더·`×` 닫기 버튼 터치가 가로막히던 문제를 수정했습니다.
 
 친구 5명이 함께 즐기는 실시간 3D WebGL 캠핑장 아지트입니다. (Supabase 실시간 연동 · 5인 입장 코드 `camp2027`)
 
@@ -348,10 +350,10 @@
 ---
 
 ## 🚀 GitHub Pages 덮어쓰기 업데이트 방법 (DB 데이터 그대로 유지)
-1. `campsite-3d-v7.4.zip` 압축을 풀면 나오는 파일들(`index.html`, `style.css`, `arcade.js`, `app.js`, `multiplayer.js`, `config.js`, `three.min.js`, `schema.sql`, `README.md`, `SETUP_SUPABASE.md`, `ROADMAP.md` — 총 11개)을
+1. `campsite-3d-v7.4.1.zip` 압축을 풀면 나오는 파일들(`index.html`, `style.css`, `arcade.js`, `app.js`, `multiplayer.js`, `config.js`, `three.min.js`, `schema.sql`, `README.md`, `SETUP_SUPABASE.md`, `ROADMAP.md` — 총 11개)을
    기존 GitHub Pages 저장소(루트 또는 기존 `index.html`이 있던 폴더)에 **그대로 덮어쓰기** → Commit.
 2. `config.js`의 Supabase 주소·anon 키·`ROOM_CODE: "camp2027"`은 **그대로 유지**되어 있어 기존 방(`camp-camp2027`)과 DB 데이터에 바로 연결됩니다.
-3. `index.html`이 `style.css?v=7.4`, `arcade.js?v=7.4`, `app.js?v=7.4`, `multiplayer.js?v=7.4`, `config.js?v=7.4`로 불러오므로 브라우저 캐시 때문에 옛 파일이 섞이는 문제가 줄어듭니다. (그래도 옛 화면이 보이면 새로고침 1~2회)
+3. `index.html`이 `style.css?v=7.4.1`, `arcade.js?v=7.4.1`, `app.js?v=7.4.1`, `multiplayer.js?v=7.4.1`, `config.js?v=7.4.1`로 불러오므로 브라우저 캐시 때문에 옛 파일이 섞이는 문제가 줄어듭니다. (그래도 옛 화면이 보이면 새로고침 1~2회)
 4. 배포 후 1~2분 뒤 접속 → ① 입장 코드 `camp2027` 입력 또는 ② 단톡방 초대 링크 `https://<아이디>.github.io/<저장소>/?code=camp2027` 클릭 → 같은 닉네임이면 폰/PC 어디서든 기존 코인·XP·텐트 레벨·도감·양 프로필이 자동 복원됩니다. (예전 랜덤 ID 행은 랭킹에서 닉네임 중복 제거로 정리됩니다)
 5. **단톡방 공유용 초대 링크**: `https://<아이디>.github.io/<저장소>/?code=camp2027` — 입장 화면의 `🔗 초대 링크 복사` 버튼을 누르면 현재 배포 주소 기준으로 이 링크가 그대로 복사됩니다. 링크로 들어온 친구는 입장 코드를 몰라도(입력칸이 숨겨지고 `✅ 초대 링크 확인됨` 배지 표시) 닉네임만 입력하면 바로 입장됩니다.
 
