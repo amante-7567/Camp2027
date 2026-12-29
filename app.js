@@ -64,7 +64,9 @@
     // v7.0: 미니게임 허브 효과음 (회피/아이템/방패/뿅망치/감점/점프/슬라이드/파워업/종료/신기록)
     dodge: 0, item: 0, shield: 0, hammer: 0, penalty: 0, jump: 0, slide: 0, powerup: 0, gameover: 0, newrecord: 0,
     // v7.2: 시작 카운트다운 효과음 (3·2·1 삑 / GO!)
-    countdown: 0, go: 0 };
+    countdown: 0, go: 0,
+    // v8.3: 🪙 동전치기 효과음 (튕기기/미끄러짐/안착/퍼펙트/낙하)
+    coinFlick: 0, cfSlide: 0, cfLand: 0, cfPerfect: 0, cfFall: 0 };
   function getAudioCtor() {
     try { return (typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext)) || null; } catch (e) { return null; }
   }
@@ -172,6 +174,22 @@
       } else if (name === "go") {
         playTone(880, 0, 0.09, "square", 0.2);                // GO!: 띠링
         playTone(1320, 0.07, 0.16, "triangle", 0.22);
+      // ---- v8.3: 🪙 동전치기 효과음 (기존 [🔊/🔇] 음소거 토글 그대로 존중) ----
+      } else if (name === "coinFlick") {
+        playTone(660, 0, 0.05, "square", 0.22, 1180);        // 동전 튕기기: 찝!
+        playTone(1320, 0.045, 0.09, "triangle", 0.18);
+      } else if (name === "cfSlide") {
+        playTone(420, 0, 0.42, "sine", 0.12, 150);           // 테이블 미끄러짐: 스르르
+        playTone(840, 0.08, 0.28, "triangle", 0.05, 300);
+      } else if (name === "cfLand") {
+        playTone(784, 0, 0.08, "triangle", 0.22);            // 안착: 텅!
+        playTone(988, 0.07, 0.14, "triangle", 0.22);
+      } else if (name === "cfPerfect") {
+        [784, 988, 1175, 1568].forEach(function (f, i) { playTone(f, i * 0.065, 0.15, "triangle", 0.24); }); // 퍼펙트: 팡파레
+        playTone(1319, 0.27, 0.22, "sine", 0.2);
+      } else if (name === "cfFall") {
+        playTone(880, 0, 0.36, "sine", 0.22, 160);          // 낙하: 쿵- 떨어지는 휘슬
+        playTone(220, 0.34, 0.16, "square", 0.16, 90);
       }
     } catch (e) {}
     return true;
@@ -1279,6 +1297,8 @@
     firstDiscovery: null,
     // ---- v7.0: 미니게임 허브 최고 기록 · 일일 3판 미션 (profile.__v4.arcade로 동기화) ----
     arcade: null,
+    // ---- v8.3: 🪙 오늘의 동전치기 기록 (profile.__v4.coinFlick으로 동기화 · DB 추가 SQL 없음) ----
+    coinFlick: null,
     // ---- v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 중복 방지 키 ----
     dailyMission: null,
     supportFund: { date: "" },
@@ -1349,8 +1369,24 @@
   if (!progress.teamScores || typeof progress.teamScores !== "object") progress.teamScores = { A: 0, B: 0 };
   if (typeof progress.teamScores.A !== "number" || !isFinite(progress.teamScores.A)) progress.teamScores.A = 0;
   if (typeof progress.teamScores.B !== "number" || !isFinite(progress.teamScores.B)) progress.teamScores.B = 0;
+  // v8.3: 🪙 오늘의 동전치기 기록 정규화·병합 헬퍼 (coinflick.js의 순수 함수 사용 · DB 추가 SQL 없음)
+  function normalizeCoinFlickRecords(src) {
+    if (window.CoinFlick && typeof window.CoinFlick.normalize === "function") {
+      try { return window.CoinFlick.normalize(src); } catch (e) {}
+    }
+    return (src && typeof src === "object") ? src : { roundKey: "", attempts: 0, bestCm: 0, history: [], lastResult: null, rounds: {}, settledRounds: [] };
+  }
+  function mergeCoinFlickRecords(a, b) {
+    if (window.CoinFlick && typeof window.CoinFlick.merge === "function") {
+      try { return window.CoinFlick.merge(a, b); } catch (e) {}
+    }
+    return normalizeCoinFlickRecords(a);
+  }
   // v7.0: 미니게임 허브 기록 정규화
   progress.arcade = normalizeArcadeRecords(progress.arcade);
+  // v8.3: 오늘의 동전치기 기록 정규화 (기존 데이터 호환 · 기본값 안전 처리)
+  if (progress.coinFlick && typeof progress.coinFlick !== "object") progress.coinFlick = null;
+  progress.coinFlick = normalizeCoinFlickRecords(progress.coinFlick);
   // v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 키 정규화 (기존 데이터 호환 · 기본값 안전 처리)
   if (!progress.supportFund || typeof progress.supportFund !== "object") progress.supportFund = { date: "" };
   if (typeof progress.supportFund.date !== "string") progress.supportFund.date = "";
@@ -1388,6 +1424,8 @@
       firstDiscovery: progress.firstDiscovery ? Object.assign({}, progress.firstDiscovery) : null,
       // v7.0: 미니게임 허브 기록 (profile.__v4.arcade — DB 추가 SQL 없음)
       arcade: normalizeArcadeRecords(progress.arcade),
+      // v8.3: 🪙 오늘의 동전치기 기록 (profile.__v4.coinFlick — DB 추가 SQL 없음)
+      coinFlick: normalizeCoinFlickRecords(progress.coinFlick),
       // v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 키 (기존 JSONB · 추가 SQL 없음)
       dailyMission: progress.dailyMission ? Object.assign({}, progress.dailyMission) : null,
       supportFund: { date: (progress.supportFund && progress.supportFund.date) || "" },
@@ -3237,7 +3275,7 @@
   document.getElementById("open-rank-btn").addEventListener("click", function () { renderRankModal(); openModal("rank-modal"); });
   // v7.0: 🕹️ 미니게임 허브 열기 (☰ 메뉴 → 🎮 놀이 / 활동)
   document.getElementById("open-arcade-btn").addEventListener("click", function () { if (window.Arcade && typeof window.Arcade.openHub === "function") window.Arcade.openHub(); });
-  // v8.2: 🍀 예측 · 로또 통합 허브 (메뉴 1버튼 + 내부 탭 ⚽ 승부예측 | 🎟️ 미니로또)
+  // v8.3: 🍀 럭키 캠프 통합 허브 (메뉴 1버튼 + 내부 탭 ⚽ 승부예측 | 🎟️ 미니로또 | 🪙 동전치기)
   document.getElementById("open-games-btn").addEventListener("click", function () {
     if (window.Predictions && typeof window.Predictions.open === "function") window.Predictions.open();
     else openGamesTab("predictions");
@@ -3249,6 +3287,11 @@
   document.getElementById("games-tab-lotto").addEventListener("click", function () {
     if (window.Lotto && typeof window.Lotto.open === "function") window.Lotto.open();
     else openGamesTab("lotto");
+  });
+  // v8.3: 🪙 오늘의 동전치기 탭
+  document.getElementById("games-tab-coinflick").addEventListener("click", function () {
+    if (window.CoinFlick && typeof window.CoinFlick.open === "function") window.CoinFlick.open();
+    else openGamesTab("coinflick");
   });
 
   // =========================================================
@@ -3405,12 +3448,8 @@
   const ARCADE_HUB_INTERACT_RADIUS = 4.5;
   const ARCADE_HUB_DECK_HALF_W = 2.2;
   const ARCADE_HUB_DECK_HALF_D = 1.75;
-  // v8.1: ⚽ 승부예측 전광판 3D 부스 — 축구장 서측 빈 잔디(울타리 x=-11, z 12~26 바로 옆 · A팀 발판/서쪽 정원/텐트 마당과 겹침 0)
-  const predictionsBoothSpot = { x: -14.6, z: 13.2 };
-  const PREDICTIONS_BOOTH_INTERACT_RADIUS = 4.5;
-  const PREDICTIONS_BOOTH_DECK_HALF_W = 2.2;
-  const PREDICTIONS_BOOTH_DECK_HALF_D = 1.75;
-  // v8.1: 🎟️ 미니로또 복권방 3D 부스 — 모닥불 광장 반대편(미니게임 허브 (-4.0, -9.0) 의 대칭 쪽 · 모든 시설/트리거와 겹침 0)
+  // v8.3: 🍀 럭키 캠프 통합 3D 부스 — 모닥불 광장 반대편(미니게임 허브 (-4.0, -9.0) 의 대칭 쪽 · 모든 시설/트리거와 겹침 0)
+  //   승부예측 · 미니로또 · 동전치기 세 게임이 하나의 부스로 통합 (v8.1 승부예측 전광판 부스 (-14.6, 13.2)는 제거)
   const lottoBoothSpot = { x: 5.4, z: -8.6 };
   const LOTTO_BOOTH_INTERACT_RADIUS = 4.5;
   const LOTTO_BOOTH_DECK_HALF_W = 2.2;
@@ -4726,295 +4765,14 @@
   }
 
   // =========================================================
-  // 7-C. v8.1: ⚽ 승부예측 전광판 3D 부스 (축구장 서측 빈 잔디)
-  //   - 나무 데크 + 축구 스타디움 스타일 아치 + 밝은 녹색/금색 발광 전광판(캔버스 텍스처 `⚽ 승부예측 · EPL · 라리가`)
-  //   - 미니 축구공 장식 + 팀 색 페넌트 + 가랜드 전구 + 밤/정전 포인트 라이트
-  //   - 기존 시설(축구장 울타리·A팀 발판·텐트 마당·서쪽 정원·소나무·미니게임 허브)과 겹침 0
-  // =========================================================
-  const predictionsBoothGroup = new THREE.Group();
-  predictionsBoothGroup.name = "predictions-booth";
-  predictionsBoothGroup.position.set(predictionsBoothSpot.x, 0, predictionsBoothSpot.z);
-  predictionsBoothGroup.rotation.y = Math.atan2(-predictionsBoothSpot.x, -predictionsBoothSpot.z); // 정면(+z)이 모닥불/중앙을 바라봄
-  predictionsBoothGroup.userData.predictionsBoothClick = true;
-  scene.add(predictionsBoothGroup);
-
-  // (1) 작은 나무 데크 바닥
-  const predBoothDeck = new THREE.Group();
-  predBoothDeck.name = "pred-booth-deck";
-  const predDeckBase = new THREE.Mesh(new THREE.BoxGeometry(PREDICTIONS_BOOTH_DECK_HALF_W * 2, 0.16, PREDICTIONS_BOOTH_DECK_HALF_D * 2), darkWoodMat);
-  predDeckBase.position.y = 0.08; predDeckBase.receiveShadow = true; predDeckBase.castShadow = true;
-  predDeckBase.name = "pred-booth-deck-base";
-  predBoothDeck.add(predDeckBase);
-  const predPlankMat = new THREE.MeshStandardMaterial({ color: 0xb8895a, roughness: 0.86 });
-  sharedMats.push(predPlankMat);
-  for (let i = 0; i < 8; i++) {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(PREDICTIONS_BOOTH_DECK_HALF_W * 2 - 0.24, 0.05, 0.36), i % 2 === 0 ? woodMat : predPlankMat);
-    plank.position.set(0, 0.185, -PREDICTIONS_BOOTH_DECK_HALF_D + 0.32 + i * ((PREDICTIONS_BOOTH_DECK_HALF_D * 2 - 0.64) / 7));
-    plank.receiveShadow = true;
-    plank.name = "pred-booth-plank";
-    predBoothDeck.add(plank);
-  }
-  predictionsBoothGroup.add(predBoothDeck);
-
-  // 바닥 발광 링 (낮 은은함 → 밤·정전 강조)
-  const predGlowMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
-  const predGlow = new THREE.Mesh(new THREE.RingGeometry(0.55, 2.02, 32), predGlowMat);
-  predGlow.rotation.x = -Math.PI / 2; predGlow.position.y = 0.222;
-  predGlow.name = "pred-booth-floor-glow";
-  predictionsBoothGroup.add(predGlow);
-
-  // (2) 네 기둥 + 스타디움 스타일 아치 지붕
-  const predBoothArchGroup = new THREE.Group();
-  predBoothArchGroup.name = "pred-booth-arch-group";
-  [[-1.95, -1.45], [1.95, -1.45], [-1.95, 1.45], [1.95, 1.45]].forEach(function (p) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.85, 7), darkWoodMat);
-    post.position.set(p[0], 1.425, p[1]); post.castShadow = true;
-    post.name = "pred-booth-post";
-    predBoothArchGroup.add(post);
-  });
-  const predBeamMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.6, metalness: 0.2 });
-  sharedMats.push(predBeamMat);
-  const predBeam = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.2, 0.3), predBeamMat);
-  predBeam.position.set(0, 2.9, -0.25); predBeam.castShadow = true;
-  predBeam.name = "pred-booth-arch-beam";
-  predBoothArchGroup.add(predBeam);
-  const predArchMat = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.4, metalness: 0.35, emissive: 0x8a6a00, emissiveIntensity: 0.35 });
-  sharedMats.push(predArchMat);
-  const predArch = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.13, 8, 30, Math.PI), predArchMat);
-  predArch.position.set(0, 2.78, -0.25); predArch.scale.set(1, 0.72, 1);
-  predArch.name = "pred-booth-arch";
-  predBoothArchGroup.add(predArch);
-  predictionsBoothGroup.add(predBoothArchGroup);
-
-  // (3) 밝은 녹색/금색 발광 전광판 (캔버스 텍스처로 `⚽ 승부예측 · EPL · 라리가`)
-  function drawPredictionsBoothScreen(mesh) {
-    const canvas = mesh.userData.canvas;
-    const ctx = canvas.getContext && canvas.getContext("2d");
-    if (!ctx) return;
-    const W = canvas.width, H = canvas.height;
-    ctx.fillStyle = "#07240f"; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#0d3a1c"; ctx.fillRect(10, 10, W - 20, H - 20);
-    ctx.lineWidth = 12; ctx.strokeStyle = "#4ade80";
-    roundRect(ctx, 8, 8, W - 16, H - 16, 28); ctx.stroke();
-    ctx.lineWidth = 5; ctx.strokeStyle = "#ffd166";
-    roundRect(ctx, 24, 24, W - 48, H - 48, 20); ctx.stroke();
-    ctx.fillStyle = "#4ade80"; ctx.fillRect(44, H - 70, W - 88, 6);
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const mainTxt = mesh.userData.text;
-    let fs = 96;
-    do {
-      ctx.font = "900 " + fs + "px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Color Emoji', sans-serif";
-      fs -= 2;
-    } while (ctx.measureText(mainTxt).width > W - 90 && fs > 28);
-    ctx.shadowColor = "#4ade80"; ctx.shadowBlur = 18;
-    ctx.fillStyle = "#eaffd6";
-    ctx.fillText(mainTxt, W / 2, H / 2 - 20);
-    ctx.shadowBlur = 0;
-    ctx.font = "800 34px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
-    ctx.fillStyle = "#ffd166";
-    ctx.fillText(mesh.userData.subText || "실시간 순위 배당 · 10분 전 마감", W / 2, H - 38);
-    mesh.userData.tex.needsUpdate = true;
-  }
-  function makePredictionsBoothScreen() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 768; canvas.height = 352;
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
-    const mat = new THREE.MeshBasicMaterial({ map: tex });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.6), mat);
-    mesh.name = "pred-booth-screen";
-    mesh.userData.text = "⚽ 승부예측 · EPL · 라리가";
-    mesh.userData.subText = "실시간 순위 배당 · 10분 전 마감";
-    mesh.userData.canvas = canvas; mesh.userData.tex = tex;
-    drawPredictionsBoothScreen(mesh);
-    mesh.position.set(0, 2.4, -0.33);
-    return mesh;
-  }
-  const predBoothScreenBezel = new THREE.Mesh(new THREE.BoxGeometry(3.85, 1.85, 0.16), new THREE.MeshStandardMaterial({ color: 0x0b1f12, roughness: 0.55, metalness: 0.25 }));
-  predBoothScreenBezel.position.set(0, 2.4, -0.42);
-  predBoothScreenBezel.name = "pred-booth-screen-bezel";
-  predictionsBoothGroup.add(predBoothScreenBezel);
-  const predBoothScreen = makePredictionsBoothScreen();
-  predictionsBoothGroup.add(predBoothScreen);
-
-  // (4) 해설 콘솔 데스크 (작은 콜라이더로만 막음)
-  const predConsoleMat = new THREE.MeshStandardMaterial({ color: 0x1f4d2b, roughness: 0.65 });
-  sharedMats.push(predConsoleMat);
-  const predConsole = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.95, 0.62), predConsoleMat);
-  predConsole.position.set(0, 0.66, -0.85); predConsole.castShadow = true;
-  predConsole.name = "pred-booth-console";
-  predictionsBoothGroup.add(predConsole);
-  const predConsoleTop = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.09, 0.72), woodMat);
-  predConsoleTop.position.set(0, 1.18, -0.85);
-  predConsoleTop.name = "pred-booth-console-top";
-  predictionsBoothGroup.add(predConsoleTop);
-  const predConsoleGlowMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
-  const predConsoleGlow = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.14, 0.05), predConsoleGlowMat);
-  predConsoleGlow.position.set(0, 0.86, -0.52);
-  predConsoleGlow.name = "pred-booth-console-glow";
-  predictionsBoothGroup.add(predConsoleGlow);
-
-  // (5) 미니 축구공 장식 3개
-  function makePredSoccerBallDecor(r) {
-    const g = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }));
-    g.add(base);
-    const patchMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      const patch = new THREE.Mesh(new THREE.SphereGeometry(r * 0.3, 8, 6), patchMat);
-      patch.position.set(Math.cos(a) * r * 0.82, (k % 2 === 0 ? 1 : -1) * r * 0.42, Math.sin(a) * r * 0.82);
-      g.add(patch);
-    }
-    return g;
-  }
-  const predBoothBalls = [];
-  [[-1.72, 0.44, 1.18, 0.24], [1.72, 0.44, 1.18, 0.24], [1.25, 1.43, -0.85, 0.18]].forEach(function (p, i) {
-    const b = makePredSoccerBallDecor(p[3]);
-    b.position.set(p[0], p[1], p[2]);
-    b.name = "pred-booth-ball-" + (i + 1);
-    predictionsBoothGroup.add(b);
-    predBoothBalls.push(b);
-  });
-
-  // (6) 팀 색 페넌트 깃발 + 가랜드 전구
-  const predBoothPennants = [];
-  const predPennantCols = [0xef4444, 0x3b82f6, 0xffd166, 0x22c55e, 0xffffff, 0xa855f7];
-  for (let i = 0; i < 9; i++) {
-    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 3), new THREE.MeshBasicMaterial({ color: predPennantCols[i % predPennantCols.length], side: THREE.DoubleSide }));
-    fl.rotation.z = Math.PI; // 뾰족한 끝 아래로
-    fl.rotation.y = Math.PI / 2;
-    fl.position.set(-1.6 + i * 0.4, 2.66 - Math.abs(i - 4) * 0.035, 1.55);
-    fl.name = "pred-booth-pennant";
-    predictionsBoothGroup.add(fl);
-    predBoothPennants.push(fl);
-  }
-  const predBoothBulbs = [];
-  const predBulbCols = [0x4ade80, 0xffd166, 0x22d3ee, 0xef4444];
-  for (let i = 0; i < 7; i++) {
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: predBulbCols[i % predBulbCols.length] }));
-    bulb.position.set(-1.8 + i * 0.6, 2.82, 1.62);
-    bulb.name = "pred-booth-bulb";
-    predictionsBoothGroup.add(bulb);
-    predBoothBulbs.push(bulb);
-  }
-
-  // (7) 상단 3D 간판 스프라이트 `⚽ 승부예측`
-  function drawPredictionsBoothSign(sp) {
-    const canvas = sp.userData.canvas;
-    const ctx = canvas.getContext && canvas.getContext("2d");
-    if (!ctx) return;
-    const W = canvas.width, H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = "rgba(8, 30, 16, 0.93)";
-    roundRect(ctx, 8, 8, W - 16, H - 16, 44); ctx.fill();
-    ctx.lineWidth = 10; ctx.strokeStyle = "#4ade80";
-    roundRect(ctx, 8, 8, W - 16, H - 16, 44); ctx.stroke();
-    ctx.lineWidth = 4; ctx.strokeStyle = "#ffd166";
-    roundRect(ctx, 22, 22, W - 44, H - 44, 34); ctx.stroke();
-    [54, W - 54].forEach(function (cx) {
-      ctx.fillStyle = "#ffd166";
-      ctx.beginPath(); ctx.arc(cx, H / 2, 11, 0, Math.PI * 2); ctx.fill();
-    });
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    let fs = 78;
-    do {
-      ctx.font = "900 " + fs + "px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Color Emoji', sans-serif";
-      fs -= 2;
-    } while (ctx.measureText(sp.userData.text).width > W - 140 && fs > 30);
-    ctx.fillStyle = "#fff8ee";
-    ctx.fillText(sp.userData.text, W / 2, H / 2 + 4);
-    sp.userData.tex.needsUpdate = true;
-  }
-  function makePredictionsBoothSign() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 768; canvas.height = 192;
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
-    const sp = new THREE.Sprite(mat);
-    sp.name = "pred-booth-sign";
-    sp.userData.text = "⚽ 승부예측";
-    sp.userData.canvas = canvas; sp.userData.tex = tex;
-    drawPredictionsBoothSign(sp);
-    sp.scale.set(6.0, 1.5, 1);
-    sp.position.set(0, 4.85, 0);
-    sp.renderOrder = 32;
-    return sp;
-  }
-  const predBoothSign = makePredictionsBoothSign();
-  predictionsBoothGroup.add(predBoothSign);
-
-  // (8) 작은 콜라이더 3개 (콘솔 + 뒤쪽 기둥 2개 — 데크/앞쪽은 자유 통행, 끼임 없음)
-  predictionsBoothGroup.updateMatrixWorld(true);
-  const predBoothColliders = [];
-  const PRED_BOOTH_COL_DEFS = [[0, -0.85, 0.72], [-1.95, -1.45, 0.30], [1.95, -1.45, 0.30]];
-  PRED_BOOTH_COL_DEFS.forEach(function (cd) {
-    const tmp = new THREE.Vector3(cd[0], 0, cd[1]);
-    predictionsBoothGroup.localToWorld(tmp);
-    const col = { x: tmp.x, z: tmp.z, r: cd[2], predictionsBooth: true };
-    predBoothColliders.push(col);
-    colliders.push(col);
-  });
-  predictionsBoothGroup.traverse(function (o) { if (o && o.userData) o.userData.predictionsBoothClick = true; });
-
-  // (9) 밤/정전 포인트 라이트 + 전구 발광 (낮 0.5 → 밤 2.1 → 정전 2.7)
-  const predBoothLight = new THREE.PointLight(0x86efac, 0.6, 13, 1.6);
-  predBoothLight.position.set(predictionsBoothSpot.x, 2.7, predictionsBoothSpot.z);
-  predBoothLight.name = "pred-booth-light";
-  scene.add(predBoothLight);
-  let predBoothNightK = 0;
-  let predBoothNeonK = 0;
-  function updatePredictionsBoothNeon(elapsed) {
-    const t = TIMES[timeIdx] || TIMES[0];
-    const nightK = clamp((t.lamp - 0.18) / 0.82, 0, 1); // 낮 0 · 노을 0.76 · 밤 1
-    const k = Math.max(nightK, blackoutMix); // 정전 중에는 밤이 아니어도 발광 유지
-    const pulse = 0.9 + 0.1 * Math.sin(elapsed * 2.6 + 1.2);
-    predBoothLight.intensity = (0.5 + 1.6 * k + 0.6 * blackoutMix) * pulse;
-    predBoothLight.color.setHex(k > 0.5 ? 0xffd166 : 0x86efac);
-    predGlowMat.opacity = Math.min(0.85, 0.16 + 0.44 * k);
-    for (let i = 0; i < predBoothBulbs.length; i++) {
-      predBoothBulbs[i].scale.setScalar(1 + k * (0.16 + 0.12 * Math.sin(elapsed * 3.2 + i * 0.8)));
-    }
-    predBoothNightK = nightK;
-    predBoothNeonK = k;
-  }
-
-  // (10) 승부예측 부스 열기 — 근접 컨텍스트 버튼 · 3D 부스/간판/전광판 탭 공용
-  function openPredictionsBoothFromWorld() {
-    if (!entered || photoMode) return false;
-    if (window.Predictions && typeof window.Predictions.open === "function") {
-      try { window.Predictions.open(); return true; } catch (err) {}
-    }
-    return false;
-  }
-  const predBoothRaycaster = new THREE.Raycaster();
-  const predBoothNdc = new THREE.Vector2();
-  function tryOpenPredictionsBoothFromPointer(clientX, clientY) {
-    if (!entered || photoMode) return false;
-    const hubOpenP = !!(document.getElementById("games-modal") && !document.getElementById("games-modal").classList.contains("hidden"));
-    if (hubOpenP && gamesTab === "predictions") return false; // 이미 승부예측 탭이 열려 있음
-    const w = window.innerWidth || 1, h = window.innerHeight || 1;
-    predBoothNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
-    camera.updateMatrixWorld(true);
-    scene.updateMatrixWorld(true);
-    predBoothRaycaster.setFromCamera(predBoothNdc, camera);
-    const hits = predBoothRaycaster.intersectObject(predictionsBoothGroup, true);
-    for (let i = 0; i < hits.length; i++) {
-      let cur = hits[i].object, clickable = false;
-      while (cur) { if (cur.userData && cur.userData.predictionsBoothClick) { clickable = true; break; } cur = cur.parent; }
-      if (clickable) return openPredictionsBoothFromWorld();
-    }
-    return false;
-  }
-
-  // =========================================================
-  // 7-D. v8.1: 🎟️ 미니로또 복권방 3D 부스 (모닥불 광장 반대편 · 미니게임 허브 대칭 쪽)
-  //   - 나무 데크 + 골드/마젠타 스트라이프 어닝 키오스크 + 상단 발광 간판 `🎟️ 미니로또 · 20:35`
-  //   - 공중에 둥둥 뜨며 회전하는 컬러 로또 볼 4개 + 가랜드 전구 + 밤/정전 포인트 라이트
+  // 7-C. v8.3: 🍀 럭키 캠프 통합 3D 부스 (모닥불 광장 반대편 · 미니게임 허브 대칭 쪽)
+  //   - 승부예측 · 미니로또 · 동전치기 세 게임이 한눈에 보이는 통합 부스 — 간판/마퀴 `🍀 럭키 캠프`
+  //   - 나무 데크 + 골드/마젠타 스트라이프 어닝 키오스크 + 상단 발광 마퀴/간판
+  //   - 회전하는 컬러 로또 볼 4개 + 골드 양 동전 미니 장식 2개 + 미니 축구공 1개 + 가랜드 전구 + 밤/정전 포인트 라이트
+  //   - 근접 버튼 `[🍀 럭키 캠프]` · 부스/간판/마퀴 직접 탭 → #games-modal 통합 허브 (기본 탭: 동전치기 미참여 시 동전치기, 그 외 승부예측)
   // =========================================================
   const lottoBoothGroup = new THREE.Group();
-  lottoBoothGroup.name = "lotto-booth";
+  lottoBoothGroup.name = "lucky-camp-booth";
   lottoBoothGroup.position.set(lottoBoothSpot.x, 0, lottoBoothSpot.z);
   lottoBoothGroup.rotation.y = Math.atan2(-lottoBoothSpot.x, -lottoBoothSpot.z); // 정면(+z)이 모닥불/중앙을 바라봄
   lottoBoothGroup.userData.lottoBoothClick = true;
@@ -5088,7 +4846,7 @@
     lottoBoothGroup.add(ticket);
   });
 
-  // (4) 상단 발광 간판 `🎟️ 미니로또 · 20:35` (캔버스 텍스처 마퀴 보드 + 스프라이트 간판)
+  // (4) 상단 발광 간판 `🍀 럭키 캠프` (캔버스 텍스처 마퀴 보드 + 스프라이트 간판 + 안내 '승부예측 · 미니로또 · 동전치기')
   function drawLottoBoothMarquee(mesh) {
     const canvas = mesh.userData.canvas;
     const ctx = canvas.getContext && canvas.getContext("2d");
@@ -5101,15 +4859,20 @@
     ctx.lineWidth = 4; ctx.strokeStyle = "#ff5fd2";
     roundRect(ctx, 20, 20, W - 40, H - 40, 18); ctx.stroke();
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    let fs = 86;
+    let fs = 68;
     do {
       ctx.font = "900 " + fs + "px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Color Emoji', sans-serif";
       fs -= 2;
     } while (ctx.measureText(mesh.userData.text).width > W - 80 && fs > 26);
     ctx.shadowColor = "#ff5fd2"; ctx.shadowBlur = 16;
     ctx.fillStyle = "#fff3c4";
-    ctx.fillText(mesh.userData.text, W / 2, H / 2 + 4);
+    ctx.fillText(mesh.userData.text, W / 2, H / 2 - 18);
     ctx.shadowBlur = 0;
+    if (mesh.userData.subText) {
+      ctx.font = "800 26px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+      ctx.fillStyle = "#ffe066";
+      ctx.fillText(mesh.userData.subText, W / 2, H - 26);
+    }
     mesh.userData.tex.needsUpdate = true;
   }
   function makeLottoBoothMarquee() {
@@ -5120,7 +4883,8 @@
     const mat = new THREE.MeshBasicMaterial({ map: tex });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.72, 0.14), mat);
     mesh.name = "lotto-booth-marquee";
-    mesh.userData.text = "🎟️ 미니로또 · 20:35";
+    mesh.userData.text = "🍀 럭키 캠프";
+    mesh.userData.subText = "승부예측 · 미니로또 · 동전치기";
     mesh.userData.canvas = canvas; mesh.userData.tex = tex;
     drawLottoBoothMarquee(mesh);
     mesh.position.set(0, 3.42, -0.4);
@@ -5162,8 +4926,8 @@
     tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
     const sp = new THREE.Sprite(mat);
-    sp.name = "lotto-booth-sign";
-    sp.userData.text = "🎟️ 미니로또 · 20:35";
+    sp.name = "lucky-booth-sign";
+    sp.userData.text = "🍀 럭키 캠프";
     sp.userData.canvas = canvas; sp.userData.tex = tex;
     drawLottoBoothSign(sp);
     sp.scale.set(6.4, 1.6, 1);
@@ -5223,6 +4987,57 @@
   }
   updateLottoBoothBalls(0);
 
+  // (5-B) v8.3: 🍀 럭키 캠프 소형 상징 소품 — 골드 양 동전 2개 + 미니 축구공 1개
+  function makeLuckyCoinDecor(r) {
+    const g = new THREE.Group();
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.35, metalness: 0.5, emissive: 0x7a5a00, emissiveIntensity: 0.35 });
+    sharedMats.push(goldMat);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 0.26, 20), goldMat);
+    disc.rotation.x = Math.PI / 2; disc.castShadow = true;
+    g.add(disc);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.86, r * 0.1, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+    g.add(rim);
+    // 양 얼굴 (양털 + 얼굴)
+    const wool = new THREE.Mesh(new THREE.SphereGeometry(r * 0.46, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.8 }));
+    wool.position.z = r * 0.2; wool.scale.set(1, 0.82, 0.55);
+    g.add(wool);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(r * 0.28, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf4d9bd, roughness: 0.7 }));
+    face.position.z = r * 0.36; face.scale.set(1, 0.9, 0.5);
+    g.add(face);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x3b2a20 });
+    [-1, 1].forEach(function (sx) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(r * 0.06, 6, 5), eyeMat);
+      eye.position.set(sx * r * 0.11, r * 0.05, r * 0.52);
+      g.add(eye);
+    });
+    return g;
+  }
+  const luckyBoothCoins = [];
+  [[-1.15, 1.42, -0.62, 0.19], [1.1, 1.42, -0.62, 0.16]].forEach(function (p, i) {
+    const c = makeLuckyCoinDecor(p[3]);
+    c.position.set(p[0], p[1], p[2]);
+    c.name = "lucky-booth-coin-" + (i + 1);
+    lottoBoothGroup.add(c);
+    luckyBoothCoins.push(c);
+  });
+  function makeLuckyFootballDecor(r) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }));
+    g.add(base);
+    const patchMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(r * 0.3, 8, 6), patchMat);
+      patch.position.set(Math.cos(a) * r * 0.82, (k % 2 === 0 ? 1 : -1) * r * 0.42, Math.sin(a) * r * 0.82);
+      g.add(patch);
+    }
+    return g;
+  }
+  const luckyBoothFootball = makeLuckyFootballDecor(0.17);
+  luckyBoothFootball.position.set(0, 1.92, -0.62);
+  luckyBoothFootball.name = "lucky-booth-football";
+  lottoBoothGroup.add(luckyBoothFootball);
+
   // (6) 가랜드 전구
   const lottoBoothBulbs = [];
   const lottoBulbCols = [0xffd166, 0xff5fd2, 0x4de3ff, 0xa3ff5a];
@@ -5256,6 +5071,11 @@
   let lottoBoothNeonK = 0;
   function updateLottoBoothNeon(elapsed) {
     updateLottoBoothBalls(elapsed);
+    for (let i = 0; i < luckyBoothCoins.length; i++) {
+      luckyBoothCoins[i].rotation.y = Math.sin(elapsed * 0.9 + i * 1.6) * 0.35;
+      luckyBoothCoins[i].position.y = 1.42 + Math.sin(elapsed * 1.6 + i * 1.3) * 0.05;
+    }
+    if (luckyBoothFootball) { luckyBoothFootball.rotation.y = elapsed * 0.6; luckyBoothFootball.position.y = 1.92 + Math.sin(elapsed * 1.8 + 0.7) * 0.05; }
     const t = TIMES[timeIdx] || TIMES[0];
     const nightK = clamp((t.lamp - 0.18) / 0.82, 0, 1);
     const k = Math.max(nightK, blackoutMix);
@@ -5270,30 +5090,43 @@
     lottoBoothNeonK = k;
   }
 
-  // (9) 미니로또 부스 열기 — 근접 컨텍스트 버튼 · 3D 부스/간판/마퀴 탭 공용
-  function openLottoBoothFromWorld() {
+  // (9) 🍀 럭키 캠프 통합 부스 열기 — 근접 컨텍스트 버튼 · 3D 부스/간판/마퀴 탭 공용
+  //   - #games-modal 통합 허브(⚽ 승부예측 | 🎟️ 미니로또 | 🪙 동전치기)를 연다
+  //   - 기본 탭: 오늘 동전치기 무료 도전을 아직 안 했으면 동전치기(hasNotify), 그 외에는 승부예측
+  function luckyCampDefaultTab() {
+    try {
+      if (window.CoinFlick && typeof window.CoinFlick.hasNotify === "function" && window.CoinFlick.hasNotify()) return "coinflick";
+    } catch (e) {}
+    return "predictions";
+  }
+  function openLuckyCampBoothFromWorld() {
     if (!entered || photoMode) return false;
-    if (window.Lotto && typeof window.Lotto.open === "function") {
-      try { window.Lotto.open(); return true; } catch (err) {}
-    }
+    const tab = luckyCampDefaultTab();
+    try {
+      if (tab === "coinflick" && window.CoinFlick && typeof window.CoinFlick.open === "function") { window.CoinFlick.open(); return true; }
+      if (window.Predictions && typeof window.Predictions.open === "function") { window.Predictions.open(); return true; }
+      if (window.CoinFlick && typeof window.CoinFlick.open === "function") { window.CoinFlick.open(); return true; }
+      openGamesTab(tab);
+      return true;
+    } catch (err) {}
     return false;
   }
-  const lottoBoothRaycaster = new THREE.Raycaster();
-  const lottoBoothNdc = new THREE.Vector2();
-  function tryOpenLottoBoothFromPointer(clientX, clientY) {
+  const luckyBoothRaycaster = new THREE.Raycaster();
+  const luckyBoothNdc = new THREE.Vector2();
+  function tryOpenLuckyCampBoothFromPointer(clientX, clientY) {
     if (!entered || photoMode) return false;
-    const hubOpenL = !!(document.getElementById("games-modal") && !document.getElementById("games-modal").classList.contains("hidden"));
-    if (hubOpenL && gamesTab === "lotto") return false; // 이미 미니로또 탭이 열려 있음
+    const hubOpen = !!(document.getElementById("games-modal") && !document.getElementById("games-modal").classList.contains("hidden"));
+    if (hubOpen) return false; // 이미 통합 허브가 열려 있음
     const w = window.innerWidth || 1, h = window.innerHeight || 1;
-    lottoBoothNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
+    luckyBoothNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
     camera.updateMatrixWorld(true);
     scene.updateMatrixWorld(true);
-    lottoBoothRaycaster.setFromCamera(lottoBoothNdc, camera);
-    const hits = lottoBoothRaycaster.intersectObject(lottoBoothGroup, true);
+    luckyBoothRaycaster.setFromCamera(luckyBoothNdc, camera);
+    const hits = luckyBoothRaycaster.intersectObject(lottoBoothGroup, true);
     for (let i = 0; i < hits.length; i++) {
       let cur = hits[i].object, clickable = false;
       while (cur) { if (cur.userData && cur.userData.lottoBoothClick) { clickable = true; break; } cur = cur.parent; }
-      if (clickable) return openLottoBoothFromWorld();
+      if (clickable) return openLuckyCampBoothFromWorld();
     }
     return false;
   }
@@ -5950,10 +5783,9 @@
     const wasTap = !!tap && tap.id === e.pointerId && !tap.moved && pointers.size === 1;
     dropPtr(e);
     if (wasTap) {
-      // v8.1: 미니게임 허브 · 승부예측 부스 · 미니로또 부스 순으로 탭 대상 판정 (짧은 탭만 · 드래그/핀치 제외)
+      // v8.3: 미니게임 허브 · 🍀 럭키 캠프 통합 부스 순으로 탭 대상 판정 (짧은 탭만 · 드래그/핀치 제외)
       if (tryOpenArcadeHubFromPointer(e.clientX, e.clientY)) return;
-      if (tryOpenPredictionsBoothFromPointer(e.clientX, e.clientY)) return;
-      tryOpenLottoBoothFromPointer(e.clientX, e.clientY);
+      tryOpenLuckyCampBoothFromPointer(e.clientX, e.clientY);
     }
   });
   renderer.domElement.addEventListener("pointercancel", function (e) {
@@ -7543,8 +7375,7 @@
     fireLight.intensity = ((2.3 + Math.sin(elapsed * 9) * 0.32) * (1 + fireBoost * 0.55) * TIMES[timeIdx].lamp + 0.4 + (sitting ? 0.6 : 0) + blackoutMix * 3.2) * (superFireK > 1 ? 1.6 : 1);
     // v7.1: 🕹️ 미니게임 허브 네온 발광 (낮 은은함 → 밤·정전 강조 → 정전 종료 시 자연 복구)
     updateArcadeHubNeon(elapsed);
-    // v8.1: ⚽ 승부예측 전광판 부스 · 🎟️ 미니로또 복권방 부스 발광/로또 볼 회전
-    updatePredictionsBoothNeon(elapsed);
+    // v8.3: 🍀 럭키 캠프 통합 부스 발광/로또 볼·골드 양 동전 회전
     updateLottoBoothNeon(elapsed);
 
     // 불멍 중 모닥불 불똥 파티클
@@ -7761,14 +7592,10 @@
         // v7.1: 🕹️ 미니게임 허브 3D 부스 근접 컨텍스트 버튼
         ctxText = "🕹️ 미니게임 허브";
         ctxAct = function () { openArcadeHubFromWorld(); };
-      } else if (Math.hypot(npx - predictionsBoothSpot.x, npz - predictionsBoothSpot.z) < PREDICTIONS_BOOTH_INTERACT_RADIUS) {
-        // v8.1: ⚽ 승부예측 전광판 3D 부스 근접 컨텍스트 버튼
-        ctxText = "⚽ 승부예측";
-        ctxAct = function () { openPredictionsBoothFromWorld(); };
       } else if (Math.hypot(npx - lottoBoothSpot.x, npz - lottoBoothSpot.z) < LOTTO_BOOTH_INTERACT_RADIUS) {
-        // v8.1: 🎟️ 미니로또 복권방 3D 부스 근접 컨텍스트 버튼
-        ctxText = "🎟️ 미니로또";
-        ctxAct = function () { openLottoBoothFromWorld(); };
+        // v8.3: 🍀 럭키 캠프 통합 3D 부스 근접 컨텍스트 버튼 → #games-modal (승부예측 · 미니로또 · 동전치기)
+        ctxText = "🍀 럭키 캠프";
+        ctxAct = function () { openLuckyCampBoothFromWorld(); };
       }
       if (ctxAct) {
         if (contextBtn.textContent !== ctxText) contextBtn.textContent = ctxText;
@@ -8228,6 +8055,10 @@
         ca.daily.missionDone = ca.daily.missionDone || ra.daily.missionDone;
       }
     }
+    // v8.3: 🪙 오늘의 동전치기 기록 복원·병합 (최신 라운드 + 지난 라운드 보관 + settledRounds 합집합)
+    if (v4.coinFlick && typeof v4.coinFlick === "object") {
+      progress.coinFlick = mergeCoinFlickRecords(progress.coinFlick, v4.coinFlick);
+    }
     // v8.2: 오늘의 미션(같은 날짜면 진행도 합집합·수령 OR) · 지원금(최신 날짜) · 정산 알림 키(합집합)
     if (v4.dailyMission && typeof v4.dailyMission === "object" && typeof v4.dailyMission.date === "string") {
       const cur = ensureDailyMission();
@@ -8312,6 +8143,28 @@
   //   - 종합 1위: 3개 게임 순위 포인트(1위 3 · 2위 2 · 3위 1) 합산 → 칭호 [👑 미니게임 왕]
   // =========================================================
   window.__REMOTE_ARCADE__ = window.__REMOTE_ARCADE__ || {};
+  // v8.3: 🪙 동전치기 실시간 broadcast 기록 스태시 + 원격 적용
+  window.__REMOTE_COINFILICK__ = window.__REMOTE_COINFILICK__ || {};
+  function applyRemoteCoinFlick(p) {
+    if (!p || typeof p !== "object") return false;
+    const pid = p.id || p.pid;
+    if (!pid) return false;
+    const cfIn = p.coinFlick;
+    if (!cfIn || typeof cfIn !== "object") return false;
+    if (pid === window.__CAMP_PID__) return false;
+    const nm = String(p.name || "").slice(0, 10) || "친구";
+    const myNorm = normNickKey(profile.name || "");
+    if (myNorm && normNickKey(nm) === myNorm) {
+      progress.coinFlick = mergeCoinFlickRecords(progress.coinFlick, cfIn);
+      saveAll();
+      if (window.CoinFlick && typeof window.CoinFlick.onRemoteUpdate === "function") { try { window.CoinFlick.onRemoteUpdate(); } catch (e) {} }
+      return false;
+    }
+    const prev = window.__REMOTE_COINFILICK__[pid] || { name: nm, coinFlick: normalizeCoinFlickRecords(null) };
+    window.__REMOTE_COINFILICK__[pid] = { name: nm, coinFlick: mergeCoinFlickRecords(prev.coinFlick, cfIn), ts: Date.now() };
+    if (window.CoinFlick && typeof window.CoinFlick.onRemoteUpdate === "function") { try { window.CoinFlick.onRemoteUpdate(); } catch (e) {} }
+    return true;
+  }
 
   // KST(Asia/Seoul, UTC+9) 자정 00:00 기준 날짜 키 — 일일 3판 미션 초기화
   function getKstDateKey(ms) {
@@ -8703,12 +8556,16 @@
     try {
       const pNotify = !!(window.Predictions && typeof window.Predictions.hasNotify === "function" && window.Predictions.hasNotify());
       const lNotify = !!(window.Lotto && typeof window.Lotto.hasNotify === "function" && window.Lotto.hasNotify());
+      // v8.3: 🪙 동전치기 — 오늘 최초 1회 무료 도전을 아직 하지 않았을 때만 빨간 점
+      const cNotify = !!(window.CoinFlick && typeof window.CoinFlick.hasNotify === "function" && window.CoinFlick.hasNotify());
       const gb = document.getElementById("open-games-btn");
-      if (gb) gb.classList.toggle("has-upgrade-dot", pNotify || lNotify);
+      if (gb) gb.classList.toggle("has-upgrade-dot", pNotify || lNotify || cNotify);
       const pt = document.getElementById("games-tab-predictions");
       if (pt) pt.classList.toggle("has-upgrade-dot", pNotify);
       const lt = document.getElementById("games-tab-lotto");
       if (lt) lt.classList.toggle("has-upgrade-dot", lNotify);
+      const ct = document.getElementById("games-tab-coinflick");
+      if (ct) ct.classList.toggle("has-upgrade-dot", cNotify);
     } catch (e) {}
   }
 
@@ -8718,16 +8575,22 @@
   // =========================================================
   let gamesTab = "predictions";
   function setGamesTab(tab) {
-    gamesTab = (tab === "lotto") ? "lotto" : "predictions";
+    gamesTab = (tab === "lotto") ? "lotto" : (tab === "coinflick") ? "coinflick" : "predictions";
     const pTab = document.getElementById("games-tab-predictions");
     const lTab = document.getElementById("games-tab-lotto");
+    const cTab = document.getElementById("games-tab-coinflick");
     const pPane = document.getElementById("predictions-modal");
     const lPane = document.getElementById("lotto-modal");
+    const cPane = document.getElementById("coinflick-modal");
     if (pTab) { pTab.classList.toggle("active", gamesTab === "predictions"); pTab.setAttribute("aria-selected", gamesTab === "predictions" ? "true" : "false"); }
     if (lTab) { lTab.classList.toggle("active", gamesTab === "lotto"); lTab.setAttribute("aria-selected", gamesTab === "lotto" ? "true" : "false"); }
+    if (cTab) { cTab.classList.toggle("active", gamesTab === "coinflick"); cTab.setAttribute("aria-selected", gamesTab === "coinflick" ? "true" : "false"); }
     if (pPane) pPane.classList.toggle("hidden", gamesTab !== "predictions");
     if (lPane) lPane.classList.toggle("hidden", gamesTab !== "lotto");
+    if (cPane) cPane.classList.toggle("hidden", gamesTab !== "coinflick");
+    if (window.CoinFlick && typeof window.CoinFlick.onGamesTabChange === "function") { try { window.CoinFlick.onGamesTabChange(gamesTab); } catch (e) {} }
     updateSupportFundUI();
+    updateV8NotifyDots();
     return gamesTab;
   }
   function openGamesTab(tab) {
@@ -8737,9 +8600,13 @@
   }
   function getGamesTab() { return gamesTab; }
 
-  // ---- 🎯 오늘의 미션 (KST Asia/Seoul 자정 초기화 · 3종 완료 → +30코인 자동 지급 · 중복 지급 방지) ----
-  const DAILY_MISSION_REWARD = 30;
+  // ---- 🎯 오늘의 미션 (KST Asia/Seoul 자정 초기화 · 3종 완료 → +500코인 · +300 XP · 🟡 황금 떡밥 1개 자동 지급 · 중복 지급 방지) ----
+  const DAILY_MISSION_REWARD = 500;
+  const DAILY_MISSION_XP = 300;
+  const DAILY_MISSION_GOLDEN_BAIT = 1;
+  const DAILY_MISSION_REWARD_SHORT = "+500코인·+300XP·🟡1";
   const DAILY_MISSION_FISH_GOAL = 3;
+  function dailyMissionRewardText() { return "🪙 +" + DAILY_MISSION_REWARD + "코인 · ⭐ +" + DAILY_MISSION_XP + " XP · 🟡 황금 떡밥 " + DAILY_MISSION_GOLDEN_BAIT + "개"; }
   function todayKstKey() { return getKstDateKey(); }
   function ensureDailyMission() {
     const today = todayKstKey();
@@ -8760,7 +8627,8 @@
     return {
       date: dm.date, fish: dm.fish, arcade: dm.arcade, predict: dm.predict,
       done: done, total: 3, complete: done >= 3, claimed: !!dm.claimed,
-      reward: DAILY_MISSION_REWARD
+      reward: DAILY_MISSION_REWARD, rewardXp: DAILY_MISSION_XP, rewardGoldenBait: DAILY_MISSION_GOLDEN_BAIT,
+      rewardText: dailyMissionRewardText()
     };
   }
   function grantDailyMissionIfReady() {
@@ -8768,10 +8636,13 @@
     if (!st.complete || st.claimed) return false;
     progress.dailyMission.claimed = true;
     progress.coins += DAILY_MISSION_REWARD;
+    grantXP(DAILY_MISSION_XP);
+    if (!progress.bait || typeof progress.bait !== "object") progress.bait = { worm: 0, shrimp: 0, golden: 0 };
+    progress.bait.golden = Math.max(0, Math.floor(Number(progress.bait.golden) || 0)) + DAILY_MISSION_GOLDEN_BAIT;
     saveAll();
     updateHUD();
     try { sfx("fanfare"); } catch (e) {}
-    showToast("🎯 오늘의 미션 완료! 보너스 🪙 +" + DAILY_MISSION_REWARD + "코인! 🎉");
+    showToast("🎯 오늘의 미션 완료! 보너스 🪙 +" + DAILY_MISSION_REWARD + "코인 · ⭐ +" + DAILY_MISSION_XP + " XP · 🟡 황금 떡밥 " + DAILY_MISSION_GOLDEN_BAIT + "개! 🎉");
     if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
     return true;
   }
@@ -8780,7 +8651,7 @@
     const add = Math.max(1, Math.floor(Number(n) || 1));
     if (kind === "fish") dm.fish = Math.min(DAILY_MISSION_FISH_GOAL, dm.fish + add);
     else if (kind === "arcade") dm.arcade = Math.min(1, dm.arcade + 1);
-    else if (kind === "predict") dm.predict = Math.min(1, dm.predict + 1);
+    else if (kind === "predict" || kind === "lotto" || kind === "coinflick") dm.predict = Math.min(1, dm.predict + 1);
     else return dailyMissionState();
     saveAll();
     grantDailyMissionIfReady();
@@ -8791,7 +8662,7 @@
     return [
       { id: "fish", icon: "🎣", label: "낚시 3회", cur: st.fish, goal: DAILY_MISSION_FISH_GOAL, done: st.fish >= DAILY_MISSION_FISH_GOAL },
       { id: "arcade", icon: "🕹️", label: "미니게임 허브 1판", cur: st.arcade, goal: 1, done: st.arcade >= 1 },
-      { id: "predict", icon: "🍀", label: "승부예측 또는 로또 1회", cur: st.predict, goal: 1, done: st.predict >= 1 }
+      { id: "predict", icon: "🍀", label: "예측·로또·동전치기 1회", cur: st.predict, goal: 1, done: st.predict >= 1 }
     ];
   }
   function renderDailyMissionUI() {
@@ -8799,12 +8670,16 @@
     const prog = document.getElementById("daily-mission-progress");
     if (prog) prog.textContent = st.claimed ? "완료 ✓" : st.done + "/" + st.total;
     const rew = document.getElementById("daily-mission-reward");
-    if (rew) rew.textContent = st.claimed ? "+30코인 수령됨" : "+" + DAILY_MISSION_REWARD + "코인";
+    if (rew) {
+      rew.textContent = st.claimed ? "수령됨 ✓" : DAILY_MISSION_REWARD_SHORT;
+      rew.setAttribute("title", "완료 보상: " + dailyMissionRewardText());
+    }
     const panel = document.getElementById("daily-mission-panel");
     if (panel) {
       panel.classList.toggle("done", st.claimed);
       panel.classList.toggle("ready", st.complete && !st.claimed);
       panel.setAttribute("data-progress", String(st.done));
+      panel.setAttribute("title", "오늘의 미션 완료 보상: " + dailyMissionRewardText());
     }
     const list = document.getElementById("daily-mission-list");
     if (list) {
@@ -8826,8 +8701,8 @@
     const status = document.getElementById("daily-mission-status");
     if (status) {
       status.textContent = st.claimed
-        ? "🎉 오늘의 미션 완료 · +" + DAILY_MISSION_REWARD + "코인 수령됨"
-        : (st.complete ? "🎉 모든 미션 완료! +" + DAILY_MISSION_REWARD + "코인을 받았어요" : "진행도 " + st.done + "/" + st.total + " · 모두 완료하면 +" + DAILY_MISSION_REWARD + "코인!");
+        ? "🎉 오늘의 미션 완료 · " + dailyMissionRewardText() + " 수령됨"
+        : (st.complete ? "🎉 모든 미션 완료! " + dailyMissionRewardText() + "를 받았어요" : "진행도 " + st.done + "/" + st.total + " · 모두 완료하면 " + dailyMissionRewardText() + "!");
     }
   }
   function updateDailyMissionUI() { renderDailyMissionUI(); }
@@ -9012,6 +8887,18 @@
     };
     if (window.Predictions && typeof window.Predictions.init === "function") { try { window.Predictions.init(host); } catch (e) {} }
     if (window.Lotto && typeof window.Lotto.init === "function") { try { window.Lotto.init(host); } catch (e) {} }
+    // v8.3: 🪙 오늘의 동전치기 초기화 (2D Canvas · 하루 5회 누진 · 20:35 KST 라운드 · profile.__v4.coinFlick 동기화)
+    if (window.CoinFlick && typeof window.CoinFlick.init === "function") {
+      try {
+        window.CoinFlick.init(Object.assign({}, host, {
+          getCoinFlick: function () { return progress.coinFlick; },
+          saveCoinFlick: function () { saveAll(); updateHUD(); },
+          palettes: { WOOL_COLORS: WOOL_COLORS, FACE_TONES: FACE_TONES, ACCENTS: ACCENTS },
+          getLook: function () { return profile; },
+          sendCoinFlick: function () { if (typeof window.__CAMP_SEND_COINFILICK__ === "function") { try { window.__CAMP_SEND_COINFILICK__(); } catch (e) {} } }
+        }));
+      } catch (e) {}
+    }
   }
 
   // =========================================================
@@ -9051,7 +8938,9 @@
         xp2x: isXp2xActive(),
         variantDex: JSON.parse(JSON.stringify(progress.variantDex || {})),
         // v7.0: 미니게임 허브 기록 (profileExtras __v4.arcade · broadcast arcade)
-        arcade: normalizeArcadeRecords(progress.arcade)
+        arcade: normalizeArcadeRecords(progress.arcade),
+        // v8.3: 🪙 오늘의 동전치기 기록 (profile.__v4.coinFlick · broadcast coinflick)
+        coinFlick: normalizeCoinFlickRecords(progress.coinFlick)
       };
     },
     scene: scene,
@@ -9071,7 +8960,13 @@
         o.col.r = 0; o.col.x = 9999; o.col.z = 9999;
       });
     },
-    setRemoteRankings: function (rows) { window.__REMOTE_RANKINGS__ = rows; refreshArcadeViews(); try { checkTitles(true); } catch (e) {} },
+    setRemoteRankings: function (rows) {
+      window.__REMOTE_RANKINGS__ = rows;
+      window.__CAMP_RANKINGS_READY__ = true; // v8.3: 동전치기 지난 라운드 정산은 친구 목록 도착 후에
+      refreshArcadeViews();
+      if (window.CoinFlick && typeof window.CoinFlick.onRemoteUpdate === "function") { try { window.CoinFlick.onRemoteUpdate(); } catch (e) {} }
+      try { checkTitles(true); } catch (e) {}
+    },
     pushRemoteChat: function (id, name, text, kind) {
       pushLastChat("p:" + id, name, text, false);
       const k = (kind === "boast") ? "boast" : "friend";
@@ -9123,6 +9018,8 @@
     renderBuffTag: renderBuffTag,
     // ---- v7.0 realtime hooks: 미니게임 허브 기록 broadcast(arcade) · 게시판 note broadcast ----
     applyRemoteArcade: applyRemoteArcade,
+    // ---- v8.3 realtime hook: 🪙 동전치기 기록 broadcast(coinflick) ----
+    applyRemoteCoinFlick: applyRemoteCoinFlick,
     pushRemoteNote: pushRemoteNote,
     pushRemoteSystem: function (text) {
       const t = String(text || "").trim().slice(0, 80);
@@ -9304,6 +9201,10 @@
       hasNotice: hasNotice,
       markNotice: markNotice
     },
+    // ---- v8.3 hooks: 🪙 오늘의 동전치기 ----
+    applyRemoteCoinFlick: applyRemoteCoinFlick,
+    coinFlickRemote: function () { return JSON.parse(JSON.stringify(window.__REMOTE_COINFILICK__ || {})); },
+    coinFlickState: function () { return normalizeCoinFlickRecords(progress.coinFlick); },
     refreshDailyUI: refreshDailyUI,
     openShop: function () { renderShop(); openModal("shop-modal"); },
     openFish: function () { updateFishUI(); resetFishState(); openModal("fish-modal"); },
@@ -9352,30 +9253,8 @@
       openFromWorld: openArcadeHubFromWorld,
       clickAt: tryOpenArcadeHubFromPointer
     },
-    // ---- v8.1 hooks: ⚽ 승부예측 전광판 · 🎟️ 미니로또 복권방 3D 부스 ----
-    predictionsBooth: {
-      spot: function () { return { x: predictionsBoothSpot.x, z: predictionsBoothSpot.z, radius: PREDICTIONS_BOOTH_INTERACT_RADIUS, deckHalfW: PREDICTIONS_BOOTH_DECK_HALF_W, deckHalfD: PREDICTIONS_BOOTH_DECK_HALF_D }; },
-      state: function () {
-        return {
-          nightK: predBoothNightK, neonK: predBoothNeonK,
-          lightIntensity: predBoothLight.intensity, lightColorHex: predBoothLight.color.getHex(),
-          glowOpacity: predGlowMat.opacity,
-          screenText: predBoothScreen.userData.text,
-          screenDrawTexts: (predBoothScreen.userData.canvas && predBoothScreen.userData.canvas._texts) ? predBoothScreen.userData.canvas._texts.map(function (t) { return t.t; }) : [],
-          signText: predBoothSign.userData.text, signVisible: predBoothSign.visible,
-          pennantCount: predBoothPennants.length, bulbCount: predBoothBulbs.length, ballCount: predBoothBalls.length,
-          colliders: predBoothColliders.map(function (c) { return { x: c.x, z: c.z, r: c.r }; })
-        };
-      },
-      group: function () { return predictionsBoothGroup; },
-      screen: function () { return predBoothScreen; },
-      sign: function () { return predBoothSign; },
-      light: function () { return predBoothLight; },
-      glow: function () { return predGlow; },
-      openFromWorld: openPredictionsBoothFromWorld,
-      clickAt: tryOpenPredictionsBoothFromPointer
-    },
-    lottoBooth: {
+    // ---- v8.3 hooks: 🍀 럭키 캠프 통합 3D 부스 (승부예측 · 미니로또 · 동전치기) ----
+    luckyCampBooth: {
       spot: function () { return { x: lottoBoothSpot.x, z: lottoBoothSpot.z, radius: LOTTO_BOOTH_INTERACT_RADIUS, deckHalfW: LOTTO_BOOTH_DECK_HALF_W, deckHalfD: LOTTO_BOOTH_DECK_HALF_D }; },
       state: function () {
         return {
@@ -9383,9 +9262,11 @@
           lightIntensity: lottoBoothLight.intensity, lightColorHex: lottoBoothLight.color.getHex(),
           glowOpacity: lottoGlowMat.opacity,
           marqueeText: lottoBoothMarquee.userData.text,
+          marqueeSubText: lottoBoothMarquee.userData.subText || "",
           marqueeDrawTexts: (lottoBoothMarquee.userData.canvas && lottoBoothMarquee.userData.canvas._texts) ? lottoBoothMarquee.userData.canvas._texts.map(function (t) { return t.t; }) : [],
           signText: lottoBoothSign.userData.text, signVisible: lottoBoothSign.visible,
           bulbCount: lottoBoothBulbs.length, ballCount: lottoBoothBalls.length,
+          coinCount: luckyBoothCoins.length, footballCount: luckyBoothFootball ? 1 : 0,
           ballNumbers: lottoBoothBalls.map(function (b) { return b.userData.number; }),
           ballColors: lottoBoothBalls.map(function (b) { return b.userData.colorHex; }),
           ballPositions: lottoBoothBalls.map(function (b) { return { x: b.position.x, y: b.position.y, z: b.position.z, ry: b.rotation.y }; }),
@@ -9398,8 +9279,16 @@
       light: function () { return lottoBoothLight; },
       glow: function () { return lottoGlow; },
       balls: function () { return lottoBoothBalls; },
-      openFromWorld: openLottoBoothFromWorld,
-      clickAt: tryOpenLottoBoothFromPointer
+      coins: function () { return luckyBoothCoins; },
+      football: function () { return luckyBoothFootball; },
+      defaultTab: luckyCampDefaultTab,
+      openFromWorld: openLuckyCampBoothFromWorld,
+      clickAt: tryOpenLuckyCampBoothFromPointer
+    },
+    luckyCamp: {
+      defaultTab: luckyCampDefaultTab,
+      openFromWorld: openLuckyCampBoothFromWorld,
+      clickAt: tryOpenLuckyCampBoothFromPointer
     }
   };
 

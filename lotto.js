@@ -1,15 +1,16 @@
 /* =========================================================
- * 우리만의 3D 캠핑장 아지트 v8.2 · 🎟️ 미니로또 (lotto.js)
+ * 우리만의 3D 캠핑장 아지트 v8.3 · 🎟️ 미니로또 (lotto.js)
  *   - 1~15 중 중복 없는 숫자 4개 선택 (🎲 자동 · 번호판 수동) · 매일 20:35 KST 추첨 (당첨 4개 + 보너스 1개)
  *   - 회차(KST): 20:30:00 이전 구매 → 오늘 회차 / 20:30:00 이후 구매 → 자동으로 다음날 회차
  *   - 티켓 20코인/장 · 회차당 1인 최대 10장 · 🎲 자동 5장(100코인) · 🎰 가챠 10연차(180코인 · 10% 할인, 남은 한도 10장일 때 활성)
- *   - 1등 4개(누적 잭팟: 기본 300 + 이전 회차 1등 없을 때마다 +60 이월 · 여러 명이면 Math.max(300, floor(잭팟/당첨자수))) + 칭호 [💸 인생역전]
- *     2등 3개+보너스 120 · 3등 3개 50 · 4등 2개 20(본전) · 정산 멱등(claimed)
+ *   - 1등 4개(누적 잭팟: 기본 1,500 + 이전 회차 1등 없을 때마다 +300 이월 · 여러 명이면 Math.max(1500, floor(잭팟/당첨자수))) + 칭호 [💸 인생역전]
+ *     2등 3개+보너스 500 · 3등 3개 150 · 4등 2개 30(소소한 이득) · 정산 멱등(claimed)
+ *   - v8.3: 미니로또 등위별 보상 상향 — 오늘의 미션(500코인) · 동전치기 1위(500코인)에 맞춘 합리적 밸런스 (티켓 가격·자동 5장 100코인·가챠 10연차 180코인 유지)
  *   - 20:35 이후 첫 접속/모달 오픈 시 DB(camp_lotto_draws)에 없으면 1회만 공정 랜덤 추첨 → round_date PK 충돌 무시 insert/재조회로 모두 동일 번호
  *   - 20:35 이전에는 친구별 구매 장수만 공개 (선택 번호 비공개) · 20:35 이후 공개
  *   - 당첨 번호 공 굴러나오기 애니메이션 · 가챠 뽑기 팝 연출 (음소거 존중 Web Audio) · 당첨 시 폭죽 + 채팅 축하 로그(채팅 전용 — 게시판에는 사용자 글만) · 정산 결과 자동 알림 팝업(중복 방지 키)
  *   - Supabase 신규 테이블 미적용(404/42P01) 시 '로컬 모드' 폴백 (v8.2: 개발용 문구 정리)
- *   - v8.2: 🍀 예측 · 로또 통합 허브(내부 탭 전환)로 열림 · 일일 미션 '승부예측 또는 로또 1회' 연동
+ *   - v8.2: 🍀 예측 · 로또 통합 허브(내부 탭 전환)로 열림 · 일일 미션 '예측·로또·동전치기 1회' 연동
  * ========================================================= */
 (function () {
   "use strict";
@@ -23,9 +24,9 @@
   var GACHA10_COUNT = 10, GACHA10_PRICE = 180;       // 20×10 = 200 → 10% 할인 180
   var DEADLINE_MS = (20 * 60 + 30) * 60 * 1000;      // 20:30:00.000 KST
   var DRAW_MS = (20 * 60 + 35) * 60 * 1000;          // 20:35:00.000 KST
-  var JACKPOT_BASE = 300;
-  var JACKPOT_STEP = 60;
-  var PRIZE = { 1: 0, 2: 120, 3: 50, 4: 20 };
+  var JACKPOT_BASE = 1500;   // v8.3: 300 → 1,500
+  var JACKPOT_STEP = 300;    // v8.3: 60 → 300 (1등 없을 때마다 +300 이월)
+  var PRIZE = { 1: 0, 2: 500, 3: 150, 4: 30 }; // v8.3: 2등 500 · 3등 150 · 4등 30 (소소한 이득)
   var GACHA_STEP_MS = 140;
   var DRAW_STEP_MS = 450;
 
@@ -616,9 +617,9 @@
         noticeItems.push({ game: "lotto", icon: "🥉", title: "미니로또 3등! · " + t.round_date + " 회차", detail: t.numbers.join(" ") + " · 3개 일치 → +" + fmtNum(c.prize) + "코인", win: true });
       } else if (c.rank === 4) {
         var msg4 = "🎟️ [미니로또 4등!] " + t.name + " · 2개 일치 → +" + fmtNum(c.prize) + "코인 (" + t.round_date + " 회차)";
-        toast("4등! 2개 일치 → +" + fmtNum(c.prize) + "코인 (본전)");
+        toast("4등! 2개 일치 → +" + fmtNum(c.prize) + "코인 (소소한 이득)");
         if (host && host.postBoast) { try { host.postBoast(msg4, t.name); } catch (e) {} }
-        noticeItems.push({ game: "lotto", icon: "🎟️", title: "미니로또 4등 · " + t.round_date + " 회차", detail: t.numbers.join(" ") + " · 2개 일치 → +" + fmtNum(c.prize) + "코인 (본전)", win: true });
+        noticeItems.push({ game: "lotto", icon: "🎟️", title: "미니로또 4등 · " + t.round_date + " 회차", detail: t.numbers.join(" ") + " · 2개 일치 → +" + fmtNum(c.prize) + "코인 (소소한 이득)", win: true });
       } else {
         noticeItems.push({ game: "lotto", icon: "😢", title: "미니로또 결과 · " + t.round_date + " 회차", detail: t.numbers.join(" ") + " · 꽝… (" + matched + "개 일치)", win: false });
       }
@@ -913,7 +914,7 @@
         if (rank === 1) { stateTxt = "🥇 1등! +" + fmtNum(t.prize || prizeFor(1, d, t.round_date)) + "코인"; cls += " win1"; }
         else if (rank === 2) { stateTxt = "🥈 2등! +" + fmtNum(t.prize || PRIZE[2]) + "코인"; cls += " win"; }
         else if (rank === 3) { stateTxt = "🥉 3등! +" + fmtNum(t.prize || PRIZE[3]) + "코인"; cls += " win"; }
-        else if (rank === 4) { stateTxt = "4등 +" + fmtNum(t.prize || PRIZE[4]) + "코인 (본전)"; cls += " win4"; }
+        else if (rank === 4) { stateTxt = "4등 +" + fmtNum(t.prize || PRIZE[4]) + "코인 (소소한 이득)"; cls += " win4"; }
         else stateTxt = "꽝… (" + countMatches(t.numbers, d) + "개 일치)";
       }
       var row = mk("div", cls);
@@ -1054,7 +1055,7 @@
   // ---------- test/debug hooks ----------
   function _test() {
     return {
-      VERSION: "8.2",
+      VERSION: "8.3",
       TITLE_ID: TITLE_ID,
       NUM_MAX: NUM_MAX,
       PICK_COUNT: PICK_COUNT,
@@ -1119,7 +1120,7 @@
   }
 
   window.Lotto = {
-    VERSION: "8.2",
+    VERSION: "8.3",
     init: init,
     open: open,
     close: close,

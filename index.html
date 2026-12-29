@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v8.2 🐑</title>
-  <link rel="stylesheet" href="style.css?v=8.2" />
+  <title>우리만의 3D 캠핑장 아지트 v8.3 🐑</title>
+  <link rel="stylesheet" href="style.css?v=8.3" />
 </head>
 <body>
   <div id="scene-wrap"></div>
@@ -71,8 +71,8 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.2</h1>
-      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 487문제 초성 대결 · 🕹️ 미니게임 허브 3종 · 🍀 예측 · 로또 · 🎯 오늘의 미션</p>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.3</h1>
+      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 487문제 초성 대결 · 🕹️ 미니게임 허브 3종 · 🍀 럭키 캠프(승부예측·미니로또·동전치기) · 🎯 오늘의 미션</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
       <input id="nick-input" class="text-input" type="text" maxlength="10" placeholder="예: 민수 (처음 정한 닉네임을 계속 써 주세요!)" autocomplete="off" />
@@ -605,7 +605,7 @@
       <span class="dm-icon">🎯</span>
       <span class="dm-title">오늘의 미션</span>
       <span id="daily-mission-progress" class="dm-progress">0/3</span>
-      <span id="daily-mission-reward" class="dm-reward">+30코인</span>
+      <span id="daily-mission-reward" class="dm-reward">+500코인·+300XP·🟡1</span>
     </div>
     <!-- v8.2: 🎮 놀이 / 활동 6개 이하로 정리 (승부예측 + 미니로또 → 🍀 예측 · 로또 1버튼 · 내부 탭 전환) -->
     <div class="menu-section" data-section="play">
@@ -616,7 +616,7 @@
         <button id="open-bet-btn" class="menu-item" type="button"><span class="menu-emoji">🎲</span><span>내기 (주사위·사다리·초성)</span></button>
         <button id="photo-btn" class="menu-item" type="button"><span class="menu-emoji">📷</span><span>포토존</span></button>
         <button id="open-arcade-btn" class="menu-item" type="button"><span class="menu-emoji">🕹️</span><span>미니게임 허브</span></button>
-        <button id="open-games-btn" class="menu-item" type="button"><span class="menu-emoji">🍀</span><span>예측 · 로또</span></button>
+        <button id="open-games-btn" class="menu-item" type="button"><span class="menu-emoji">🍀</span><span>럭키 캠프</span></button>
       </div>
     </div>
     <div class="menu-section" data-section="camp">
@@ -646,7 +646,7 @@
         <h2 class="modal-title">🎯 오늘의 미션</h2>
         <button class="close-btn" data-close="daily-mission-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">오늘(KST 자정까지) 3가지 미션을 모두 완료하면 <strong>🪙 +30코인</strong>을 드려요!</p>
+      <p class="modal-sub">오늘(KST 자정까지) 3가지 미션을 모두 완료하면 <strong>🪙 +500코인 · ⭐ +300 XP · 🟡 황금 떡밥 1개</strong>를 드려요!</p>
       <div id="daily-mission-list" class="daily-mission-list"></div>
       <div id="daily-mission-status" class="daily-mission-status"></div>
       <div class="support-fund-row">
@@ -732,16 +732,17 @@
     </div>
   </div>
 
-  <!-- v8.2: 🍀 예측 · 로또 통합 허브 (⚽ 승부예측 | 🎟️ 미니로또 내부 탭 전환) -->
+  <!-- v8.3: 🍀 럭키 캠프 통합 허브 (⚽ 승부예측 | 🎟️ 미니로또 | 🪙 동전치기 내부 탭 전환 · 3D 통합 부스) -->
   <div id="games-modal" class="overlay hidden">
     <div class="modal-card v8-modal-card games-modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">🍀 예측 · 로또</h2>
+        <h2 class="modal-title">🍀 럭키 캠프</h2>
         <button class="close-btn" data-close="games-modal" type="button">✕</button>
       </div>
-      <div class="games-tabs" role="tablist">
+      <div class="games-tabs games-tabs-3" role="tablist">
         <button id="games-tab-predictions" class="games-tab active" type="button" role="tab" aria-selected="true">⚽ 승부예측</button>
         <button id="games-tab-lotto" class="games-tab" type="button" role="tab" aria-selected="false">🎟️ 미니로또</button>
+        <button id="games-tab-coinflick" class="games-tab" type="button" role="tab" aria-selected="false">🪙 동전치기</button>
       </div>
       <div class="support-fund-row games-support-row">
         <button id="games-support-fund-btn" class="support-fund-btn hidden" type="button">🆘 캠핑 지원금 (+50코인)</button>
@@ -796,7 +797,7 @@
       </div>
       <!-- 🎟️ 미니로또 패널 (v8.0 미니로또 모달 내용 · 내부 탭으로 전환) -->
       <div id="lotto-modal" class="games-pane hidden" role="tabpanel">
-        <p class="modal-sub">1~15 중 숫자 <strong>4개</strong> 선택 · 매일 <strong>20:35 KST 추첨</strong> (당첨 4개 + 보너스 1개) · 20코인/장 · 회차당 최대 10장 · 보유 <strong id="lotto-coins">🪙 0</strong></p>
+        <p class="modal-sub">1~15 중 숫자 <strong>4개</strong> 선택 · 매일 <strong>20:35 KST 추첨</strong> (당첨 4개 + 보너스 1개) · 20코인/장 · 회차당 최대 10장 · 💰 잭팟 <strong>1,500~</strong> · 2등 500 · 3등 150 · 4등 30 · 보유 <strong id="lotto-coins">🪙 0</strong></p>
         <div class="v8-badge-row">
           <span id="lotto-local-badge" class="v8-badge local hidden">로컬 모드</span>
           <span id="lotto-sync-badge" class="v8-badge sync hidden">실시간 연동 중</span>
@@ -839,6 +840,32 @@
         <div id="lotto-panel-mine" class="v8-panel hidden"></div>
         <div id="lotto-panel-history" class="v8-panel hidden"></div>
       </div>
+      <!-- 🪙 오늘의 동전치기 패널 (v8.3 신규 · 2D Canvas · 하루 5회 누진 · 20:35 KST 라운드) -->
+      <div id="coinflick-modal" class="games-pane hidden" role="tabpanel">
+        <p class="modal-sub">양 모양 동전을 나무 테이블 위에서 미끄러뜨려 <strong>100.0cm</strong> 안에 멈추세요! <strong>99.0~100.0cm</strong>는 🔥 PERFECT(+50코인) · 매일 <strong>20:35 KST</strong> 라운드 초기화 · 하루 5회 · 보유 <strong id="coinflick-coins">🪙 0</strong></p>
+        <div class="cf-top-row">
+          <div id="coinflick-round-label" class="cf-round-label"></div>
+          <div id="coinflick-condition" class="cf-condition"></div>
+        </div>
+        <div class="cf-canvas-wrap">
+          <canvas id="coinflick-canvas" class="cf-canvas" width="720" height="380"></canvas>
+          <div id="coinflick-result-banner" class="cf-result-banner hidden"></div>
+        </div>
+        <div class="cf-gauge-row">
+          <div class="cf-gauge"><div id="coinflick-gauge-fill" class="cf-gauge-fill"></div></div>
+          <div id="coinflick-power" class="cf-power">세기 0%</div>
+        </div>
+        <div class="cf-actions">
+          <button id="coinflick-attempt-btn" class="primary-btn cf-attempt-btn" type="button">🪙 오늘의 동전치기 시작 (무료 · 1/5회)</button>
+          <button id="coinflick-launch-btn" class="secondary-btn cf-launch-btn hidden" type="button">🖐 누르고 있으면 세기 충전 · 떼면 튕기기!</button>
+        </div>
+        <div id="coinflick-attempt-note" class="cf-attempt-note"></div>
+        <div class="cf-rank-box">
+          <div class="cf-rank-title">🏆 오늘의 동전치기 실시간 순위 (Top 5)</div>
+          <div id="coinflick-rank" class="cf-rank"></div>
+        </div>
+        <div id="coinflick-my-record" class="cf-my-record"></div>
+      </div>
     </div>
   </div>
 
@@ -856,12 +883,13 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=8.2"></script>
+  <script src="config.js?v=8.3"></script>
   <script src="three.min.js"></script>
-  <script src="arcade.js?v=8.2"></script>
-  <script src="predictions.js?v=8.2"></script>
-  <script src="lotto.js?v=8.2"></script>
-  <script src="app.js?v=8.2"></script>
-  <script src="multiplayer.js?v=8.2"></script>
+  <script src="arcade.js?v=8.3"></script>
+  <script src="predictions.js?v=8.3"></script>
+  <script src="lotto.js?v=8.3"></script>
+  <script src="coinflick.js?v=8.3"></script>
+  <script src="app.js?v=8.3"></script>
+  <script src="multiplayer.js?v=8.3"></script>
 </body>
 </html>
