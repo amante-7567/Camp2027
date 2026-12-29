@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v8.4 🐑</title>
-  <link rel="stylesheet" href="style.css?v=8.4" />
+  <title>우리만의 3D 캠핑장 아지트 v8.5 🐑</title>
+  <link rel="stylesheet" href="style.css?v=8.5" />
 </head>
 <body>
   <div id="scene-wrap"></div>
@@ -71,7 +71,7 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.4</h1>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.5</h1>
       <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 487문제 초성 대결 · 🕹️ 미니게임 허브 3종 · 🍀 럭키 캠프(승부예측·미니로또·동전치기) · 🎯 오늘의 미션 · ⚽ 30초 프리킥</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
@@ -575,6 +575,11 @@
           <span class="fk-stat">🔥 <strong id="fk-combo">x1.0</strong> <span id="fk-streak">0연속</span></span>
           <span class="fk-stat fk-ext">✨ <span id="fk-ext">+0초</span></span>
         </div>
+        <!-- v8.5: 난이도 배지(x1.0 / x1.5 🔥 / x2.0 ⚡) + 골키퍼 선방 카운트 -->
+        <div class="fk-hud-row fk-hud-v85">
+          <span class="fk-stat fk-diff" id="fk-diff-badge" data-diff="x1.0">⚡ 난이도 <strong id="fk-diff">x1.0</strong></span>
+          <span class="fk-stat fk-saves">🧤 선방 <strong id="fk-saves">0</strong></span>
+        </div>
         <div class="fk-hud-row fk-hud-controls">
           <button id="fk-aim-left" class="fk-aim-btn" type="button" aria-label="왼쪽 조준">◀</button>
           <div class="fk-aim-vert">
@@ -585,7 +590,7 @@
           <button id="fk-shoot-btn" class="fk-shoot-btn" type="button">🎯 슛!</button>
           <button id="fk-stop-btn" class="fk-stop-btn" type="button">⏹ 종료</button>
         </div>
-        <div id="fk-hint" class="fk-hint">←→↑↓ · 드래그 · 조이스틱으로 조준 · E / 슛! 으로 슛</div>
+        <div id="fk-hint" class="fk-hint">←→↑↓ · 드래그 · 조이스틱으로 조준 · E / 슛! 으로 슛 · 🧤 골키퍼를 피해!</div>
       </div>
 
       <!-- 마지막 대화 고정 1줄 컴팩트 바 (사라지지 않음 · 탭하면 채팅창 열림) -->
@@ -926,13 +931,13 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=8.4"></script>
+  <script src="config.js?v=8.5"></script>
   <script src="three.min.js"></script>
-  <script src="arcade.js?v=8.4"></script>
-  <script src="predictions.js?v=8.4"></script>
-  <script src="lotto.js?v=8.4"></script>
-  <script src="coinflick.js?v=8.4"></script>
-  <script src="app.js?v=8.4"></script>
-  <script src="multiplayer.js?v=8.4"></script>
+  <script src="arcade.js?v=8.5"></script>
+  <script src="predictions.js?v=8.5"></script>
+  <script src="lotto.js?v=8.5"></script>
+  <script src="coinflick.js?v=8.5"></script>
+  <script src="app.js?v=8.5"></script>
+  <script src="multiplayer.js?v=8.5"></script>
 </body>
 </html>

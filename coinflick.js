@@ -124,6 +124,15 @@
     var h = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60), ss = s % 60;
     return pad2(h) + ":" + pad2(mi) + ":" + pad2(ss);
   }
+  // v8.5: 5회 완료 문구 — 다음 초기화(20:35 KST)가 오늘이면 "오늘", 내일이면 "내일" (20:35 이전 → 오늘 20:35 · 이후 → 내일 20:35)
+  function resetDayLabel(ms) {
+    var t = (typeof ms === "number" && isFinite(ms)) ? ms : nowMs();
+    var todayK = kstDayInfo(t).dateKey;
+    return kstDayInfo(nextResetMs(t)).dateKey === todayK ? "오늘" : "내일";
+  }
+  function maxedText(ms) {
+    return "오늘 5회 도전 완료! " + resetDayLabel(ms) + " 20:35에 초기화됩니다";
+  }
 
   // ---------- 정규화 · 병합 (profile.__v4.coinFlick) ----------
   function normShot(s) {
@@ -408,7 +417,7 @@
     var cur = roundKeyFor(now === undefined ? nowMs() : now);
     var attempts = (cf.roundKey === cur) ? (cf.attempts || 0) : 0;
     if (attempts >= MAX_ATTEMPTS) {
-      return { maxed: true, disabled: true, cost: 0, n: MAX_ATTEMPTS, attempts: attempts, text: "오늘 5회 도전 완료! 내일 20:35에 초기화됩니다" };
+      return { maxed: true, disabled: true, cost: 0, n: MAX_ATTEMPTS, attempts: attempts, text: maxedText(now) };
     }
     var n = attempts + 1, cost = COSTS[n - 1];
     var coins = (host && host.getCoins) ? Math.max(0, Math.floor(Number(host.getCoins()) || 0)) : 0;
@@ -432,7 +441,7 @@
     syncRound(nowMs());
     if (state.phase === "armed" || state.phase === "sliding" || state.phase === "falling") return null;
     var info = buttonInfo(nowMs());
-    if (info.maxed) { toast("오늘 5회 도전 완료! 내일 20:35에 초기화됩니다"); render(); return null; }
+    if (info.maxed) { toast(maxedText(nowMs())); render(); return null; }
     if (info.disabled) { toast("코인이 부족해요! (" + info.cost + "코인 필요 · 보유 " + info.coins + "코인)"); render(); return null; }
     state.phase = "armed";
     state.shot = null;
@@ -487,7 +496,7 @@
     syncRound(now);
     var cf = getCf();
     var n = (cf.attempts || 0) + 1;
-    if (n > MAX_ATTEMPTS) { toast("오늘 5회 도전 완료! 내일 20:35에 초기화됩니다"); state.phase = "idle"; render(); return null; }
+    if (n > MAX_ATTEMPTS) { toast(maxedText(now)); state.phase = "idle"; render(); return null; }
     var cost = COSTS[n - 1];
     if (cost > 0) {
       var ok = false;
@@ -1058,7 +1067,7 @@
     }
     if (lbBtn) lbBtn.classList.toggle("hidden", state.phase !== "armed");
     if (note) {
-      if (info.maxed) note.textContent = "오늘 5회 도전 완료! 내일 20:35에 초기화됩니다";
+      if (info.maxed) note.textContent = maxedText(now);
       else if (state.phase === "armed") note.textContent = "🖱 드래그 · ⌨️ Space 누르고 떼기 · 🖐 [튕기기!] 버튼(누르고 떼기) — 게이지가 길수록 멀리!";
       else if (info.poor) note.textContent = "코인 부족: 다음 도전에 " + info.cost + "코인이 필요해요 (보유 " + info.coins + "코인)";
       else if (info.attempts === 1 && state.phase === "result") note.textContent = "한 번 더 도전하려면 " + COSTS[1] + "코인이 들어요!";
@@ -1242,6 +1251,8 @@
       nextResetMs: nextResetMs,
       kstDayInfo: kstDayInfo,
       addDaysKey: addDaysKey,
+      resetDayLabel: resetDayLabel,
+      maxedText: maxedText,
       normalize: normalize,
       merge: merge,
       simulateShot: simulateShot,
