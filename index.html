@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v8.5.1 🐑</title>
-  <link rel="stylesheet" href="style.css?v=8.5.1" />
+  <title>우리만의 3D 캠핑장 아지트 v8.6 🐑</title>
+  <link rel="stylesheet" href="style.css?v=8.6" />
 </head>
 <body>
   <div id="scene-wrap"></div>
@@ -71,7 +71,7 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.5.1</h1>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.6</h1>
       <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 487문제 초성 대결 · 🕹️ 미니게임 허브 3종 · 🍀 럭키 캠프(승부예측·미니로또·동전치기) · 🎯 오늘의 미션 · ⚽ 30초 프리킥</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
@@ -564,6 +564,8 @@
             <button id="match-target-0" class="match-target-btn" type="button">자유</button>
           </div>
         </div>
+        <!-- v8.6: F 키 스마트 통합 상호작용 — 축구장 진입 시 [F] 키로 프리킥 시작 -->
+        <kbd id="freekick-keycap" class="f-keycap fk-keycap" aria-hidden="true">F</kbd>
         <button id="freekick-launch-btn" class="freekick-launch-btn" type="button">🎯 30초 프리킥</button>
       </div>
 
@@ -605,9 +607,16 @@
     </div>
 
     <div class="hud-bottom">
-      <button id="context-btn" class="hidden" type="button"></button>
+      <!-- v8.6: F 키 스마트 통합 상호작용 — 근접 시설 버튼 앞에 데스크톱 전용 [F] 키캡 배지 -->
+      <div id="context-wrap" class="prox-action-row hidden">
+        <kbd id="context-keycap" class="f-keycap hidden" aria-hidden="true">F</kbd>
+        <button id="context-btn" class="hidden" type="button"></button>
+      </div>
       <!-- v7.0: 내 텐트 근처에서 자동으로 나타나는 원클릭 레벨업 플로팅 버튼 -->
-      <button id="tent-upgrade-float-btn" class="tent-upgrade-float hidden" type="button"></button>
+      <div id="tent-wrap" class="prox-action-row hidden">
+        <kbd id="tent-keycap" class="f-keycap hidden" aria-hidden="true">F</kbd>
+        <button id="tent-upgrade-float-btn" class="tent-upgrade-float hidden" type="button"></button>
+      </div>
 
       <!-- v6.0: 간편 이모티콘 리액션 (숫자키 1~4 로도 가능) -->
       <div id="emote-bar" class="emote-bar" aria-label="간편 이모티콘 리액션">
@@ -624,6 +633,7 @@
 
         <div class="action-pad">
           <button id="log-btn" class="action-btn" type="button">
+            <kbd id="log-keycap" class="f-keycap action-keycap" aria-hidden="true">F</kbd>
             <span class="emoji">🔥</span>
             <span>불넣기</span>
           </button>
@@ -643,7 +653,7 @@
           </button>
         </div>
       </div>
-      <div class="pc-hint">☰ 메뉴 · 핀치/＋－ 줌 · 드래그 회전 · WASD 이동 · Shift 달리기 · Space 점프(2단!) · E 공격/파워킥 · F 불넣기</div>
+      <div class="pc-hint">☰ 메뉴 · 핀치/＋－ 줌 · 드래그 회전 · WASD 이동 · Shift 달리기 · Space 점프(2단!) · E 공격/파워킥 · <b>F 스마트 상호작용</b>(근접 시설 열기 · 불넣기)</div>
     </div>
   </div>
 
@@ -718,7 +728,12 @@
       <span class="chat-panel-title">💬 캠핑장 채팅</span>
       <button id="chat-close-btn" class="close-btn" type="button" aria-label="채팅 닫기">✕</button>
     </div>
-    <div id="chat-messages" class="chat-messages"></div>
+    <!-- v8.6: 채팅창 탭 분리 — [💬 채팅(유저 글 전용) | 📢 알림(시스템·자동 이벤트 로그)] -->
+    <div class="chat-tabs" role="tablist" aria-label="채팅 탭">
+      <button id="chat-tab-chat" class="chat-tab active" type="button" role="tab" aria-selected="true" aria-controls="chat-messages">💬 채팅</button>
+      <button id="chat-tab-alerts" class="chat-tab" type="button" role="tab" aria-selected="false" aria-controls="chat-messages">📢 알림<span id="chat-alert-dot" class="chat-alert-dot hidden" aria-label="새 알림"></span></button>
+    </div>
+    <div id="chat-messages" class="chat-messages" role="tabpanel"></div>
     <form id="chat-form" class="chat-bar chat-panel-form" autocomplete="off">
       <input id="chat-input" class="chat-input" type="text" maxlength="36" placeholder="메시지 입력... (Enter 전송)" />
       <button class="chat-send" type="submit">전송</button>
@@ -938,13 +953,13 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=8.5.1"></script>
+  <script src="config.js?v=8.6"></script>
   <script src="three.min.js"></script>
-  <script src="arcade.js?v=8.5.1"></script>
-  <script src="predictions.js?v=8.5.1"></script>
-  <script src="lotto.js?v=8.5.1"></script>
-  <script src="coinflick.js?v=8.5.1"></script>
-  <script src="app.js?v=8.5.1"></script>
-  <script src="multiplayer.js?v=8.5.1"></script>
+  <script src="arcade.js?v=8.6"></script>
+  <script src="predictions.js?v=8.6"></script>
+  <script src="lotto.js?v=8.6"></script>
+  <script src="coinflick.js?v=8.6"></script>
+  <script src="app.js?v=8.6"></script>
+  <script src="multiplayer.js?v=8.6"></script>
 </body>
 </html>

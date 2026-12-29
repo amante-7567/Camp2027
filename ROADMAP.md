@@ -1,5 +1,14 @@
 # 우리만의 3D 캠핑장 아지트 · 로드맵
 
+## ✅ v8.6 업데이트 (2026-12-29)
+1. **💬 채팅창 탭 분리 `[💬 채팅 | 📢 알림]`** — `#chat-panel` 헤더 아래 `#chat-tab-chat`(기본) · `#chat-tab-alerts` 탭 추가 · `💬 채팅`은 유저가 직접 보낸 채팅(kind me/friend)만, `📢 알림`은 시스템·자동 이벤트 로그(kind system/boast — 낚시 자랑 · 구워 먹기 · 동전치기 · 1위 정산/탈환 · 승부예측/미니로또 정산 축하 · GOAL 등)만 표시 · `[📢 알림]` 탭에 미읽음 새 로그가 들어오면 작은 빨간 점(`#chat-alert-dot` · `.chat-alert-dot` · 상단 💬 버튼 `has-alert-dot`) 표시 후 탭을 열어 확인하면 숨김 · 알림 탭에서 `#chat-input`으로 메시지를 보내면 자동으로 `[💬 채팅]` 탭으로 전환해 내 말풍선이 바로 보임 · 상단 `#chat-badge` 숫자는 유저 채팅(친구 글) 미읽음만 셈
+2. **💬 마지막 대화 배너(`#last-chat-bar`) 유저 채팅 전용** — 시스템 로그·자동 자랑(`boast`)은 배너를 덮어쓰지 않고 `camp_v4_lastchat`에도 저장하지 않음 · 유저 채팅이 없으면 기본 대기 문구 `아직 대화가 없어요` 표시
+3. **종류별 보관 한도 분리** — 기존 `camp_v51_chat_history` 키·배열 포맷과 broadcast `chat`/`chatKind` 포맷 그대로 · 유저 채팅 최근 50개 + 알림 최근 50개 각각 보관(localStorage) · 메모리도 종류별 최대 80개 → 알림 도배 시 유저 대화 유실 방지 · 자동 이벤트 로그는 계속 게시판 미업로드
+4. **🔥 `F` 키 스마트 통합 상호작용** — `KeyF`를 모닥불 불넣기 전용에서 근접 시설 우선 실행 키로 확장: 🍀 럭키 캠프(`#games-modal`) · 🕹️ 미니게임 허브(`#arcade-modal`) · 🎣 연못 낚시(낚시 창) · 🛒 소품 상점(`#shop-modal`) · 📋 게시판(`#board-modal`) · 🪓 장작 패기(`#chop-modal`) · 🥊 훈련장(`doAttack`) · ⬆️ 내 텐트 레벨업(`upgradeTent`) · 🎯 30초 프리킥(축구장 진입 시 `startFreeKick`) · 그 외/모닥불 근처는 기존처럼 `doAddLog()`(🔥 불넣기) · 입력창 포커스·모달/채팅/메뉴 열림·프리킥 진행 중·포토존에서는 미동작 (`computeContextAt` 로 근접 판정을 컨텍스트 버튼과 공유 · `canSmartInteract` · `currentInteractTarget` · `pressSmartInteract`)
+5. **데스크톱 전용 `[F]` 키캡 배지(`<kbd>F</kbd>`)** — `@media (hover: hover) and (pointer: fine)`에서만 표시되고 모바일 터치 화면에서는 숨김 · `#context-keycap`(컨텍스트 버튼 앞, 모닥불 제외) · `#tent-keycap`(텐트 업그레이드 앞) · `#freekick-keycap`(30초 프리킥 앞) · `#log-keycap`(🔥 불넣기 버튼, 다른 시설이 F를 가져가지 않을 때만) · `.prox-action-row` · `.f-keycap` · `.action-keycap` · `.lc-empty`
+6. **🧪 테스트 훅** — `__CAMP_TEST__.chatTabs`(`getTab · setTab · visibleMessages · counts · unread · alertDotHidden · limits · isUserKind`) · `__CAMP_TEST__.interact`(`currentTarget · pressF · canInteract · contextId · keycaps`)
+7. **📄 문서·파일** — `config.js`·`schema.sql`·`schema-v8.sql`·`three.min.js`·`matches.json`·`scripts/`·`.github/`·타 모듈 무변경 · 캐시버스터 **`?v=8.6`** · 배포용 **`campsite-3d-v8.6.zip`** (19개 항목 유지 · 테스트 제외 · 새 JS 파일 없음) · `campsite-web-v8.5.1`·`campsite-3d-v8.5.1.zip` 원본 보존
+
 ## ✅ v8.5.1 핫픽스 (2026-12-29)
 1. **🛝 방방이(트램펄린) — 불멍 옆 · 게시판 뒤편 이동 + 크기 1.4배 확대 + 점프 높이 약 1.8배** — `TRAMP_SPOT` `(-25.6, -4.8)` → **`(-11.1, 2.3)`**(게시판 `(-7.6, 7.4)` 뒷면 방향 6.2m · 모닥불 `(0, 0)`에서 11.3m · 스폰 `(0, 7.2)`에서 12.1m) · `TRAMP_RADIUS 2.25 → 3.15m` · `TRAMP_MAT_RADIUS 1.78 → 2.50m`(약 1.4배 · 림 두께·다리/받침발·스프링 14 길이·별/원형 무늬·발디딤판도 같은 비율) · `TRAMP_JUMP_BASE_V 9.8 → 13.5 m/s`(지면 기준 약 5.23m = v8.5 2.90m의 약 1.8배 · 일반 점프 1.18m의 약 4.4배) · 연속 리듬 보너스 바운스당 +0.08 · 최대 +0.4(약 5.52m = 약 4.7배) · `TRAMP_SURFACE_Y 0.30` · 매트 출렁임·`boing`·이름표/간판 없음 유지 · 겹침 0: 기존 콜라이더 최소 여유 1.99m(게시판) · 텐트 마당 여유 1.84m · 시설 중심 여유 1.99m(게시판) · 원점 11.34m
 2. **서쪽 정원 복원** — 방방이가 불멍·게시판 뒤편으로 이동해, 이전 위치 확보를 위해 비켜 놓았던 소나무 `(-21.8, 9.4)` · 돌멩이 `(-19.6, 6.2)`·`(-23.2, 4.0)`을 v8.5 원래 자리로 되돌림

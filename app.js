@@ -1844,6 +1844,16 @@
   const chatBadgeEl = document.getElementById("chat-badge");
   const chatToggleBtn = document.getElementById("chat-toggle-btn");
   const chatCloseBtn = document.getElementById("chat-close-btn");
+  // v8.6: [💬 채팅 | 📢 알림] 탭 · 알림 미읽음 점 · [F] 키캡 배지
+  const chatTabChatBtn = document.getElementById("chat-tab-chat");
+  const chatTabAlertsBtn = document.getElementById("chat-tab-alerts");
+  const chatAlertDotEl = document.getElementById("chat-alert-dot");
+  const contextWrapEl = document.getElementById("context-wrap");
+  const contextKeycapEl = document.getElementById("context-keycap");
+  const tentWrapEl = document.getElementById("tent-wrap");
+  const tentKeycapEl = document.getElementById("tent-keycap");
+  const freekickKeycapEl = document.getElementById("freekick-keycap");
+  const logKeycapEl = document.getElementById("log-keycap");
   const hudMenuEl = document.getElementById("hud-menu");
   const hudMenuBackdrop = document.getElementById("hud-menu-backdrop");
   const menuBtn = document.getElementById("menu-btn");
@@ -1907,11 +1917,18 @@
   function renderLastChatBar() {
     if (!lastChatBar) return;
     lastChatBar.innerHTML = "";
-    if (lastChats.length === 0) return;
     const lbl = document.createElement("span");
     lbl.className = "lc-label";
     lbl.textContent = "💬 마지막 대화";
     lastChatBar.appendChild(lbl);
+    if (lastChats.length === 0) {
+      // v8.6: 유저 채팅이 아직 없으면 기본 대기 문구 표시 (시스템 로그는 배너를 채우지 않음)
+      const hint = document.createElement("span");
+      hint.className = "lc-empty";
+      hint.textContent = "아직 대화가 없어요";
+      lastChatBar.appendChild(hint);
+      return;
+    }
     lastChats.slice(0, 3).forEach(function (c, i) {
       const chip = document.createElement("div");
       chip.className = "lc-chip" + (i === 0 ? " newest" : "") + (c.isMe ? "" : " other");
@@ -1944,14 +1961,27 @@
   let chatKind = "me";
 
   // =========================================================
-  // 4-B. v5.1: 별도 채팅창 (최근 80개 · localStorage 최근 50개) · ☰ 메뉴 드로어
+  // 4-B. v5.1: 별도 채팅창 · v8.6: [💬 채팅 | 📢 알림] 탭 분리
+  //   · 유저 채팅(kind me/friend) ↔ 시스템·자동 알림(kind system/boast) 분리 표시
+  //   · 종류별 보관 한도 분리 — 메모리 각 80개 · localStorage 각 50개 (도배 시 대화 유실 방지)
+  //   · 기존 localStorage 키·배열 포맷(camp_v51_chat_history)과 broadcast 포맷 그대로 유지
   // =========================================================
-  const CHAT_HISTORY_MAX = 80;
-  const CHAT_HISTORY_STORE = 50;
+  const CHAT_HISTORY_MAX = 80;      // 종류별 메모리 최대 보관
+  const CHAT_HISTORY_STORE = 50;    // 종류별 localStorage 최대 보관
   const CHAT_HISTORY_KEY = "camp_v51_chat_history";
+  let chatTab = "chat";             // "chat" | "alerts"
+  let chatAlertUnread = 0;          // [📢 알림] 탭 미읽음 수
+  function isUserChatKind(kind) { return kind === "me" || kind === "friend"; }
+  function isUserChatMessage(m) { return !!m && isUserChatKind(m.kind); }
+  function isAlertMessage(m) { return !!m && !isUserChatKind(m.kind); }
+  function limitChatHistory(list, perKindMax) {
+    const users = [], alerts = [];
+    list.forEach(function (m) { if (isUserChatMessage(m)) users.push(m); else alerts.push(m); });
+    return users.slice(-perKindMax).concat(alerts.slice(-perKindMax)).sort(function (a, b) { return a.ts - b.ts; });
+  }
   let chatHistory = loadJSON(CHAT_HISTORY_KEY, []);
   if (!Array.isArray(chatHistory)) chatHistory = [];
-  chatHistory = chatHistory.filter(function (m) {
+  chatHistory = limitChatHistory(chatHistory.filter(function (m) {
     return m && typeof m.text === "string" && typeof m.ts === "number" && isFinite(m.ts);
   }).map(function (m) {
     return {
@@ -1961,9 +1991,9 @@
       text: String(m.text).slice(0, 80),
       kind: (m.kind === "me" || m.kind === "system" || m.kind === "boast") ? m.kind : "friend"
     };
-  }).slice(-CHAT_HISTORY_MAX);
+  }), CHAT_HISTORY_MAX);
   let chatOpen = false;
-  let chatUnread = 0;
+  let chatUnread = 0;               // 유저 채팅(친구 글) 미읽음 수 → 상단 💬 배지
 
   function formatChatTime(ts) {
     const d = new Date(ts || Date.now());
@@ -1971,18 +2001,57 @@
     return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
   }
   function updateChatBadge() {
-    if (!chatBadgeEl) return;
-    if (chatUnread > 0) {
-      chatBadgeEl.textContent = chatUnread > 99 ? "99+" : String(chatUnread);
-      chatBadgeEl.classList.remove("hidden");
-    } else {
-      chatBadgeEl.textContent = "";
-      chatBadgeEl.classList.add("hidden");
+    if (chatBadgeEl) {
+      if (chatUnread > 0) {
+        chatBadgeEl.textContent = chatUnread > 99 ? "99+" : String(chatUnread);
+        chatBadgeEl.classList.remove("hidden");
+      } else {
+        chatBadgeEl.textContent = "";
+        chatBadgeEl.classList.add("hidden");
+      }
     }
+    if (chatTabChatBtn) chatTabChatBtn.classList.toggle("has-unread", chatUnread > 0);
+    if (chatToggleBtn) chatToggleBtn.classList.toggle("has-alert-dot", chatAlertUnread > 0);
+  }
+  function updateAlertDot() {
+    if (chatAlertDotEl) chatAlertDotEl.classList.toggle("hidden", !(chatAlertUnread > 0));
+    if (chatTabAlertsBtn) chatTabAlertsBtn.classList.toggle("has-unread", chatAlertUnread > 0);
+    if (chatToggleBtn) chatToggleBtn.classList.toggle("has-alert-dot", chatAlertUnread > 0);
+  }
+  function updateChatTabUI() {
+    if (chatTabChatBtn) {
+      chatTabChatBtn.classList.toggle("active", chatTab === "chat");
+      chatTabChatBtn.setAttribute("aria-selected", chatTab === "chat" ? "true" : "false");
+    }
+    if (chatTabAlertsBtn) {
+      chatTabAlertsBtn.classList.toggle("active", chatTab === "alerts");
+      chatTabAlertsBtn.setAttribute("aria-selected", chatTab === "alerts" ? "true" : "false");
+    }
+  }
+  function visibleChatMessages() {
+    return chatHistory.filter(chatTab === "alerts" ? isAlertMessage : isUserChatMessage);
+  }
+  function setChatTab(tab) {
+    chatTab = (tab === "alerts") ? "alerts" : "chat";
+    if (chatTab === "alerts") {
+      chatAlertUnread = 0; // 알림 탭을 열어 확인하면 미읽음 점 숨김
+      updateAlertDot();
+    } else {
+      chatUnread = 0;
+      updateChatBadge();
+    }
+    updateChatTabUI();
+    renderChatHistory();
+    scrollChatToBottom();
+    return chatTab;
   }
   function persistChatHistory() {
     try {
-      saveJSON(CHAT_HISTORY_KEY, chatHistory.slice(-CHAT_HISTORY_STORE).map(function (m) {
+      // v8.6: 유저 채팅 50개 · 알림 50개를 각각 보관해 합쳐 저장 (기존 키·배열 포맷 유지)
+      const users = chatHistory.filter(isUserChatMessage).slice(-CHAT_HISTORY_STORE);
+      const alerts = chatHistory.filter(isAlertMessage).slice(-CHAT_HISTORY_STORE);
+      const merged = users.concat(alerts).sort(function (a, b) { return a.ts - b.ts; });
+      saveJSON(CHAT_HISTORY_KEY, merged.map(function (m) {
         return { ts: m.ts, time: m.time, name: m.name, text: m.text, kind: m.kind };
       }));
     } catch (e) {}
@@ -1990,14 +2059,15 @@
   function renderChatHistory() {
     if (!chatMessagesEl) return;
     chatMessagesEl.innerHTML = "";
-    if (chatHistory.length === 0) {
+    const list = visibleChatMessages();
+    if (list.length === 0) {
       const empty = document.createElement("div");
       empty.className = "chat-empty";
-      empty.textContent = "아직 대화가 없어요. 첫 마디를 건네 보세요!";
+      empty.textContent = chatTab === "alerts" ? "아직 알림이 없어요." : "아직 대화가 없어요. 첫 마디를 건네 보세요!";
       chatMessagesEl.appendChild(empty);
       return;
     }
-    chatHistory.forEach(function (m) {
+    list.forEach(function (m) {
       const row = document.createElement("div");
       row.className = "chat-msg " + (m.kind || "friend");
       const tm = document.createElement("span");
@@ -2031,14 +2101,32 @@
     if (last && ts <= last.ts) ts = last.ts + 1;
     const msg = { ts: ts, time: formatChatTime(ts), name: name, text: text, kind: kind };
     chatHistory.push(msg);
-    if (chatHistory.length > CHAT_HISTORY_MAX) chatHistory = chatHistory.slice(chatHistory.length - CHAT_HISTORY_MAX);
+    chatHistory = limitChatHistory(chatHistory, CHAT_HISTORY_MAX);
     persistChatHistory();
-    if (chatOpen) {
-      renderChatHistory();
-      scrollChatToBottom();
-    } else if (kind !== "me") {
-      chatUnread = Math.min(99, chatUnread + 1);
+    const userMsg = isUserChatKind(kind);
+    // 내가 보낸 채팅은 [💬 채팅] 탭에 바로 보이도록 — 알림 탭을 보던 중이어도 채팅 탭으로 전환
+    if (kind === "me" && chatOpen && chatTab !== "chat") {
+      chatTab = "chat";
+      chatUnread = 0; // 채팅 탭으로 전환해 내 글을 보므로 유저 채팅 미읽음도 해제
+      updateChatTabUI();
       updateChatBadge();
+    }
+    if (chatOpen) {
+      if ((userMsg && chatTab === "chat") || (!userMsg && chatTab === "alerts")) {
+        renderChatHistory();
+        scrollChatToBottom();
+      }
+    }
+    if (userMsg) {
+      if (kind === "friend" && !(chatOpen && chatTab === "chat")) {
+        chatUnread = Math.min(99, chatUnread + 1);
+        updateChatBadge();
+      }
+    } else {
+      if (!(chatOpen && chatTab === "alerts")) {
+        chatAlertUnread = Math.min(99, chatAlertUnread + 1);
+        updateAlertDot();
+      }
     }
     return msg;
   }
@@ -2046,7 +2134,9 @@
     closeMenu();
     chatOpen = true;
     chatUnread = 0;
+    chatTab = "chat"; // v8.6: 채팅창을 열면 기본 [💬 채팅] 탭
     updateChatBadge();
+    updateChatTabUI();
     if (chatPanelEl) chatPanelEl.classList.remove("hidden");
     if (chatBackdropEl) chatBackdropEl.classList.remove("hidden");
     renderChatHistory();
@@ -2078,6 +2168,13 @@
     if (!chatInput) return;
     const text = chatInput.value.trim();
     if (!text) return;
+    // v8.6: [📢 알림] 탭을 보던 중 입력해도 전송 시 [💬 채팅] 탭으로 전환해 내 말풍선이 바로 보이게
+    if (chatOpen && chatTab !== "chat") {
+      chatTab = "chat";
+      chatUnread = 0;
+      updateChatTabUI();
+      updateChatBadge();
+    }
     setSpeech(text);
     chatInput.value = "";
     if (chatOpen) { renderChatHistory(); scrollChatToBottom(); }
@@ -2092,6 +2189,8 @@
   if (chatCloseBtn) chatCloseBtn.addEventListener("click", closeChat);
   if (chatBackdropEl) chatBackdropEl.addEventListener("click", closeChat);
   if (lastChatBar) lastChatBar.addEventListener("click", openChat);
+  if (chatTabChatBtn) chatTabChatBtn.addEventListener("click", function () { setChatTab("chat"); });
+  if (chatTabAlertsBtn) chatTabAlertsBtn.addEventListener("click", function () { setChatTab("alerts"); });
   if (chatInput) {
     chatInput.addEventListener("keydown", function (e) {
       if (e && e.key === "Enter" && !e.shiftKey) {
@@ -3291,12 +3390,16 @@
       const label = "⬆️ 텐트 Lv." + info.nextLv + " (" + info.nextCost + "🪙)";
       if (btn.textContent !== label) btn.textContent = label;
       btn.classList.remove("hidden");
+      if (tentWrapEl) tentWrapEl.classList.remove("hidden");
+      if (tentKeycapEl) tentKeycapEl.classList.remove("hidden");
       btn.classList.toggle("short", !info.canAfford);
       btn.setAttribute("data-cost", String(info.nextCost));
       btn.setAttribute("data-next-lv", String(info.nextLv));
       return true;
     }
     btn.classList.add("hidden");
+    if (tentWrapEl) tentWrapEl.classList.add("hidden");
+    if (tentKeycapEl) tentKeycapEl.classList.add("hidden");
     return false;
   }
   // v8.2: 랭킹 창의 중복 [텐트 업그레이드] 버튼 제거 — 업그레이드는 [⛺ 내 텐트 · 상점] 창(및 내 텐트 근처 플로팅 버튼)에서만 진행
@@ -6011,7 +6114,8 @@
     keys[e.code] = true;
     if (e.code === "Space" && entered) { e.preventDefault(); doJump(); }
     if ((e.code === "KeyE" || e.code === "KeyJ") && entered) { e.preventDefault(); doAttack(); }
-    if (e.code === "KeyF" && entered) doAddLog();
+    // v8.6: F 키 스마트 통합 상호작용 (근접 시설 우선 · 없으면 모닥불 불넣기)
+    if (e.code === "KeyF" && entered) pressSmartInteract();
   });
   window.addEventListener("keyup", function (e) {
     keys[e.code] = false;
@@ -6168,8 +6272,11 @@
     chatTs = Date.now();
     playerLbl.bubble.textContent = chatText;
     playerLbl.bubble.style.display = "block";
-    pushLastChat("me", myChatName(), chatText, true);
-    saveJSON("camp_v4_lastchat", { text: chatText });
+    if (chatKind !== "boast") {
+      // v8.6: 마지막 대화 배너·저장은 유저가 직접 쓴 채팅 전용 — 자동 자랑(boast)은 [📢 알림] 탭으로만
+      pushLastChat("me", myChatName(), chatText, true);
+      saveJSON("camp_v4_lastchat", { text: chatText });
+    }
     if (!skipHistory) addChatMessage({ kind: chatKind, name: myChatName(), text: chatText, ts: chatTs });
   }
   function updateComboHud() {
@@ -7239,6 +7346,8 @@
     hud.classList.add("hidden");
     labelsLayer.style.display = "none";
     contextBtn.classList.add("hidden");
+    if (contextWrapEl) contextWrapEl.classList.add("hidden");
+    if (contextKeycapEl) contextKeycapEl.classList.add("hidden");
     const ui = document.getElementById("photo-ui");
     if (ui) ui.classList.remove("hidden");
     setPhotoView("campfire");
@@ -8348,6 +8457,7 @@
       teamScoreboardEl.setAttribute("aria-hidden", show ? "false" : "true");
       const flb = document.getElementById("freekick-launch-btn");
       if (flb) flb.classList.toggle("visible", show);
+      if (freekickKeycapEl) freekickKeycapEl.classList.toggle("visible", show);
       if (!show) teamScoreboardEl.classList.remove("show-reset");
     }
   }
@@ -8387,9 +8497,92 @@
 
   // Contextual interaction near spots
   let activeContextAction = null;
+  let activeContextId = null;
+  let activeContextDist = 0;
+  // v8.6: 근접 시설 판정(우선순위 체인) — 화면 컨텍스트 버튼과 F 키 스마트 통합 상호작용이 공유
+  function computeContextAt(npx, npz) {
+    const dFire = Math.hypot(npx, npz);
+    if (dFire < 4.9) {
+      if (sitting) return { id: "campfire", text: "🚶 일어나기", action: function () { standUp(); }, dist: dFire };
+      return { id: "campfire", text: "🔥 불멍 앉기", action: function () { toggleSit(); }, dist: dFire };
+    }
+    const dChop = Math.hypot(npx - chopSpot.x, npz - chopSpot.z);
+    if (dChop < 2.8) return { id: "chop", text: "🪓 장작 패기 시작", action: function () { openChopModal(); }, dist: dChop };
+    const dFish = Math.hypot(npx - dockPos.x, npz - dockPos.z);
+    if (dFish < 3.0) return { id: "fish", text: "🎣 연못 낚시하기", action: function () { updateFishUI(); resetFishState(); openModal("fish-modal"); }, dist: dFish };
+    const dBoard = Math.hypot(npx - boardSpot.x, npz - boardSpot.z);
+    if (dBoard < 2.9) return { id: "board", text: "📋 게시판 열기", action: function () { renderNotes(); openModal("board-modal"); }, dist: dBoard };
+    const dShop = Math.hypot(npx - shopSpot.x, npz - shopSpot.z);
+    if (dShop < 2.9) return { id: "shop", text: "🛒 소품 상점 열기", action: function () { renderShop(); openModal("shop-modal"); }, dist: dShop };
+    const dTrain = Math.hypot(npx - trainCenter.x, npz - trainCenter.z);
+    if (dTrain < 4.2) return { id: "train", text: "🥊 허수아비·샌드백 공격!", action: function () { doAttack(); }, dist: dTrain };
+    const dArcade = Math.hypot(npx - arcadeHubSpot.x, npz - arcadeHubSpot.z);
+    if (dArcade < ARCADE_HUB_INTERACT_RADIUS) return { id: "arcade", text: "🕹️ 미니게임 허브", action: function () { openArcadeHubFromWorld(); }, dist: dArcade };
+    const dLucky = Math.hypot(npx - lottoBoothSpot.x, npz - lottoBoothSpot.z);
+    if (dLucky < LOTTO_BOOTH_INTERACT_RADIUS) return { id: "lucky", text: "🍀 럭키 캠프", action: function () { openLuckyCampBoothFromWorld(); }, dist: dLucky };
+    return null;
+  }
   contextBtn.addEventListener("click", function () {
     if (activeContextAction) activeContextAction();
   });
+
+  // =========================================================
+  // 18-D. v8.6: F 키 스마트 통합 상호작용
+  //   · 근접 시설 컨텍스트 버튼(모닥불 제외) > 내 텐트 레벨업 플로팅 > 축구장 프리킥 > 불넣기(doAddLog)
+  //   · 입력창 포커스 · 모달/채팅/메뉴 열림 · 프리킥 진행 중에는 동작하지 않음
+  // =========================================================
+  const SMART_MODAL_IDS = ["board-modal", "chop-modal", "fish-modal", "codex-modal", "shop-modal", "rank-modal", "variant-celebrate-modal", "reset-confirm-modal", "freekick-result-modal", "bet-modal", "dice-modal", "ladder-modal", "quiz-modal", "daily-mission-modal", "arcade-modal", "games-modal", "settle-notice-modal", "quiz-invite-modal"];
+  function isAnyBlockingModalOpen() {
+    for (let i = 0; i < SMART_MODAL_IDS.length; i++) {
+      const el = document.getElementById(SMART_MODAL_IDS[i]);
+      if (el && !el.classList.contains("hidden")) return true;
+    }
+    return false;
+  }
+  function isTypingElement(el) {
+    if (!el) return false;
+    const tag = String(el.tagName || "").toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable === true;
+  }
+  function isNearMyTentAt(npx, npz) {
+    const yd = (typeof yards !== "undefined" && yards && yards[2]) ? yards[2] : null;
+    if (!yd) return false;
+    return Math.hypot(npx - yd.cx, npz - yd.cz) < 4.9 || Math.hypot(npx - tentCoords[2].x, npz - tentCoords[2].z) < 3.6;
+  }
+  function canSmartInteract() {
+    if (!entered || photoMode) return false;
+    if (isTypingElement(document.activeElement)) return false;
+    if (isAnyBlockingModalOpen()) return false;
+    if (typeof freeKick !== "undefined" && freeKick && freeKick.active) return false;
+    if (chatOpen || isMenuOpen()) return false;
+    return true;
+  }
+  function currentInteractTarget() {
+    if (!entered || photoMode) return null;
+    const npx = playerObj.root.position.x, npz = playerObj.root.position.z;
+    const ctx = computeContextAt(npx, npz);
+    if (ctx && ctx.id !== "campfire") {
+      return { id: ctx.id, source: "context", label: ctx.text, dist: Math.round(ctx.dist * 1000) / 1000, action: ctx.action };
+    }
+    const tentBtn = document.getElementById("tent-upgrade-float-btn");
+    if (isNearMyTentAt(npx, npz)) {
+      const yd = yards[2], tc = tentCoords[2];
+      const d = Math.min(Math.hypot(npx - yd.cx, npz - yd.cz), Math.hypot(npx - tc.x, npz - tc.z));
+      return { id: "tent", source: "tent", label: (tentBtn && tentBtn.textContent) || "⬆️ 텐트 업그레이드", dist: Math.round(d * 1000) / 1000, action: function () { upgradeTent(); } };
+    }
+    if (inPitchZone(npx, npz) && !(typeof freeKick !== "undefined" && freeKick && freeKick.active)) {
+      const flb = document.getElementById("freekick-launch-btn");
+      return { id: "freekick", source: "pitch", label: (flb && flb.textContent) || "🎯 30초 프리킥", dist: 0, action: function () { startFreeKick(); } };
+    }
+    return { id: "campfire", source: "default", label: "🔥 불넣기", dist: Math.round(Math.hypot(npx, npz) * 1000) / 1000, action: function () { doAddLog(); } };
+  }
+  function pressSmartInteract() {
+    if (!canSmartInteract()) return { ok: false, blocked: true, id: null, source: null };
+    const target = currentInteractTarget();
+    if (!target) return { ok: false, blocked: false, id: null, source: null };
+    try { target.action(); } catch (e) {}
+    return { ok: true, blocked: false, id: target.id, source: target.source, label: target.label };
+  }
 
   // Projection helper
   const projV = new THREE.Vector3();
@@ -8745,54 +8938,45 @@
       playerObj.root.position.x *= s; playerObj.root.position.z *= s;
     }
 
-    // ---- Context prompt near spots ----
+    // ---- Context prompt near spots (v8.6: computeContextAt 로 계산 · F 키 스마트 통합 상호작용과 공유) ----
     if (entered && !photoMode) {
       const npx = playerObj.root.position.x, npz = playerObj.root.position.z;
-      let ctxText = "", ctxAct = null;
-      if (Math.hypot(npx, npz) < 4.9) {
-        if (sitting) { ctxText = "🚶 일어나기"; ctxAct = function () { standUp(); }; }
-        else { ctxText = "🔥 불멍 앉기"; ctxAct = function () { toggleSit(); }; }
-      } else if (Math.hypot(npx - chopSpot.x, npz - chopSpot.z) < 2.8) {
-        ctxText = "🪓 장작 패기 시작";
-        ctxAct = function () { openChopModal(); };
-      } else if (Math.hypot(npx - dockPos.x, npz - dockPos.z) < 3.0) {
-        ctxText = "🎣 연못 낚시하기";
-        ctxAct = function () { updateFishUI(); resetFishState(); openModal("fish-modal"); };
-      } else if (Math.hypot(npx - boardSpot.x, npz - boardSpot.z) < 2.9) {
-        ctxText = "📋 게시판 열기";
-        ctxAct = function () { renderNotes(); openModal("board-modal"); };
-      } else if (Math.hypot(npx - shopSpot.x, npz - shopSpot.z) < 2.9) {
-        ctxText = "🛒 소품 상점 열기";
-        ctxAct = function () { renderShop(); openModal("shop-modal"); };
-      } else if (Math.hypot(npx - trainCenter.x, npz - trainCenter.z) < 4.2) {
-        ctxText = "🥊 허수아비·샌드백 공격!";
-        ctxAct = function () { doAttack(); };
-      } else if (Math.hypot(npx - arcadeHubSpot.x, npz - arcadeHubSpot.z) < ARCADE_HUB_INTERACT_RADIUS) {
-        // v7.1: 🕹️ 미니게임 허브 3D 부스 근접 컨텍스트 버튼
-        ctxText = "🕹️ 미니게임 허브";
-        ctxAct = function () { openArcadeHubFromWorld(); };
-      } else if (Math.hypot(npx - lottoBoothSpot.x, npz - lottoBoothSpot.z) < LOTTO_BOOTH_INTERACT_RADIUS) {
-        // v8.3: 🍀 럭키 캠프 통합 3D 부스 근접 컨텍스트 버튼 → #games-modal (승부예측 · 미니로또 · 동전치기)
-        ctxText = "🍀 럭키 캠프";
-        ctxAct = function () { openLuckyCampBoothFromWorld(); };
-      }
-      if (ctxAct) {
-        if (contextBtn.textContent !== ctxText) contextBtn.textContent = ctxText;
+      const ctx = computeContextAt(npx, npz);
+      if (ctx) {
+        if (contextBtn.textContent !== ctx.text) contextBtn.textContent = ctx.text;
         contextBtn.classList.remove("hidden");
-        activeContextAction = ctxAct;
+        if (contextWrapEl) contextWrapEl.classList.remove("hidden");
+        // v8.6: [F] 키캡은 F가 실제로 실행하는 시설(모닥불 제외)에만 표시 — 모닥불에서 F = 불넣기
+        if (contextKeycapEl) contextKeycapEl.classList.toggle("hidden", ctx.id === "campfire");
+        activeContextAction = ctx.action;
+        activeContextId = ctx.id;
+        activeContextDist = ctx.dist;
       } else {
         contextBtn.classList.add("hidden");
+        if (contextWrapEl) contextWrapEl.classList.add("hidden");
+        if (contextKeycapEl) contextKeycapEl.classList.add("hidden");
         activeContextAction = null;
+        activeContextId = null;
+        activeContextDist = 0;
       }
       updateTentUpgradeFloat(npx, npz); // v7.0: 내 텐트 근처 플로팅 [⬆️ 텐트 Lv.N+1 (가격🪙)] 버튼
     } else if (photoMode) {
       contextBtn.classList.add("hidden");
+      if (contextWrapEl) contextWrapEl.classList.add("hidden");
+      if (contextKeycapEl) contextKeycapEl.classList.add("hidden");
       activeContextAction = null;
+      activeContextId = null;
+      activeContextDist = 0;
       updateTentUpgradeFloat(9999, 9999);
     }
 
     // v5.1: 팀 스코어보드 조건부 표시
     updateScoreboardVisibility();
+    // v8.6: 🔥 불넣기 [F] 키캡은 다른 근접 시설이 F를 가져가지 않을 때만 표시
+    if (logKeycapEl) {
+      const facilityByF = !!(activeContextId && activeContextId !== "campfire") || !!(tentWrapEl && !tentWrapEl.classList.contains("hidden")) || !!(freekickKeycapEl && freekickKeycapEl.classList.contains("visible"));
+      logKeycapEl.classList.toggle("hidden", facilityByF);
+    }
 
     // ---- Soccer ball physics (v5: 파워킥 히트스톱 · 울타리 바운드 · 5초 이탈 복귀 · 골 연출 · 넉백) ----
     // v8.4: 🎯 프리킥 챌린지 중에는 전용 비행/판정 로직(tickFreeKick)이 공을 담당 — 일반 축구 물리 생략
@@ -10165,9 +10349,10 @@
       try { checkTitles(true); } catch (e) {}
     },
     pushRemoteChat: function (id, name, text, kind) {
-      pushLastChat("p:" + id, name, text, false);
       const k = (kind === "boast") ? "boast" : "friend";
       const lim = (kind === "boast") ? 80 : 36;
+      // v8.6: 마지막 대화 배너는 유저가 직접 쓴 채팅(friend)만 — 친구 자랑(boast)은 [📢 알림] 탭으로만
+      if (k === "friend") pushLastChat("p:" + id, name, text, false);
       addChatMessage({ kind: k, name: name || "친구", text: String(text || "").slice(0, lim), ts: Date.now() });
     },
     applyServerProfile: applyServerProfile,
@@ -10652,6 +10837,31 @@
       setPos: function (x, z) { playerObj.root.position.set(Number(x) || 0, 0, Number(z) || 0); return { x: playerObj.root.position.x, z: playerObj.root.position.z }; },
       cam: function () { return { yaw: camYaw, pitch: camPitch }; },
       scoreboard: function () { return { visible: !!(teamScoreboardEl && teamScoreboardEl.classList.contains("visible")), hiddenClass: !!(teamScoreboardEl && teamScoreboardEl.classList.contains("hidden")), ariaHidden: teamScoreboardEl ? teamScoreboardEl.getAttribute("aria-hidden") : null, launchVisible: document.getElementById("freekick-launch-btn").classList.contains("visible"), launchText: document.getElementById("freekick-launch-btn").textContent }; }
+    },
+    // ---- v8.6 hooks: 💬 채팅/알림 탭 분리 ----
+    chatTabs: {
+      getTab: function () { return chatTab; },
+      setTab: setChatTab,
+      visibleMessages: function () { return visibleChatMessages().map(function (m) { return { ts: m.ts, time: m.time, name: m.name, text: m.text, kind: m.kind }; }); },
+      counts: function () { return { total: chatHistory.length, user: chatHistory.filter(isUserChatMessage).length, alerts: chatHistory.filter(isAlertMessage).length }; },
+      unread: function () { return { chat: chatUnread, alerts: chatAlertUnread }; },
+      alertDotHidden: function () { return !!(chatAlertDotEl && chatAlertDotEl.classList.contains("hidden")); },
+      limits: { max: CHAT_HISTORY_MAX, store: CHAT_HISTORY_STORE },
+      isUserKind: isUserChatKind
+    },
+    // ---- v8.6 hooks: F 키 스마트 통합 상호작용 ----
+    interact: {
+      currentTarget: function () {
+        const t = currentInteractTarget();
+        return t ? { id: t.id, source: t.source, label: t.label, dist: t.dist } : null;
+      },
+      pressF: function () { return pressSmartInteract(); },
+      canInteract: canSmartInteract,
+      contextId: function () { return activeContextId; },
+      keycaps: function () {
+        function st(id) { var el = document.getElementById(id); return el ? { exists: true, hidden: el.classList.contains("hidden"), visibleClass: el.classList.contains("visible") } : { exists: false }; }
+        return { context: st("context-keycap"), tent: st("tent-keycap"), freekick: st("freekick-keycap"), log: st("log-keycap") };
+      }
     }
   };
 
@@ -10674,8 +10884,11 @@
   updateOwnBuffLabel();
   refreshFirePanelSuperwoodBtn();
   if (chatText) pushLastChat("me", myChatName(), chatText, true);
+  renderLastChatBar();
+  updateChatTabUI();
   renderChatHistory();
   updateChatBadge();
+  updateAlertDot();
   syncOwnBubble();
   requestAnimationFrame(animate);
 })();
