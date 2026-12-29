@@ -1299,6 +1299,9 @@
     arcade: null,
     // ---- v8.3: 🪙 오늘의 동전치기 기록 (profile.__v4.coinFlick으로 동기화 · DB 추가 SQL 없음) ----
     coinFlick: null,
+    // ---- v8.4: 🎯 30초 과녁 프리킥 최고 기록 (profile.__v4.freeKick으로 동기화 · DB 추가 SQL 없음) ----
+    freeKick: null,
+    freeKickBest: 0,
     // ---- v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 중복 방지 키 ----
     dailyMission: null,
     supportFund: { date: "" },
@@ -1310,7 +1313,7 @@
     return SHOP_ITEMS.some(function (it) { return it.id === id; });
   });
   progress.tentLv = Math.max(1, Math.floor(progress.tentLv || 1));
-  ["coins", "xp", "logs", "fireLevelLogs", "goals", "fishCount", "fishBest", "streak", "comboBest", "trainingHits", "chopBest", "chopPlays", "quizCorrect", "quizBestStreak", "quizWins", "rodLv", "rodMax", "sitCount", "betCount"].forEach(function (k) {
+  ["coins", "xp", "logs", "fireLevelLogs", "goals", "fishCount", "fishBest", "streak", "comboBest", "trainingHits", "chopBest", "chopPlays", "quizCorrect", "quizBestStreak", "quizWins", "rodLv", "rodMax", "sitCount", "betCount", "freeKickBest"].forEach(function (k) {
     if (typeof progress[k] !== "number" || !isFinite(progress[k])) progress[k] = defaultProgress[k];
   });
   // v6.0: 낚싯대 레벨/마일스톤/칭호 정규화
@@ -1387,6 +1390,10 @@
   // v8.3: 오늘의 동전치기 기록 정규화 (기존 데이터 호환 · 기본값 안전 처리)
   if (progress.coinFlick && typeof progress.coinFlick !== "object") progress.coinFlick = null;
   progress.coinFlick = normalizeCoinFlickRecords(progress.coinFlick);
+  // v8.4: 🎯 30초 프리킥 기록 정규화 (함수 선언은 스코프 내 호이스팅)
+  if (progress.freeKick && typeof progress.freeKick !== "object") progress.freeKick = null;
+  progress.freeKick = normalizeFreeKickRecords(progress.freeKick);
+  progress.freeKickBest = Math.max(Math.floor(Number(progress.freeKickBest) || 0), progress.freeKick.bestScore || 0);
   // v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 키 정규화 (기존 데이터 호환 · 기본값 안전 처리)
   if (!progress.supportFund || typeof progress.supportFund !== "object") progress.supportFund = { date: "" };
   if (typeof progress.supportFund.date !== "string") progress.supportFund.date = "";
@@ -1426,6 +1433,9 @@
       arcade: normalizeArcadeRecords(progress.arcade),
       // v8.3: 🪙 오늘의 동전치기 기록 (profile.__v4.coinFlick — DB 추가 SQL 없음)
       coinFlick: normalizeCoinFlickRecords(progress.coinFlick),
+      // v8.4: 🎯 30초 프리킥 최고 기록 (profile.__v4.freeKick — DB 추가 SQL 없음)
+      freeKick: normalizeFreeKickRecords(progress.freeKick),
+      freeKickBest: progress.freeKickBest || 0,
       // v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 키 (기존 JSONB · 추가 SQL 없음)
       dailyMission: progress.dailyMission ? Object.assign({}, progress.dailyMission) : null,
       supportFund: { date: (progress.supportFund && progress.supportFund.date) || "" },
@@ -2078,8 +2088,8 @@
       }
     });
   }
-  // 메뉴 항목: 누르면 메뉴가 자동으로 닫힘 (v6.0: 3개 섹션 · v8.2: 🍀 예측 · 로또 1버튼 통합으로 놀이/활동 6개)
-  const MENU_ITEM_IDS = ["profile-btn", "menu-home-btn", "open-shop-btn", "open-chop-btn", "open-fish-btn", "open-bet-btn", "open-board-btn", "open-rank-btn", "photo-btn", "open-arcade-btn", "open-games-btn", "time-btn", "menu-match-target-btn"];
+  // 메뉴 항목: 누르면 메뉴가 자동으로 닫힘 (v6.0: 3개 섹션 · v8.2: 🍀 예측 · 로또 1버튼 통합 · v8.4: ⚽ 축구장 바로가기 추가)
+  const MENU_ITEM_IDS = ["profile-btn", "menu-home-btn", "open-shop-btn", "open-chop-btn", "open-fish-btn", "open-bet-btn", "open-board-btn", "open-rank-btn", "photo-btn", "open-arcade-btn", "open-games-btn", "open-pitch-btn", "time-btn", "menu-match-target-btn"];
   MENU_ITEM_IDS.forEach(function (id) {
     const b = document.getElementById(id);
     if (b) b.addEventListener("click", function () { closeMenu(); });
@@ -3293,6 +3303,8 @@
     if (window.CoinFlick && typeof window.CoinFlick.open === "function") window.CoinFlick.open();
     else openGamesTab("coinflick");
   });
+  // v8.4: ⚽ 축구장 바로가기 — 클릭 시 축구장 입구 앞으로 즉시 텔레포트 + 카메라가 골대/필드 방향
+  document.getElementById("open-pitch-btn").addEventListener("click", function () { jumpToPitchEntrance(); });
 
   // =========================================================
   // 12. Three.js Scene (확장된 캠핑장 · WORLD_RADIUS 30)
@@ -3429,13 +3441,25 @@
   const GOAL_HALF_W = 1.9;
   const GOAL_HEIGHT = 2.0;
   const GOAL_NET_DEPTH = 1.15;
-  // v5.2: 축구장 외곽 낮은 나무 울타리 (바운스 + 남쪽 중앙 입구)
+  // v5.2: 축구장 외곽 낮은 나무 울타리 (바운스 + 중앙 입구)
+  // v8.4: 입구를 모닥불·스폰(북쪽) 방향으로 이전 — 기존 남쪽 입구는 닫고 북쪽 중앙에 아치 입구 설치
   const FENCE_HALF_X = PITCH_HALF_W + 1.0; // 11.0
   const FENCE_HALF_Z = PITCH_HALF_D + 1.0; // 7.0
-  const FENCE_SOUTH_GAP = 2.2;
+  const FENCE_NORTH_GAP = 2.2;             // v8.4: 북쪽 중앙 입구 반폭 (모닥불/스폰 쪽)
+  const FENCE_SOUTH_GAP = 0;               // v8.4: 남쪽 입구 닫힘 (연속 울타리)
   const FENCE_Z_N = PITCH_Z - FENCE_HALF_Z; // 12
   const FENCE_Z_S = PITCH_Z + FENCE_HALF_Z; // 26
   const FENCE_HEIGHT = 0.85;
+  // v8.4: 스코어보드 자동 노출 구역 = 축구장 울타리 + 여유 마진 1.5m
+  const FIELD_MARGIN = 1.5;
+  const FIELD_BOUNDS = {
+    minX: -FENCE_HALF_X - FIELD_MARGIN, maxX: FENCE_HALF_X + FIELD_MARGIN,
+    minZ: FENCE_Z_N - FIELD_MARGIN, maxZ: FENCE_Z_S + FIELD_MARGIN
+  };
+  // v8.4: 축구장 입구 앞 텔레포트 지점 (북쪽 아치 앞 0.8m · 구역 안) + 입구 아치 치수
+  const PITCH_ENTRANCE = { x: 0, z: FENCE_Z_N - 0.8 };
+  const PITCH_GATE_POST_X = FENCE_NORTH_GAP + 0.25; // 아치 기둥 x (입구 바깥)
+  const PITCH_GATE_HEIGHT = 2.65;
   // v5.2: A팀(빨강) / B팀(파랑) 발판 — 확장된 울타리 바깥 골대 옆 (겹침 없음)
   const teamPads = {
     A: { team: "A", x: -(FENCE_HALF_X + 2.2), z: PITCH_Z - 1.2, r: 1.25 },
@@ -4303,10 +4327,11 @@
   let ballResetCooldown = 0;
 
   // ---- v5: 축구장 외곽 낮은 나무 울타리 (시각 + 충돌 바운더리) ----
+  // v8.4: 북쪽 중앙에 입구 개구부(모닥불/스폰 방향) · 남쪽은 닫힌 연속 울타리
   const fenceSegments = [
-    { x1: -FENCE_HALF_X, z1: FENCE_Z_N, x2: FENCE_HALF_X, z2: FENCE_Z_N }, // 북
-    { x1: -FENCE_HALF_X, z1: FENCE_Z_S, x2: -FENCE_SOUTH_GAP, z2: FENCE_Z_S }, // 남(서쪽)
-    { x1: FENCE_SOUTH_GAP, z1: FENCE_Z_S, x2: FENCE_HALF_X, z2: FENCE_Z_S }, // 남(동쪽)
+    { x1: -FENCE_HALF_X, z1: FENCE_Z_N, x2: -PITCH_GATE_POST_X, z2: FENCE_Z_N }, // 북(서쪽)
+    { x1: PITCH_GATE_POST_X, z1: FENCE_Z_N, x2: FENCE_HALF_X, z2: FENCE_Z_N }, // 북(동쪽)
+    { x1: -FENCE_HALF_X, z1: FENCE_Z_S, x2: FENCE_HALF_X, z2: FENCE_Z_S }, // 남(닫힘)
     { x1: -FENCE_HALF_X, z1: FENCE_Z_N, x2: -FENCE_HALF_X, z2: FENCE_Z_S }, // 서
     { x1: FENCE_HALF_X, z1: FENCE_Z_N, x2: FENCE_HALF_X, z2: FENCE_Z_S } // 동
   ];
@@ -4332,6 +4357,105 @@
       scene.add(rail);
     });
   });
+
+  // ---- v8.4: ⚽ 축구장 입구 아치 · 표지판 · 안내 디딤돌 (북쪽 중앙 · 모닥불/스폰 직선 방향) ----
+  //   모닥불에서 돌아가지 않고 직선으로 보이는 위치 · 기둥은 기존 울타리 벽 구간(PITCH_GATE_POST_X)이라 별도 콜라이더 없음
+  const pitchGateGroup = new THREE.Group();
+  pitchGateGroup.name = "pitch-gate";
+  pitchGateGroup.position.set(0, 0, FENCE_Z_N);
+  const gateWoodMat = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.85 });
+  const gateGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.45, emissive: 0x6b4a00, emissiveIntensity: 0.35 });
+  const gateBallMat = new THREE.MeshStandardMaterial({ color: 0xfbfbfb, roughness: 0.4, flatShading: true });
+  sharedMats.push(gateWoodMat, gateGoldMat, gateBallMat);
+  const pitchGatePillars = [];
+  [-1, 1].forEach(function (sx) {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, PITCH_GATE_HEIGHT, 10), gateWoodMat);
+    pillar.position.set(sx * PITCH_GATE_POST_X, PITCH_GATE_HEIGHT / 2, 0);
+    pillar.castShadow = true;
+    pillar.name = "pitch-gate-pillar";
+    pitchGateGroup.add(pillar);
+    pitchGatePillars.push(pillar);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 9), gateGoldMat);
+    cap.position.set(sx * PITCH_GATE_POST_X, PITCH_GATE_HEIGHT + 0.08, 0);
+    cap.name = "pitch-gate-finial";
+    pitchGateGroup.add(cap);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.245, 0.16, 10), gateGoldMat);
+    band.position.set(sx * PITCH_GATE_POST_X, 0.34, 0);
+    pitchGateGroup.add(band);
+    const miniBall = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), gateBallMat);
+    miniBall.position.set(sx * PITCH_GATE_POST_X, PITCH_GATE_HEIGHT - 0.34, 0.22);
+    miniBall.name = "pitch-gate-ball";
+    pitchGateGroup.add(miniBall);
+  });
+  const gateBar = new THREE.Mesh(new THREE.BoxGeometry(PITCH_GATE_POST_X * 2 + 0.55, 0.24, 0.24), gateWoodMat);
+  gateBar.position.set(0, PITCH_GATE_HEIGHT + 0.02, 0);
+  gateBar.name = "pitch-gate-crossbar";
+  pitchGateGroup.add(gateBar);
+  const gateBarTrim = new THREE.Mesh(new THREE.BoxGeometry(PITCH_GATE_POST_X * 2 + 0.2, 0.06, 0.3), gateGoldMat);
+  gateBarTrim.position.set(0, PITCH_GATE_HEIGHT + 0.16, 0);
+  pitchGateGroup.add(gateBarTrim);
+  function drawPitchGateSign(sp) {
+    const canvas = sp.userData.canvas;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(20, 34, 22, 0.92)";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 46); ctx.fill();
+    ctx.lineWidth = 8; ctx.strokeStyle = "#ffd166";
+    roundRect(ctx, 8, 8, W - 16, H - 16, 46); ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = "#4ade80";
+    roundRect(ctx, 24, 24, W - 48, H - 48, 34); ctx.stroke();
+    [52, W - 52].forEach(function (cx) {
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath(); ctx.arc(cx, H / 2, 10, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    let fs = 86;
+    do {
+      ctx.font = "900 " + fs + "px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Color Emoji', sans-serif";
+      fs -= 2;
+    } while (ctx.measureText(sp.userData.text).width > W - 150 && fs > 30);
+    ctx.fillStyle = "#fff8ee";
+    ctx.fillText(sp.userData.text, W / 2, H / 2 - 14);
+    ctx.font = "800 34px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+    ctx.fillStyle = "#b9f6ca";
+    ctx.fillText(sp.userData.subText, W / 2, H / 2 + 56);
+    sp.userData.tex.needsUpdate = true;
+  }
+  function makePitchGateSign() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768; canvas.height = 224;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.name = "pitch-gate-sign";
+    sp.userData.text = "⚽ 축구장";
+    sp.userData.subText = "입구 · 30초 프리킥";
+    sp.userData.canvas = canvas; sp.userData.tex = tex;
+    drawPitchGateSign(sp);
+    sp.scale.set(4.8, 1.4, 1);
+    sp.position.set(0, PITCH_GATE_HEIGHT + 1.05, 0);
+    sp.renderOrder = 31;
+    return sp;
+  }
+  const pitchGateSign = makePitchGateSign();
+  pitchGateGroup.add(pitchGateSign);
+  scene.add(pitchGateGroup);
+  // 안내 디딤돌: 모닥불 광장(z≈8.8) → 북쪽 입구(z≈11.3)까지 직선으로 시선 유도 (충돌 없음)
+  const pitchSteppingStones = [];
+  const stoneMatA = new THREE.MeshStandardMaterial({ color: 0xc9bfa8, roughness: 0.95 });
+  const stoneMatB = new THREE.MeshStandardMaterial({ color: 0xb8ad95, roughness: 0.95 });
+  sharedMats.push(stoneMatA, stoneMatB);
+  for (let i = 0; i < 5; i++) {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.06, 14), i % 2 === 0 ? stoneMatA : stoneMatB);
+    st.position.set(i % 2 === 0 ? -0.14 : 0.14, 0.035, 8.8 + i * 0.62);
+    st.name = "pitch-stepping-stone";
+    st.receiveShadow = true;
+    scene.add(st);
+    pitchSteppingStones.push(st);
+  }
 
   // ---- v5: A팀(빨강) / B팀(파랑) 3D 발판 (골대 옆) ----
   const teamPadMeshes = {};
@@ -5768,8 +5892,13 @@
           photoPitch = Math.max(0.06, Math.min(1.2, photoPitch + dy * 0.005));
         }
       } else {
-        camYaw -= dx * 0.007;
-        camPitch = Math.max(0.18, Math.min(1.22, camPitch + dy * 0.005));
+        if (freeKick.active) {
+          // v8.4: 프리킥 조준 — 화면 드래그로 과녁 좌우·상하 이동
+          if (typeof setFreeKickAim === "function") setFreeKickAim(freeKick.aimZ + dx * 0.011, freeKick.aimY - dy * 0.007);
+        } else {
+          camYaw -= dx * 0.007;
+          camPitch = Math.max(0.18, Math.min(1.22, camPitch + dy * 0.005));
+        }
       }
     }
   });
@@ -5836,6 +5965,7 @@
   // ---- Actions ----
   function doJump() {
     if (!entered || photoMode) return;
+    if (freeKick.active) return; // v8.4: 프리킥 중에는 점프 잠금 (조준·슈팅에 집중)
     if (sitting) standUp();
     const p = playerObj.root.position;
     if (grounded) {
@@ -5910,6 +6040,8 @@
   }
   function doAttack() {
     if (!entered || photoMode || attackCooldown > 0) return;
+    // v8.4: 🎯 프리킥 챌린지 중 E / 공격·슛 버튼 = 슈팅
+    if (freeKick.active) { shootFreeKick(); return; }
     attackCooldown = ATTACK_COOLDOWN;
     attackTimer = ATTACK_ANIM;
     spawnSlash();
@@ -6382,6 +6514,7 @@
   function openEntryScreen() {
     closeChat();
     closeMenu();
+    if (freeKick.active) endFreeKick("exit"); // v8.4: 프리킥 진행 중 입장 화면으로 나가면 정리(보상 정산 · 결과 모달 생략)
     entered = false;
     renderCustomizerUI();
     hud.classList.add("hidden");
@@ -7021,6 +7154,613 @@
   });
   document.getElementById("ladder-build-btn").addEventListener("click", buildLadder);
 
+  // =========================================================
+  // 18-C. v8.4: 🎯 30초 과녁 프리킥 챌린지
+  //   - 골대 정면 슈팅 위치 고정 · 골대 안쪽 3D 과녁 (구석 50 / 중앙·상단 100 / 5초 주기로 좌우 이동하는 황금 과녁 150 + 시간 +2초)
+  //   - E / 슛! 버튼 슈팅 → 판정 → 0.5초 뒤 공 자동 리스폰 · 연속 명중 콤보 (2연속 x1.5 · 4연속↑ x2.0, 빗나가면 초기화)
+  //   - 보상: 기본 Math.min(150, floor(score/10))코인 · Math.min(120, floor(score/12))XP
+  //           + 일일 첫 판 +50코인 · PB +50코인/+40XP · 1위 탈환 +100코인/+80XP(채팅 로그만 · 게시판 X)
+  //   - 기록: progress.freeKick ↔ profile.__v4.freeKick ↔ broadcast("freekick") ↔ localStorage (추가 SQL 없음)
+  // =========================================================
+  const FK_GOAL_SIDE = 1;                              // 오른쪽(B) 골대 (x = +PITCH_HALF_W) 정면
+  const FK_GOAL_X = FK_GOAL_SIDE * PITCH_HALF_W;       // 10
+  const FK_GOAL_PLANE_X = FK_GOAL_X - 0.2 * FK_GOAL_SIDE; // 9.8 (골대 안쪽 과녁 평면)
+  const FK_SHOT_X = FK_GOAL_X - 5.2;                   // 4.8
+  const FK_SHOT_Z = PITCH_Z;
+  const FK_DURATION = 30;
+  const FK_GOLDEN_EXT_SEC = 2;
+  const FK_GOLDEN_EXT_CAP = 10;
+  const FK_RESPAWN_DELAY = 0.5;
+  const FK_GOLDEN_PERIOD = 5;                          // 5초 주기로 좌우 왕복
+  const FK_GOLDEN_AMP = 1.0;                           // 골대 폭(±1.9) 안쪽 좌우 이동 반폭
+  const FK_FLIGHT_TIME = 0.22;
+  const FK_AIM_MIN_Z = PITCH_Z - GOAL_HALF_W + 0.28;   // 17.38
+  const FK_AIM_MAX_Z = PITCH_Z + GOAL_HALF_W - 0.28;   // 20.62
+  const FK_AIM_MIN_Y = 0.35;
+  const FK_AIM_MAX_Y = GOAL_HEIGHT - 0.22;             // 1.78
+  const FK_AIM_SPEED_Z = 2.8;                          // m/s (좌우)
+  const FK_AIM_SPEED_Y = 1.7;                          // m/s (상하)
+  const FK_TARGETS = {
+    cornerL: { id: "cornerL", label: "50", score: 50, z: PITCH_Z - 1.45, y: 0.45, r: 0.44, color: 0x60a5fa },
+    cornerR: { id: "cornerR", label: "50", score: 50, z: PITCH_Z + 1.45, y: 0.45, r: 0.44, color: 0x60a5fa },
+    center: { id: "center", label: "100", score: 100, z: PITCH_Z, y: 0.82, r: 0.42, color: 0xffb347 },
+    top: { id: "top", label: "100", score: 100, z: PITCH_Z, y: 1.68, r: 0.32, color: 0xffb347 }
+  };
+  const FK_GOLDEN = { id: "golden", label: "150", score: 150, y: 1.28, r: 0.28, color: 0xffd166, golden: true };
+  const FK_FIXED_ORDER = ["center", "top", "cornerL", "cornerR"];
+  const FK_REWARDS = { coinDiv: 10, coinCap: 150, xpDiv: 12, xpCap: 120, dailyCoins: 50, pbCoins: 50, pbXp: 40, takeoverCoins: 100, takeoverXp: 80 };
+  const FK_COMBO = { m1At: 2, m1: 1.5, m2At: 4, m2: 2.0 };
+  const FK_BALL_FEET = { x: FK_SHOT_X + 0.78, y: 0.44, z: FK_SHOT_Z };
+  // 프리킥 사선 슈팅 카메라 (유저·공은 화면 왼쪽, 골대 과녁은 중앙 — 세로 모바일에서도 아바타가 과녁을 가리지 않음)
+  const FK_CAM = { x: FK_SHOT_X - 5.4, y: 3.25, z: FK_SHOT_Z + 2.6, lookX: FK_GOAL_PLANE_X - 0.2, lookY: 1.0, lookZ: PITCH_Z - 0.25 };
+
+  function freeKickGoldenZAt(clock) {
+    const c = (typeof clock === "number" && isFinite(clock)) ? clock : 0;
+    return PITCH_Z + Math.cos((c / FK_GOLDEN_PERIOD) * Math.PI * 2) * FK_GOLDEN_AMP;
+  }
+  function freeKickMultiplierFor(streak) {
+    const s = Math.max(0, Math.floor(Number(streak) || 0));
+    return s >= FK_COMBO.m2At ? FK_COMBO.m2 : (s >= FK_COMBO.m1At ? FK_COMBO.m1 : 1);
+  }
+  // 순수 판정 함수: 과녁 좌표(z, y) + 시각(clock) → 맞은 과녁 정의 or null (황금 과녁 우선)
+  function freeKickTargetAt(z, y, clock) {
+    const c = (typeof clock === "number" && isFinite(clock)) ? clock : freeKick.clock;
+    const gz = freeKickGoldenZAt(c);
+    if (Math.hypot(z - gz, y - FK_GOLDEN.y) <= FK_GOLDEN.r + 0.05) return Object.assign({ z: gz }, FK_GOLDEN);
+    for (let i = 0; i < FK_FIXED_ORDER.length; i++) {
+      const t = FK_TARGETS[FK_FIXED_ORDER[i]];
+      if (Math.hypot(z - t.z, y - t.y) <= t.r + 0.05) return t;
+    }
+    return null;
+  }
+  // 순수 보상 계산 함수
+  function computeFreeKickRewards(score, flags) {
+    flags = flags || {};
+    const sc = Math.max(0, Math.floor(Number(score) || 0));
+    const baseCoins = Math.min(FK_REWARDS.coinCap, Math.floor(sc / FK_REWARDS.coinDiv));
+    const baseXp = Math.min(FK_REWARDS.xpCap, Math.floor(sc / FK_REWARDS.xpDiv));
+    const dailyCoins = flags.dailyFirst ? FK_REWARDS.dailyCoins : 0;
+    const pbCoins = flags.isPB ? FK_REWARDS.pbCoins : 0, pbXp = flags.isPB ? FK_REWARDS.pbXp : 0;
+    const tkCoins = flags.isTakeover ? FK_REWARDS.takeoverCoins : 0, tkXp = flags.isTakeover ? FK_REWARDS.takeoverXp : 0;
+    return {
+      baseCoins: baseCoins, baseXp: baseXp,
+      dailyCoins: dailyCoins,
+      pbCoins: pbCoins, pbXp: pbXp,
+      tkCoins: tkCoins, tkXp: tkXp,
+      coinCapReached: sc / FK_REWARDS.coinDiv >= FK_REWARDS.coinCap,
+      xpCapReached: sc / FK_REWARDS.xpDiv >= FK_REWARDS.xpCap,
+      totalCoins: baseCoins + dailyCoins + pbCoins + tkCoins,
+      totalXpBase: baseXp + pbXp + tkXp
+    };
+  }
+
+  // ---- 3D 과녁 · 조준선 · 황금 과녁 ----
+  const fkGroup = new THREE.Group();
+  fkGroup.name = "freekick-group";
+  fkGroup.visible = false;
+  scene.add(fkGroup);
+  function makeFkTargetMesh(def, isGolden) {
+    const g = new THREE.Group();
+    g.name = isGolden ? "fk-target-golden" : ("fk-target-" + def.id);
+    g.position.set(FK_GOAL_PLANE_X, def.y, def.z || PITCH_Z);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(def.r - 0.07, def.r, 36),
+      new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+    );
+    ring.rotation.y = -Math.PI / 2;
+    ring.name = g.name + "-ring";
+    g.add(ring);
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(def.r - 0.07, 32),
+      new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: isGolden ? 0.34 : 0.18, side: THREE.DoubleSide, depthWrite: false })
+    );
+    disc.rotation.y = -Math.PI / 2;
+    disc.position.x = 0.005;
+    disc.name = g.name + "-disc";
+    g.add(disc);
+    const canvas = document.createElement("canvas");
+    canvas.width = 200; canvas.height = 110;
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, 200, 110);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "900 54px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+      ctx.lineWidth = 9; ctx.strokeStyle = "rgba(10, 14, 24, 0.88)";
+      ctx.strokeText(def.label, 100, isGolden ? 42 : 56);
+      ctx.fillStyle = isGolden ? "#ffe066" : "#ffffff";
+      ctx.fillText(def.label, 100, isGolden ? 42 : 56);
+      if (isGolden) {
+        ctx.font = "900 30px 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+        ctx.lineWidth = 7;
+        ctx.strokeText("+2초", 100, 88);
+        ctx.fillStyle = "#fff3c4";
+        ctx.fillText("+2초", 100, 88);
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+    sp.scale.set(isGolden ? 0.74 : 0.62, isGolden ? 0.41 : 0.34, 1);
+    sp.position.set(0.04, 0, 0);
+    sp.renderOrder = 33;
+    sp.name = g.name + "-label";
+    g.add(sp);
+    g.userData.targetDef = def;
+    g.userData.isGolden = !!isGolden;
+    g.userData.labelText = def.label;
+    return g;
+  }
+  const fkTargetMeshes = {};
+  FK_FIXED_ORDER.forEach(function (id) {
+    const m = makeFkTargetMesh(FK_TARGETS[id], false);
+    fkTargetMeshes[id] = m;
+    fkGroup.add(m);
+  });
+  fkTargetMeshes.golden = makeFkTargetMesh(FK_GOLDEN, true);
+  fkTargetMeshes.golden.position.z = freeKickGoldenZAt(0);
+  fkGroup.add(fkTargetMeshes.golden);
+  const fkReticle = new THREE.Group();
+  fkReticle.name = "fk-reticle";
+  const fkRetRing = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide }));
+  fkRetRing.rotation.y = -Math.PI / 2;
+  fkReticle.add(fkRetRing);
+  const fkRetDot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16), new THREE.MeshBasicMaterial({ color: 0xff4d5a, side: THREE.DoubleSide }));
+  fkRetDot.rotation.y = -Math.PI / 2; fkRetDot.position.x = 0.012;
+  fkReticle.add(fkRetDot);
+  fkReticle.position.set(FK_GOAL_PLANE_X - 0.38, 0.82, PITCH_Z);
+  fkGroup.add(fkReticle);
+
+  const fkHold = { left: false, right: false, up: false, down: false };
+  const freeKick = {
+    active: false, phase: "idle", // idle | ready | flying | respawn | ended
+    time: 0, extSec: 0, clock: 0, score: 0, shots: 0, hits: 0, streak: 0, maxCombo: 0,
+    aimZ: PITCH_Z, aimY: 0.82,
+    flightT: 0, flightDur: FK_FLIGHT_TIME, flightFrom: { x: 0, y: 0, z: 0 }, flightTo: { z: PITCH_Z, y: 0.98 },
+    respawnT: 0, prev: null, lastResult: null, result: null
+  };
+
+  function setFreeKickAim(z, y) {
+    if (typeof z === "number" && isFinite(z)) freeKick.aimZ = Math.max(FK_AIM_MIN_Z, Math.min(FK_AIM_MAX_Z, z));
+    if (typeof y === "number" && isFinite(y)) freeKick.aimY = Math.max(FK_AIM_MIN_Y, Math.min(FK_AIM_MAX_Y, y));
+    if (fkReticle) { fkReticle.position.z = freeKick.aimZ; fkReticle.position.y = freeKick.aimY; }
+    return { z: freeKick.aimZ, y: freeKick.aimY };
+  }
+  function updateFreeKickMeshes() {
+    const gz = freeKickGoldenZAt(freeKick.clock);
+    if (fkTargetMeshes.golden) {
+      fkTargetMeshes.golden.position.z = gz;
+      const pulse = 1 + Math.sin(freeKick.clock * 7.5) * 0.07;
+      fkTargetMeshes.golden.scale.set(1, pulse, pulse);
+      fkTargetMeshes.golden.rotation.x = freeKick.clock * 1.6;
+    }
+    if (fkReticle) {
+      fkReticle.position.z = freeKick.aimZ;
+      fkReticle.position.y = freeKick.aimY;
+      fkReticle.visible = freeKick.phase !== "flying";
+    }
+  }
+  function updateFreeKickHUD() {
+    const tm = document.getElementById("fk-time");
+    if (tm) tm.textContent = Math.max(0, freeKick.time).toFixed(1);
+    const sc = document.getElementById("fk-score");
+    if (sc) sc.textContent = String(freeKick.score);
+    const cb = document.getElementById("fk-combo");
+    if (cb) cb.textContent = "x" + freeKickMultiplierFor(freeKick.streak).toFixed(1);
+    const st = document.getElementById("fk-streak");
+    if (st) st.textContent = freeKick.streak + "연속";
+    const ex = document.getElementById("fk-ext");
+    if (ex) ex.textContent = "+" + freeKick.extSec + "초";
+  }
+
+  function startFreeKick() {
+    if (!entered || photoMode) return false;
+    if (freeKick.active) return false;
+    if (sitting) standUp();
+    closeModal("freekick-result-modal");
+    closeMenu();
+    freeKick.prev = {
+      x: playerObj.root.position.x, y: playerObj.root.position.y, z: playerObj.root.position.z,
+      rot: playerObj.root.rotation.y, camYaw: camYaw, camPitch: camPitch
+    };
+    freeKick.active = true;
+    freeKick.phase = "ready";
+    freeKick.time = FK_DURATION;
+    freeKick.extSec = 0;
+    freeKick.clock = 0;
+    freeKick.score = 0; freeKick.shots = 0; freeKick.hits = 0; freeKick.streak = 0; freeKick.maxCombo = 0;
+    freeKick.aimZ = PITCH_Z; freeKick.aimY = 0.82;
+    freeKick.flightT = 0; freeKick.respawnT = 0;
+    freeKick.lastResult = null; freeKick.result = null;
+    // 유저·공을 골대 정면 슈팅 위치에 고정
+    playerObj.root.position.set(FK_SHOT_X, 0, FK_SHOT_Z);
+    pVy = 0; grounded = true; jumpsUsed = 0; flipTimer = 0; knockSelfT = 0; attackCooldown = 0;
+    playerObj.root.rotation.y = Math.PI / 2; // +x (골대 방향)
+    camYaw = -Math.PI / 2; camPitch = 0.36;
+    camera.position.set(FK_CAM.x, FK_CAM.y, FK_CAM.z); // 즉시 프리킥 뷰로 전환
+    ballState.vx = 0; ballState.vz = 0; ballState.vy = 0;
+    ball.position.set(FK_BALL_FEET.x, FK_BALL_FEET.y, FK_BALL_FEET.z);
+    ball.rotation.set(0, 0, 0);
+    ball.visible = true; ball.scale.setScalar(1);
+    goalPending = false; goalTimer = 0; ballOutTimer = 0; ballOutWarned = false; ballPower = 0;
+    fkGroup.visible = true;
+    updateFreeKickMeshes();
+    updateFreeKickHUD();
+    const hud = document.getElementById("freekick-hud");
+    if (hud) hud.classList.remove("hidden");
+    const lb = document.getElementById("freekick-launch-btn");
+    if (lb) { lb.textContent = "⏹ 프리킥 종료"; lb.classList.add("active"); }
+    spawnRing(FK_BALL_FEET.x, 0.08, FK_BALL_FEET.z, 0xffe066, 0.5, 2.6, 0.5, 0.08);
+    sfx("click");
+    showToast("🎯 30초 프리킥 시작!");
+    updateScoreboardVisibility();
+    return true;
+  }
+
+  function shootFreeKick() {
+    if (!freeKick.active || freeKick.phase !== "ready") return false;
+    freeKick.phase = "flying";
+    freeKick.flightT = 0;
+    freeKick.flightDur = FK_FLIGHT_TIME;
+    const b = ball.position;
+    freeKick.flightFrom = { x: b.x, y: b.y, z: b.z };
+    freeKick.flightTo = { z: freeKick.aimZ, y: freeKick.aimY };
+    freeKick.shots += 1;
+    attackTimer = ATTACK_ANIM;
+    shakeTimer = 0.22; shakePower = 0.32;
+    spawnRing(b.x + 0.2, 0.1, b.z, 0xffffff, 0.3, 1.7, 0.3, 0.07);
+    spawnBurst(b.x + 0.2, 0.3, b.z, [0xffffff, 0xffe066, 0x93c5fd], 10, 0.1);
+    spawnPopup(b.x, 1.15, b.z, "슛!", "combo");
+    sfx("kick");
+    updateFreeKickMeshes();
+    updateFreeKickHUD();
+    return true;
+  }
+
+  function judgeFreeKickShot() {
+    const hit = freeKickTargetAt(freeKick.flightTo.z, freeKick.flightTo.y, freeKick.clock);
+    const impact = { x: FK_GOAL_PLANE_X, y: freeKick.flightTo.y, z: freeKick.flightTo.z };
+    let points = 0, mul = 1, golden = false, extended = 0;
+    if (hit) {
+      freeKick.streak += 1;
+      freeKick.hits += 1;
+      mul = freeKickMultiplierFor(freeKick.streak);
+      points = Math.round(hit.score * mul);
+      freeKick.score += points;
+      golden = !!hit.golden;
+      if (golden) {
+        extended = Math.min(FK_GOLDEN_EXT_SEC, Math.max(0, FK_GOLDEN_EXT_CAP - freeKick.extSec));
+        freeKick.extSec += extended;
+        freeKick.time += extended;
+      }
+      freeKick.maxCombo = Math.max(freeKick.maxCombo, freeKick.streak);
+      spawnBurst(impact.x, impact.y, impact.z, [hit.color || 0xffe066, 0xffffff, 0xffe066], golden ? 20 : 12, golden ? 0.13 : 0.1);
+      spawnRing(impact.x, impact.y, impact.z, hit.color || 0xffe066, 0.25, golden ? 3.0 : 2.0, 0.45, 0.07);
+      spawnPopup(impact.x - 0.2, impact.y + 0.35, impact.z, "+" + points + (mul > 1 ? " (x" + mul.toFixed(1) + ")" : ""), "gold");
+      if (golden) spawnPopup(impact.x - 0.2, impact.y + 0.9, impact.z, "✨ 황금 과녁! " + (extended > 0 ? "+" + extended + "초" : "연장 한도"), "gold");
+      else if (freeKick.streak >= FK_COMBO.m1At) spawnPopup(impact.x - 0.2, impact.y + 0.85, impact.z, "🔥 " + freeKick.streak + "연속 x" + mul.toFixed(1) + "!", "combo");
+      sfx(golden ? "fanfare" : "goal");
+    } else {
+      freeKick.streak = 0;
+      spawnBurst(impact.x, impact.y, impact.z, [0x94a3b8, 0xffffff], 6, 0.08);
+      spawnPopup(impact.x - 0.2, impact.y + 0.35, impact.z, "빗나감…", "combo");
+      sfx("click");
+    }
+    freeKick.lastResult = { hit: !!hit, id: hit ? hit.id : null, baseScore: hit ? hit.score : 0, points: points, mul: mul, golden: golden, extended: extended, streak: freeKick.streak };
+    // 공은 과녁에 닿은 위치에 멈춰 있다가 0.5초 뒤 발 앞으로 자동 리스폰
+    ball.position.set(impact.x, impact.y, impact.z);
+    ball.visible = true;
+    freeKick.phase = "respawn";
+    freeKick.respawnT = 0;
+    updateFreeKickHUD();
+    return freeKick.lastResult;
+  }
+  function respawnFreeKickBall() {
+    ball.position.set(FK_BALL_FEET.x, FK_BALL_FEET.y, FK_BALL_FEET.z);
+    ball.rotation.set(0, 0, 0);
+    ballState.vx = 0; ballState.vz = 0; ballState.vy = 0;
+    ball.visible = true;
+    freeKick.phase = "ready";
+    spawnRing(FK_BALL_FEET.x, 0.08, FK_BALL_FEET.z, 0x86efac, 0.25, 1.2, 0.3, 0.05);
+    updateFreeKickHUD();
+  }
+
+  function tickFreeKick(dt) {
+    if (!freeKick.active) return;
+    freeKick.clock += dt;
+    // 조준 입력 (키 · 조이스틱 · HUD 버튼 홀드)
+    let az = 0, ay = 0;
+    if (keys["ArrowLeft"] || keys["KeyA"]) az -= 1;
+    if (keys["ArrowRight"] || keys["KeyD"]) az += 1;
+    if (keys["ArrowUp"] || keys["KeyW"]) ay += 1;
+    if (keys["ArrowDown"] || keys["KeyS"]) ay -= 1;
+    if (joyX) az += joyX;
+    if (joyY) ay -= joyY;
+    if (fkHold.left) az -= 1;
+    if (fkHold.right) az += 1;
+    if (fkHold.up) ay += 1;
+    if (fkHold.down) ay -= 1;
+    if (az || ay) {
+      const m = Math.hypot(az, ay);
+      const k = m > 1 ? 1 / m : 1;
+      setFreeKickAim(freeKick.aimZ + az * k * FK_AIM_SPEED_Z * dt, freeKick.aimY + ay * k * FK_AIM_SPEED_Y * dt);
+    }
+    if (freeKick.phase === "flying") {
+      freeKick.flightT += dt;
+      const t = Math.min(1, freeKick.flightT / freeKick.flightDur);
+      const f = freeKick.flightFrom, to = freeKick.flightTo;
+      ball.position.x = f.x + (FK_GOAL_PLANE_X - f.x) * t;
+      ball.position.z = f.z + (to.z - f.z) * t;
+      ball.position.y = f.y + (to.y - f.y) * t + Math.sin(t * Math.PI) * 0.55;
+      ball.rotation.x += dt * 16; ball.rotation.z -= dt * 9;
+      if (t >= 1) judgeFreeKickShot();
+    } else if (freeKick.phase === "respawn") {
+      freeKick.respawnT += dt;
+      if (freeKick.respawnT >= FK_RESPAWN_DELAY) respawnFreeKickBall();
+    }
+    // 타이머 (30초 + 황금 과녁 연장 최대 +10초)
+    freeKick.time -= dt;
+    if (freeKick.time <= 0) {
+      freeKick.time = 0;
+      endFreeKick("timeout");
+      return;
+    }
+    updateFreeKickMeshes();
+    updateFreeKickHUD();
+  }
+
+  function freeKickState() {
+    return {
+      active: freeKick.active, phase: freeKick.phase,
+      time: Math.round(freeKick.time * 100) / 100, extSec: freeKick.extSec, clock: Math.round(freeKick.clock * 100) / 100,
+      score: freeKick.score, shots: freeKick.shots, hits: freeKick.hits, streak: freeKick.streak, maxCombo: freeKick.maxCombo,
+      comboMul: freeKickMultiplierFor(freeKick.streak),
+      aimZ: Math.round(freeKick.aimZ * 1000) / 1000, aimY: Math.round(freeKick.aimY * 1000) / 1000,
+      goldenZ: Math.round(freeKickGoldenZAt(freeKick.clock) * 1000) / 1000,
+      goldenY: FK_GOLDEN.y, goldenR: FK_GOLDEN.r,
+      respawnT: Math.round(freeKick.respawnT * 100) / 100, lastResult: freeKick.lastResult ? Object.assign({}, freeKick.lastResult) : null,
+      result: freeKick.result ? JSON.parse(JSON.stringify(freeKick.result)) : null
+    };
+  }
+
+  // ---- 기록 · 랭킹 · 실시간 동기화 (profile.__v4.freeKick · broadcast "freekick" · 추가 SQL 없음) ----
+  window.__REMOTE_FREEKICK__ = window.__REMOTE_FREEKICK__ || {};
+  function normalizeFreeKickRecords(src) {
+    src = (src && typeof src === "object") ? src : {};
+    const num = function (v) { return (typeof v === "number" && isFinite(v) && v > 0) ? v : 0; };
+    const d = (src.daily && typeof src.daily === "object") ? src.daily : {};
+    return {
+      bestScore: Math.floor(num(src.bestScore)),
+      bestAt: Math.floor(num(src.bestAt)),
+      plays: Math.floor(num(src.plays)),
+      lastScore: Math.floor(num(src.lastScore)),
+      lastPlayedAt: Math.floor(num(src.lastPlayedAt)),
+      daily: { date: (typeof d.date === "string") ? d.date : "" }
+    };
+  }
+  function mergeFreeKickRecords(a, b) {
+    const x = normalizeFreeKickRecords(a), y = normalizeFreeKickRecords(b);
+    const out = normalizeFreeKickRecords(null);
+    if (y.bestScore > x.bestScore) { out.bestScore = y.bestScore; out.bestAt = y.bestAt; }
+    else { out.bestScore = x.bestScore; out.bestAt = x.bestAt; }
+    out.plays = Math.max(x.plays, y.plays);
+    if (y.lastPlayedAt > x.lastPlayedAt) { out.lastScore = y.lastScore; out.lastPlayedAt = y.lastPlayedAt; }
+    else { out.lastScore = x.lastScore; out.lastPlayedAt = x.lastPlayedAt; }
+    out.daily.date = x.daily.date >= y.daily.date ? x.daily.date : y.daily.date;
+    return out;
+  }
+  function freeKickCollectPlayers() {
+    const map = new Map();
+    const meKey = normNickKey(profile.name || "") || "me";
+    function put(name, fkrec, isMe, pid) {
+      const nm = String(name || "").trim().slice(0, 10);
+      if (!nm) return;
+      const key = isMe ? meKey : (normNickKey(nm) || pid || nm);
+      const clean = normalizeFreeKickRecords(fkrec);
+      const prev = map.get(key);
+      if (prev) {
+        prev.freeKick = mergeFreeKickRecords(prev.freeKick, clean);
+        if (isMe) { prev.me = true; prev.name = profile.name || prev.name; }
+      } else {
+        map.set(key, { name: isMe ? (profile.name || "나") : nm, freeKick: clean, me: !!isMe, pid: pid || key });
+      }
+    }
+    put(profile.name || "나", progress.freeKick, true, window.__CAMP_PID__ || "me");
+    (window.__REMOTE_RANKINGS__ || []).forEach(function (row) {
+      if (!row || typeof row !== "object") return;
+      const prof = (row.profile && typeof row.profile === "object") ? row.profile : {};
+      const v4 = (prof.__v4 && typeof prof.__v4 === "object") ? prof.__v4 : {};
+      if (!v4.freeKick || typeof v4.freeKick !== "object") return;
+      const nm = String(row.name || prof.name || "").trim();
+      const sameMe = (row.player_id && row.player_id === window.__CAMP_PID__) || (meKey && normNickKey(nm) === normNickKey(profile.name || ""));
+      put(nm, v4.freeKick, sameMe, row.player_id);
+    });
+    Object.keys(window.__REMOTE_FREEKICK__ || {}).forEach(function (pid) {
+      const rec = window.__REMOTE_FREEKICK__[pid];
+      if (!rec || !rec.freeKick) return;
+      if (pid === window.__CAMP_PID__) return;
+      const sameMe = normNickKey(rec.name || "") === normNickKey(profile.name || "");
+      put(rec.name, rec.freeKick, sameMe, pid);
+    });
+    return map;
+  }
+  function freeKickLeaderboard() {
+    const list = [];
+    freeKickCollectPlayers().forEach(function (p) {
+      const v = p.freeKick.bestScore;
+      if (!(v > 0)) return;
+      list.push({ name: p.name, value: v, display: v + "점", me: p.me, pid: p.pid, bestScore: v, plays: p.freeKick.plays });
+    });
+    list.sort(function (a, b) { return (b.value - a.value) || String(a.name).localeCompare(String(b.name)); });
+    list.forEach(function (e, i) { e.rank = i + 1; });
+    return list;
+  }
+  function freeKickMaxOther() {
+    let max = 0;
+    freeKickCollectPlayers().forEach(function (p) { if (p.me) return; const v = p.freeKick.bestScore; if (v > max) max = v; });
+    return max;
+  }
+  function applyRemoteFreeKick(p) {
+    if (!p || typeof p !== "object") return false;
+    const pid = p.id || p.pid;
+    if (!pid) return false;
+    const fkIn = p.freeKick;
+    if (!fkIn || typeof fkIn !== "object") return false;
+    if (pid === window.__CAMP_PID__) return false;
+    const nm = String(p.name || "").slice(0, 10) || "친구";
+    const myNorm = normNickKey(profile.name || "");
+    if (myNorm && normNickKey(nm) === myNorm) {
+      progress.freeKick = mergeFreeKickRecords(progress.freeKick, fkIn);
+      progress.freeKickBest = Math.max(progress.freeKickBest || 0, progress.freeKick.bestScore || 0);
+      saveAll();
+      return false;
+    }
+    const prev = window.__REMOTE_FREEKICK__[pid] || { name: nm, freeKick: normalizeFreeKickRecords(null) };
+    window.__REMOTE_FREEKICK__[pid] = { name: nm, freeKick: mergeFreeKickRecords(prev.freeKick, fkIn), ts: Date.now() };
+    return true;
+  }
+  // v8.4: 1위 탈환 자동 축하 로그는 채팅에만 (게시판 업로드 절대 없음)
+  function announceFreeKickTakeover(msg) {
+    addChatMessage({ kind: "boast", name: "시스템", text: msg, ts: Date.now() });
+    if (typeof window.__CAMP_SEND_CHAT__ === "function") { try { window.__CAMP_SEND_CHAT__("시스템", msg, "boast"); } catch (e) {} }
+    if (typeof window.__CAMP_SEND_SYSTEM__ === "function") { try { window.__CAMP_SEND_SYSTEM__(msg); } catch (e) {} }
+    showToast(msg);
+  }
+
+  function renderFreeKickResult(result) {
+    const scoreEl = document.getElementById("fk-result-score");
+    if (scoreEl) scoreEl.textContent = result.score + "점";
+    const st = document.getElementById("fk-result-stats");
+    if (st) st.textContent = "명중 " + result.hits + " / 슛 " + result.shots + " · 최대 콤보 " + result.maxCombo + "연속 · 최고 기록 " + result.newBest + "점";
+    const rows = document.getElementById("fk-result-rows");
+    if (rows) {
+      const rew = result.reward;
+      const mk = function (label, coins, xp, dim) {
+        const parts = [];
+        if (coins) parts.push("🪙 +" + coins);
+        if (xp) parts.push("⭐ +" + xp + " XP");
+        return '<div class="fk-result-row' + (dim ? " dim" : "") + '"><span>' + label + '</span><span class="fk-row-reward">' + (parts.length ? parts.join(" · ") : "—") + '</span></div>';
+      };
+      rows.innerHTML = [
+        mk("기본 점수 보상 (" + result.score + "점)", rew.baseCoins, rew.baseXp, false),
+        mk("일일 첫 판 보너스", rew.dailyCoins, 0, !result.dailyFirst),
+        mk("개인 최고 기록(PB) 갱신", rew.pbCoins, rew.pbXp, !result.isPB),
+        mk("1위 탈환", rew.tkCoins, rew.tkXp, !result.isTakeover)
+      ].join("");
+    }
+    const total = document.getElementById("fk-result-total");
+    if (total) total.textContent = "🪙 +" + result.reward.totalCoins + "코인 · ⭐ +" + result.gainedXp + " XP" + (result.xp2x ? " (XP 2배 적용)" : "");
+    const m = document.getElementById("freekick-result-modal");
+    if (m) m.classList.remove("hidden");
+  }
+
+  function endFreeKick(reason) {
+    if (!freeKick.active) return null;
+    freeKick.active = false;
+    freeKick.phase = "ended";
+    fkGroup.visible = false;
+    fkHold.left = fkHold.right = fkHold.up = fkHold.down = false;
+    const hud = document.getElementById("freekick-hud");
+    if (hud) hud.classList.add("hidden");
+    const lb = document.getElementById("freekick-launch-btn");
+    if (lb) { lb.textContent = "🎯 30초 프리킥"; lb.classList.remove("active"); }
+    // 유저·공 고정 해제 → 일반 축구 모드 복귀
+    const prev = freeKick.prev;
+    if (prev) {
+      playerObj.root.position.set(prev.x, prev.y || 0, prev.z);
+      playerObj.root.rotation.y = prev.rot;
+      camYaw = prev.camYaw; camPitch = prev.camPitch;
+    }
+    pVy = 0; grounded = true; jumpsUsed = 0; knockSelfT = 0;
+    ball.position.set(0, 0.44, PITCH_Z);
+    ball.rotation.set(0, 0, 0);
+    ballState.vx = 0; ballState.vz = 0; ballState.vy = 0;
+    ball.visible = true;
+    ballResetCooldown = 0.4; ballOutTimer = 0; ballOutWarned = false; ballPower = 0;
+    freeKick.prev = null;
+    // ---- 보상 계산 ----
+    const fkrec = progress.freeKick;
+    const todayK = getKstDateKey();
+    const dailyFirst = fkrec.daily.date !== todayK;
+    const prevBest = fkrec.bestScore || 0;
+    const isPB = freeKick.score > 0 && freeKick.score > prevBest;
+    const maxOther = isPB ? freeKickMaxOther() : 0;
+    const isTakeover = isPB && freeKick.score > maxOther;
+    const rew = computeFreeKickRewards(freeKick.score, { dailyFirst: dailyFirst, isPB: isPB, isTakeover: isTakeover });
+    const xp2x = isXp2xActive();
+    const coinsBefore = progress.coins;
+    progress.coins += rew.totalCoins;
+    const gainedXp = grantXP(rew.totalXpBase);
+    fkrec.plays += 1;
+    fkrec.lastScore = freeKick.score;
+    fkrec.lastPlayedAt = Date.now();
+    if (dailyFirst) fkrec.daily.date = todayK;
+    if (isPB) { fkrec.bestScore = freeKick.score; fkrec.bestAt = Date.now(); }
+    progress.freeKickBest = Math.max(progress.freeKickBest || 0, fkrec.bestScore || 0);
+    saveAll();
+    updateHUD();
+    const nick = (profile.name || "캠퍼").slice(0, 10);
+    let takeoverMsg = "";
+    if (isTakeover) {
+      takeoverMsg = "🚨 [" + nick + "]님이 30초 프리킥 1위를 탈환했습니다! (" + freeKick.score + "점)";
+      announceFreeKickTakeover(takeoverMsg);
+    }
+    if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
+    if (typeof window.__CAMP_SEND_FREEKICK__ === "function") { try { window.__CAMP_SEND_FREEKICK__(); } catch (e) {} }
+    const result = {
+      reason: reason || "timeout",
+      score: freeKick.score, hits: freeKick.hits, shots: freeKick.shots, maxCombo: freeKick.maxCombo, extSec: freeKick.extSec,
+      dailyFirst: dailyFirst, isPB: isPB, isTakeover: isTakeover, prevBest: prevBest, newBest: fkrec.bestScore, maxOther: maxOther,
+      reward: rew, gainedXp: gainedXp, xp2x: xp2x, coinsBefore: coinsBefore, coinsAfter: progress.coins, takeoverMsg: takeoverMsg
+    };
+    freeKick.result = result;
+    if (reason !== "exit" && reason !== "move") renderFreeKickResult(result);
+    else if (reason === "move") showToast("🎯 프리킥 종료 · " + freeKick.score + "점");
+    updateFreeKickHUD();
+    updateScoreboardVisibility();
+    return result;
+  }
+
+  // ---- 프리킥 UI 버튼/입력 ----
+  document.getElementById("freekick-launch-btn").addEventListener("click", function () {
+    if (freeKick.active) endFreeKick("manual"); else startFreeKick();
+  });
+  document.getElementById("fk-shoot-btn").addEventListener("click", function () { shootFreeKick(); });
+  document.getElementById("fk-stop-btn").addEventListener("click", function () { endFreeKick("manual"); });
+  document.getElementById("freekick-retry-btn").addEventListener("click", function () { closeModal("freekick-result-modal"); startFreeKick(); });
+  document.getElementById("freekick-close-btn").addEventListener("click", function () { closeModal("freekick-result-modal"); });
+  function bindFkAimBtn(id, dir) {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.addEventListener("click", function () {
+      if (!freeKick.active) return;
+      if (dir === "left") setFreeKickAim(freeKick.aimZ - 0.4, freeKick.aimY);
+      else if (dir === "right") setFreeKickAim(freeKick.aimZ + 0.4, freeKick.aimY);
+      else if (dir === "up") setFreeKickAim(freeKick.aimZ, freeKick.aimY + 0.22);
+      else if (dir === "down") setFreeKickAim(freeKick.aimZ, freeKick.aimY - 0.22);
+    });
+    b.addEventListener("pointerdown", function (e) { if (e && e.preventDefault) e.preventDefault(); fkHold[dir] = true; b.classList.add("held"); });
+    const up = function () { fkHold[dir] = false; b.classList.remove("held"); };
+    b.addEventListener("pointerup", up);
+    b.addEventListener("pointerleave", up);
+    b.addEventListener("pointercancel", up);
+  }
+  bindFkAimBtn("fk-aim-left", "left");
+  bindFkAimBtn("fk-aim-right", "right");
+  bindFkAimBtn("fk-aim-up", "up");
+  bindFkAimBtn("fk-aim-down", "down");
+  function pitchGateState() {
+    return {
+      x: 0, z: FENCE_Z_N, gapHalf: FENCE_NORTH_GAP, postX: PITCH_GATE_POST_X, height: PITCH_GATE_HEIGHT,
+      pillarCount: pitchGatePillars.length,
+      signText: pitchGateSign.userData.text, signSubText: pitchGateSign.userData.subText, signVisible: pitchGateSign.visible,
+      stoneCount: pitchSteppingStones.length,
+      stoneMinZ: pitchSteppingStones.length ? pitchSteppingStones[0].position.z : null,
+      stoneMaxZ: pitchSteppingStones.length ? pitchSteppingStones[pitchSteppingStones.length - 1].position.z : null,
+      groupVisible: pitchGateGroup.visible,
+      collidersAdded: 0
+    };
+  }
+
   // ---- 팀 스코어보드 · 경기 목표 · 승리 연출 & GOAL! 배너 ----
   let matchWinner = null;
   function matchTargetName(t) { return t === 3 ? "선착순 3골" : t === 0 ? "자유 모드" : "선착순 5골"; }
@@ -7188,22 +7928,43 @@
       teamScoreboardEl.classList.toggle("show-reset");
     });
   }
-  // v5.1: 스코어보드는 축구 참여 중이거나 공 근처·경기장 안일 때만 보임
+  // v8.4: 스코어보드는 축구장 구역(울타리 + 여유 마진 1.5m) 안으로 진입했을 때만 부드럽게 페이드인 / 밖이면 페이드아웃
+  function inPitchZone(px, pz) {
+    return px >= FIELD_BOUNDS.minX && px <= FIELD_BOUNDS.maxX && pz >= FIELD_BOUNDS.minZ && pz <= FIELD_BOUNDS.maxZ;
+  }
   let lastScoreboardVisible = null;
   function updateScoreboardVisibility() {
     if (!teamScoreboardEl) return;
     let show = false;
     if (entered && !photoMode) {
       const px = playerObj.root.position.x, pz = playerObj.root.position.z;
-      const nearBall = Math.hypot(px - ball.position.x, pz - ball.position.z) < 10.5;
-      const inPitch = Math.abs(px) < FENCE_HALF_X + 1.5 && pz > FENCE_Z_N - 1.5 && pz < FENCE_Z_S + 1.5;
-      show = !!myTeam || nearBall || inPitch;
+      show = inPitchZone(px, pz);
     }
     if (show !== lastScoreboardVisible) {
       lastScoreboardVisible = show;
-      teamScoreboardEl.classList.toggle("hidden", !show);
+      teamScoreboardEl.classList.toggle("visible", show);
+      teamScoreboardEl.setAttribute("aria-hidden", show ? "false" : "true");
+      const flb = document.getElementById("freekick-launch-btn");
+      if (flb) flb.classList.toggle("visible", show);
       if (!show) teamScoreboardEl.classList.remove("show-reset");
     }
+  }
+  // v8.4: ⚽ 축구장 바로가기 — 입구 앞으로 즉시 텔레포트 + 카메라가 골대/필드(+x) 방향을 향하도록
+  function jumpToPitchEntrance() {
+    if (!entered) return false;
+    if (typeof freeKick !== "undefined" && freeKick && freeKick.active) endFreeKick("move");
+    if (sitting) standUp();
+    closeMenu();
+    playerObj.root.position.set(PITCH_ENTRANCE.x, 0, PITCH_ENTRANCE.z);
+    pVy = 0; grounded = true; jumpsUsed = 0; flipTimer = 0; knockSelfT = 0;
+    playerObj.root.rotation.y = Math.PI / 2; // +x (골대·필드 방향)
+    camYaw = -Math.PI / 2; camPitch = 0.42;
+    spawnRing(PITCH_ENTRANCE.x, 0.08, PITCH_ENTRANCE.z, 0x86efac, 0.5, 2.4, 0.55, 0.09);
+    spawnBurst(PITCH_ENTRANCE.x, 0.9, PITCH_ENTRANCE.z, [0x86efac, 0xffe066, 0xffffff], 12, 0.1);
+    sfx("click");
+    showToast("⚽ 축구장 입구로 이동했어요!");
+    updateScoreboardVisibility();
+    return true;
   }
   function showGoalBanner(mainText, subText) {
     const el = document.getElementById("goal-banner");
@@ -7406,6 +8167,7 @@
     }
     updateChopTimers(dt);
     updateDiceRoll(now, dt);
+    tickFreeKick(dt); // v8.4: 🎯 30초 프리킥 타이머 · 비행 · 리스폰 · 조준
     if (window.Arcade && typeof window.Arcade.tick === "function") { try { window.Arcade.tick(dt); } catch (err) {} } // v7.0: 미니게임 허브 틱
     // v6.0: 깜짝 이벤트(피버) 틱 + 이모티콘 Sprite 업데이트
     tickFever(dt);
@@ -7434,7 +8196,7 @@
 
     const sprintKey = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
     isMoving = false; isSprinting = false;
-    if (entered && !photoMode && !sitting && knockSelfT <= 0 && mag > 0.08) {
+    if (entered && !photoMode && !sitting && !freeKick.active && knockSelfT <= 0 && mag > 0.08) {
       isMoving = true;
       isSprinting = sprintKey || mag > 0.985;
       const sp = (isSprinting ? 8.2 : 5.8) * buffMul("speed"); // v6.5: 💨 속도 +15% 버프
@@ -7543,14 +8305,14 @@
         playerObj.root.position.z += (dz / d) * (c.r + 0.45 - d);
       }
     }
-    // v5: 축구장 울타리 플레이어 충돌 (남쪽 중앙 입구 제외)
+    // v5: 축구장 울타리 플레이어 충돌 (v8.4: 북쪽 중앙 입구 제외 · 남쪽은 닫힘)
     if (entered && !sitting) {
       const PR = 0.45;
       const ppx = playerObj.root.position.x, ppz = playerObj.root.position.z;
-      if (Math.abs(ppz - FENCE_Z_N) < PR && Math.abs(ppx) <= FENCE_HALF_X + 0.1) {
+      if (Math.abs(ppz - FENCE_Z_N) < PR && Math.abs(ppx) <= FENCE_HALF_X + 0.1 && Math.abs(ppx) > FENCE_NORTH_GAP + 0.05) {
         playerObj.root.position.z = FENCE_Z_N + (ppz < FENCE_Z_N ? -PR : PR);
       }
-      if (Math.abs(ppz - FENCE_Z_S) < PR && Math.abs(ppx) <= FENCE_HALF_X + 0.1 && Math.abs(ppx) > FENCE_SOUTH_GAP + 0.1) {
+      if (Math.abs(ppz - FENCE_Z_S) < PR && Math.abs(ppx) <= FENCE_HALF_X + 0.1 && (FENCE_SOUTH_GAP <= 0 || Math.abs(ppx) > FENCE_SOUTH_GAP + 0.1)) {
         playerObj.root.position.z = FENCE_Z_S + (ppz < FENCE_Z_S ? -PR : PR);
       }
       if (Math.abs(ppx - (-FENCE_HALF_X)) < PR && ppz > FENCE_Z_N - 0.1 && ppz < FENCE_Z_S + 0.1) {
@@ -7616,8 +8378,9 @@
     updateScoreboardVisibility();
 
     // ---- Soccer ball physics (v5: 파워킥 히트스톱 · 울타리 바운드 · 5초 이탈 복귀 · 골 연출 · 넉백) ----
+    // v8.4: 🎯 프리킥 챌린지 중에는 전용 비행/판정 로직(tickFreeKick)이 공을 담당 — 일반 축구 물리 생략
     if (ballResetCooldown > 0) ballResetCooldown -= pdt;
-    if (!goalPending) {
+    if (!goalPending && !freeKick.active) {
       const bdx = ball.position.x - playerObj.root.position.x;
       const bdz = ball.position.z - playerObj.root.position.z;
       const bdist = Math.hypot(bdx, bdz);
@@ -7650,11 +8413,11 @@
         } else if (ball.position.y < FENCE_HEIGHT + 0.35) {
           // 2) 울타리 바운드 (낮은 공만; 공중으로 넘긴 공은 넘어감)
           const BR = 0.44;
-          if (ball.position.z < FENCE_Z_N + BR && ball.position.z > FENCE_Z_N - 0.8 && Math.abs(ball.position.x) < FENCE_HALF_X + 0.2) {
+          if (ball.position.z < FENCE_Z_N + BR && ball.position.z > FENCE_Z_N - 0.8 && Math.abs(ball.position.x) < FENCE_HALF_X + 0.2 && Math.abs(ball.position.x) > FENCE_NORTH_GAP) {
             if (ballState.vz < 0) { ballState.vz = -ballState.vz * 0.72; ballState.vx *= 0.86; spawnBurst(ball.position.x, 0.4, FENCE_Z_N, [0xd9c9a8, 0xffffff], 5, 0.08); }
             ball.position.z = FENCE_Z_N + BR;
           }
-          if (ball.position.z > FENCE_Z_S - BR && ball.position.z < FENCE_Z_S + 0.8 && Math.abs(ball.position.x) < FENCE_HALF_X + 0.2 && Math.abs(ball.position.x) > FENCE_SOUTH_GAP) {
+          if (ball.position.z > FENCE_Z_S - BR && ball.position.z < FENCE_Z_S + 0.8 && Math.abs(ball.position.x) < FENCE_HALF_X + 0.2 && (FENCE_SOUTH_GAP <= 0 || Math.abs(ball.position.x) > FENCE_SOUTH_GAP)) {
             if (ballState.vz > 0) { ballState.vz = -ballState.vz * 0.72; ballState.vx *= 0.86; spawnBurst(ball.position.x, 0.4, FENCE_Z_S, [0xd9c9a8, 0xffffff], 5, 0.08); }
             ball.position.z = FENCE_Z_S - BR;
           }
@@ -7891,6 +8654,12 @@
       camera.position.y += (ty - camera.position.y) * Math.min(1, dt * 4);
       camera.position.z += (tz - camera.position.z) * Math.min(1, dt * 4);
       camera.lookAt(0, 0.95, 0);
+    } else if (freeKick.active) {
+      // v8.4: 🎯 30초 프리킥 — 사선 슈팅 뷰 (유저·공은 왼쪽, 골대 과녁은 화면 중앙 — 세로 모바일에서도 아바타가 과녁을 가리지 않음)
+      camera.position.x += (FK_CAM.x - camera.position.x) * Math.min(1, dt * 5);
+      camera.position.y += (FK_CAM.y - camera.position.y) * Math.min(1, dt * 5);
+      camera.position.z += (FK_CAM.z - camera.position.z) * Math.min(1, dt * 5);
+      camera.lookAt(FK_CAM.lookX, FK_CAM.lookY, FK_CAM.lookZ);
     } else {
       const tx = playerObj.root.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
       const ty = playerObj.root.position.y + 1.5 + Math.sin(camPitch) * camDist;
@@ -8059,6 +8828,12 @@
     if (v4.coinFlick && typeof v4.coinFlick === "object") {
       progress.coinFlick = mergeCoinFlickRecords(progress.coinFlick, v4.coinFlick);
     }
+    // v8.4: 🎯 30초 프리킥 기록 복원·병합 (최고 기록 최댓값 · 일일 첫 판 날짜 최신)
+    if (v4.freeKick && typeof v4.freeKick === "object") {
+      progress.freeKick = mergeFreeKickRecords(progress.freeKick, v4.freeKick);
+    }
+    if (v4.freeKickBest !== undefined) maxInto("freeKickBest", num(v4.freeKickBest));
+    progress.freeKickBest = Math.max(progress.freeKickBest || 0, progress.freeKick.bestScore || 0);
     // v8.2: 오늘의 미션(같은 날짜면 진행도 합집합·수령 OR) · 지원금(최신 날짜) · 정산 알림 키(합집합)
     if (v4.dailyMission && typeof v4.dailyMission === "object" && typeof v4.dailyMission.date === "string") {
       const cur = ensureDailyMission();
@@ -8940,7 +9715,10 @@
         // v7.0: 미니게임 허브 기록 (profileExtras __v4.arcade · broadcast arcade)
         arcade: normalizeArcadeRecords(progress.arcade),
         // v8.3: 🪙 오늘의 동전치기 기록 (profile.__v4.coinFlick · broadcast coinflick)
-        coinFlick: normalizeCoinFlickRecords(progress.coinFlick)
+        coinFlick: normalizeCoinFlickRecords(progress.coinFlick),
+        // v8.4: 🎯 30초 프리킥 기록 (profile.__v4.freeKick · broadcast freekick)
+        freeKick: normalizeFreeKickRecords(progress.freeKick),
+        freeKickBest: progress.freeKickBest || 0
       };
     },
     scene: scene,
@@ -9020,6 +9798,8 @@
     applyRemoteArcade: applyRemoteArcade,
     // ---- v8.3 realtime hook: 🪙 동전치기 기록 broadcast(coinflick) ----
     applyRemoteCoinFlick: applyRemoteCoinFlick,
+    // ---- v8.4 realtime hook: 🎯 30초 프리킥 기록 broadcast(freekick) ----
+    applyRemoteFreeKick: applyRemoteFreeKick,
     pushRemoteNote: pushRemoteNote,
     pushRemoteSystem: function (text) {
       const t = String(text || "").trim().slice(0, 80);
@@ -9289,6 +10069,42 @@
       defaultTab: luckyCampDefaultTab,
       openFromWorld: openLuckyCampBoothFromWorld,
       clickAt: tryOpenLuckyCampBoothFromPointer
+    },
+    // ---- v8.4 hooks: ⚽ 축구장 동선 · 스코어보드 구역 · 🎯 30초 과녁 프리킥 ----
+    freeKick: {
+      state: freeKickState,
+      start: startFreeKick,
+      shoot: shootFreeKick,
+      stop: endFreeKick,
+      setAim: setFreeKickAim,
+      targetAt: freeKickTargetAt,
+      goldenZAt: freeKickGoldenZAt,
+      multiplierFor: freeKickMultiplierFor,
+      computeRewards: computeFreeKickRewards,
+      leaderboard: freeKickLeaderboard,
+      maxOther: freeKickMaxOther,
+      applyRemote: applyRemoteFreeKick,
+      remote: function () { return JSON.parse(JSON.stringify(window.__REMOTE_FREEKICK__ || {})); },
+      record: function () { return normalizeFreeKickRecords(progress.freeKick); },
+      normalize: normalizeFreeKickRecords,
+      merge: mergeFreeKickRecords,
+      TARGETS: FK_TARGETS, GOLDEN: FK_GOLDEN, REWARDS: FK_REWARDS, COMBO: FK_COMBO,
+      CONST: { goalSide: FK_GOAL_SIDE, goalX: FK_GOAL_X, goalPlaneX: FK_GOAL_PLANE_X, shotX: FK_SHOT_X, shotZ: FK_SHOT_Z, duration: FK_DURATION, goldenExtSec: FK_GOLDEN_EXT_SEC, goldenExtCap: FK_GOLDEN_EXT_CAP, respawnDelay: FK_RESPAWN_DELAY, goldenPeriod: FK_GOLDEN_PERIOD, goldenAmp: FK_GOLDEN_AMP, flightTime: FK_FLIGHT_TIME, aimMinZ: FK_AIM_MIN_Z, aimMaxZ: FK_AIM_MAX_Z, aimMinY: FK_AIM_MIN_Y, aimMaxY: FK_AIM_MAX_Y, ballFeet: FK_BALL_FEET },
+      meshes: function () { return { groupVisible: fkGroup.visible, targetNames: Object.keys(fkTargetMeshes).map(function (k) { return fkTargetMeshes[k].name; }), goldenZ: fkTargetMeshes.golden.position.z, reticle: { z: fkReticle.position.z, y: fkReticle.position.y, visible: fkReticle.visible } }; },
+      resultRows: function () { return document.getElementById("fk-result-rows").innerHTML; }
+    },
+    pitchGate: {
+      state: pitchGateState,
+      group: function () { return pitchGateGroup; },
+      sign: function () { return pitchGateSign; },
+      stones: function () { return pitchSteppingStones; }
+    },
+    pitch: {
+      bounds: FIELD_BOUNDS, entrance: PITCH_ENTRANCE, northGap: FENCE_NORTH_GAP, southGap: FENCE_SOUTH_GAP,
+      inZone: inPitchZone, jumpToEntrance: jumpToPitchEntrance,
+      player: function () { return { x: playerObj.root.position.x, y: playerObj.root.position.y, z: playerObj.root.position.z, rot: playerObj.root.rotation.y }; },
+      cam: function () { return { yaw: camYaw, pitch: camPitch }; },
+      scoreboard: function () { return { visible: !!(teamScoreboardEl && teamScoreboardEl.classList.contains("visible")), hiddenClass: !!(teamScoreboardEl && teamScoreboardEl.classList.contains("hidden")), ariaHidden: teamScoreboardEl ? teamScoreboardEl.getAttribute("aria-hidden") : null, launchVisible: document.getElementById("freekick-launch-btn").classList.contains("visible"), launchText: document.getElementById("freekick-launch-btn").textContent }; }
     }
   };
 

@@ -275,6 +275,7 @@
     window.__CAMP_DB__ = null;
     window.__CAMP_SEND_V8__ = function () {};
     window.__CAMP_SEND_COINFILICK__ = function () {};
+    window.__CAMP_SEND_FREEKICK__ = function () {};
     window.__CAMP_NET__ = {
       getPlayerId: function () { return playerId; },
       getSessionId: function () { return sessionId; },
@@ -483,6 +484,9 @@
         arcade: (pr.arcade && typeof pr.arcade === "object") ? JSON.parse(JSON.stringify(pr.arcade)) : {},
         // ---- v8.3: 🪙 오늘의 동전치기 기록 (기존 JSONB · 추가 SQL 없음) ----
         coinFlick: (pr.coinFlick && typeof pr.coinFlick === "object") ? JSON.parse(JSON.stringify(pr.coinFlick)) : null,
+        // ---- v8.4: 🎯 30초 과녁 프리킥 최고 기록 (기존 JSONB · 추가 SQL 없음) ----
+        freeKick: (pr.freeKick && typeof pr.freeKick === "object") ? JSON.parse(JSON.stringify(pr.freeKick)) : null,
+        freeKickBest: Math.max(0, Math.floor(Number(pr.freeKickBest) || 0)),
         // ---- v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 중복 방지 키 (기존 JSONB 그대로) ----
         dailyMission: (pr.dailyMission && typeof pr.dailyMission === "object") ? JSON.parse(JSON.stringify(pr.dailyMission)) : null,
         supportFund: { date: (pr.supportFund && typeof pr.supportFund.date === "string") ? pr.supportFund.date : "" },
@@ -992,6 +996,15 @@
         const camp = window.__CAMP__;
         if (camp && typeof camp.applyRemoteCoinFlick === "function") camp.applyRemoteCoinFlick(p);
       })
+      // ---- v8.4: 🎯 30초 프리킥 최고 기록 실시간 공유(camp_players 행 + broadcast) ----
+      .on("broadcast", { event: "freekick" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteFreeKick === "function") camp.applyRemoteFreeKick(p);
+      })
       // ---- v8.0: 승부예측(pick/settle/manual) · 미니로또(ticket/claim/draw) 변경 알림 ----
       .on("broadcast", { event: "v8" }, function (msg) {
         if (gen !== channelGen) return;
@@ -1162,6 +1175,15 @@
       const cf = (p.coinFlick && typeof p.coinFlick === "object") ? p.coinFlick : (st.coinFlick || (st.progress && st.progress.coinFlick) || null);
       if (!cf) return;
       channel.send({ type: "broadcast", event: "coinflick", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, name: String(st.name || "캠퍼").slice(0, 10), coinFlick: JSON.parse(JSON.stringify(cf)), ts: Date.now() } });
+    };
+    // ---- v8.4 훅: 🎯 30초 프리킥 최고 기록 broadcast(freekick) ----
+    window.__CAMP_SEND_FREEKICK__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const st = camp.getState();
+      const p = payload || {};
+      const fkrec = (p.freeKick && typeof p.freeKick === "object") ? p.freeKick : (st.freeKick || (st.progress && st.progress.freeKick) || null);
+      if (!fkrec) return;
+      channel.send({ type: "broadcast", event: "freekick", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, name: String(st.name || "캠퍼").slice(0, 10), freeKick: JSON.parse(JSON.stringify(fkrec)), ts: Date.now() } });
     };
     // ---- v8.0 훅: 승부예측 · 미니로또 변경 알림 broadcast(v8) — 테이블 없이도 동기화 갱신 트리거 ----
     window.__CAMP_SEND_V8__ = function (payload) {
