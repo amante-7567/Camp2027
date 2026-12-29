@@ -1,16 +1,17 @@
 /* =========================================================
- * 우리만의 3D 캠핑장 아지트 v8.1 · ⚽ 승부예측 (predictions.js)
+ * 우리만의 3D 캠핑장 아지트 v8.2 · ⚽ 승부예측 (predictions.js)
  *   - EPL(프리미어리그) · 라리가 1부 순위 기반 차등 배당
  *   - 경기 시작 10분 전 자동 마감 · 무료(0) / 20 / 50 / 100 / 200 / 🔥 올인(최대 1,000코인) 베팅
  *   - 100코인 이상·올인은 인라인 확인 팝업("정말 N코인을 걸까요? 실패 시 전액 소멸!")으로 오터치 방지
- *   - FINISHED 경기 자동 정산(유저별 settled 멱등) · 고배당(>=2.2x)/대박(>=100코인·올인) 적중 시 채팅·게시판 박제
+ *   - FINISHED 경기 자동 정산(유저별 settled 멱등) · 적중 시 채팅 축하 로그(채팅 전용 — 게시판에는 사용자 글만) · 정산 결과 자동 알림 팝업(중복 방지 키)
  *   - 친구 분포(승 N · 무 N · 패 N) · 랭킹(적중 수·적중률·획득 코인·연승) · 칭호 [🔮 축구 도사]
  *   - 🛠️ 관리 탭: 수동 경기 추가 · 결과 입력(로컬 + camp_state.manual_matches)
- *   - Supabase 신규 테이블(camp_match_picks) 미적용(404/42P01) 시 "DB 테이블 미적용 · 로컬 체험 모드" 폴백
+ *   - Supabase 신규 테이블(camp_match_picks) 미적용(404/42P01) 시 '로컬 모드' 폴백 (v8.2: 개발용 문구 정리)
  *   - 일정: matches.json 자동 로드(fetch 불가/실패 시 내장 샘플 사용 · source==="sample" 이면 "샘플 일정" 배지 ·
  *           source==="espn" 이면 "실시간 일정 (ESPN)" 배지)
  *   - v8.1 카드 UX: ① 승무패 선택(큼직한 둥근 사각 카드 · 선택 시 초록/시안 강조 · 배당 수치 강조) ↔
  *                   구분선 · ② 베팅 코인 (선택 · 미선택 시 무료)(작은 알약(pill) 칩 · 골드/앰버 강조 · 올인 주황-빨강 그라데이션) 분리
+ *   - v8.2: 🍀 예측 · 로또 통합 허브(내부 탭 전환)로 열림 · 일일 미션 '승부예측 또는 로또 1회' 연동
  * ========================================================= */
 (function () {
   "use strict";
@@ -380,7 +381,7 @@
             });
           }
           saveLocalManual();
-          manualDbNote("🛠️ camp_state 연동됨 — 친구 화면에도 수동 경기·결과가 공유됩니다.");
+          manualDbNote("🛠️ 실시간 연동됨 — 친구 화면에도 수동 경기·결과가 공유됩니다.");
           return { ok: true };
         }
         return { ok: true, empty: true };
@@ -392,11 +393,11 @@
     if (!db || state.dbMode === "local") { manualDbNote("🛠️ 로컬 모드 — 수동 경기·결과가 이 기기에만 저장됩니다."); return Promise.resolve(false); }
     try {
       return runQuery(db.from("camp_state").upsert({ id: 1, manual_matches: state.manual })).then(function (res) {
-        if (res && res.error) { manualDbNote("🛠️ camp_state 저장 실패 — 이 기기에만 저장됩니다. (schema-v8.sql의 manual_matches 컬럼 확인)"); return false; }
-        manualDbNote("🛠️ camp_state 저장됨 — 친구 화면에도 수동 경기·결과가 공유됩니다.");
+        if (res && res.error) { manualDbNote("🛠️ 저장 실패 — 이 기기에만 저장됩니다."); return false; }
+        manualDbNote("🛠️ 실시간 연동됨 — 친구 화면에도 수동 경기·결과가 공유됩니다.");
         return true;
       });
-    } catch (e) { manualDbNote("🛠️ camp_state 저장 실패 — 이 기기에만 저장됩니다."); return Promise.resolve(false); }
+    } catch (e) { manualDbNote("🛠️ 저장 실패 — 이 기기에만 저장됩니다."); return Promise.resolve(false); }
   }
 
   // ---------- peer broadcast ----------
@@ -484,6 +485,7 @@
     sendPeer("pick", { row: row });
     try { if (host && host.sync) host.sync(); } catch (e) {}
     toast((bet > 0 ? "🔥 " + fmtNum(bet) + "코인 베팅 완료! " : "⚽ 무료 예측 완료! ") + matchTitle(m) + " → " + PICK_LABELS[pickKey] + " (" + fmtX(mult) + ")");
+    try { if (host && typeof host.trackMission === "function") host.trackMission("predict"); } catch (e) {}
     render();
     updateDots();
     return true;
@@ -540,11 +542,19 @@
     }
     return results;
   }
+  // v8.2: 정산 결과 — 새로 확정된 건만 1회 알림(중복 방지 키) · 적중(코인 획득) 시 채팅에만 축하 로그 · 팝업/토스트 알림
   function feedbackForResults(results) {
+    var noticeItems = [];
     results.forEach(function (r) {
       var p = r.pick, m = r.match;
       var title = matchTitle(m);
       var label = PICK_LABELS[p.pick];
+      var nkey = "pred:" + p.match_id + ":" + (p.settled_at || "settled");
+      var already = false;
+      try { if (host && typeof host.hasNotice === "function") already = !!host.hasNotice(nkey); } catch (e) {}
+      if (already) return;
+      try { if (host && typeof host.markNotice === "function") host.markNotice(nkey); } catch (e) {}
+      var detail;
       if (r.won) {
         if (r.highBet) {
           var big = "🔥 [대박 적중!] " + p.name + " · " + title + " " + label + (p.all_in ? " · 🔥올인 " : " · ") + fmtNum(p.bet) + "코인 베팅 → +" + fmtNum(r.payout) + "코인 · +" + r.xp + "XP! (" + fmtX(p.odds) + ")";
@@ -552,23 +562,40 @@
           if (host && host.sfx) { try { host.sfx("fanfare"); } catch (e) {} }
           if (host && host.fireworkShow) { try { host.fireworkShow(4500); } catch (e) {} }
           if (host && host.postBoast) { try { host.postBoast(big, p.name); } catch (e) {} }
+          detail = "🔥 대박 적중! " + title + " " + label + (p.all_in ? " · 🔥올인 " : " · ") + fmtNum(p.bet) + "코인 베팅 → +" + fmtNum(r.payout) + "코인 · +" + r.xp + "XP (" + fmtX(p.odds) + ")";
         } else if (r.highOdds) {
           var hi = "🎯 [역배 적중!] " + p.name + " · " + title + " " + label + " (" + fmtX(p.odds) + ") → +" + fmtNum(r.payout) + "코인 · +" + r.xp + "XP!";
           toast("🎯 역배 적중!! +" + fmtNum(r.payout) + "코인 · +" + r.xp + "XP (" + fmtX(p.odds) + ")");
           if (host && host.sfx) { try { host.sfx("fanfare"); } catch (e) {} }
           if (host && host.fireworkShow) { try { host.fireworkShow(3000); } catch (e) {} }
           if (host && host.postBoast) { try { host.postBoast(hi, p.name); } catch (e) {} }
+          detail = "🎯 역배 적중! " + title + " " + label + " (" + fmtX(p.odds) + ") → +" + fmtNum(r.payout) + "코인 · +" + r.xp + "XP";
         } else {
+          var congrats = "🎯 [승부예측 적중!] " + p.name + " · " + title + " " + label + " → +" + fmtNum(r.payout) + "코인 · +" + r.xp + "XP";
           toast("🎯 적중! " + title + " " + label + " → +" + fmtNum(r.payout) + "코인 · +" + r.xp + "XP");
           if (host && host.sfx) { try { host.sfx("coin"); } catch (e) {} }
           if (host && host.fireworkShow) { try { host.fireworkShow(3000); } catch (e) {} }
+          if (host && host.postBoast) { try { host.postBoast(congrats, p.name); } catch (e) {} }
+          detail = "🎯 적중! " + title + " " + label + " → +" + fmtNum(r.payout) + "코인 · +" + r.xp + "XP";
         }
       } else if (p.bet > 0) {
         toast("😢 빗나갔어요… " + title + " " + label + " · 베팅 " + fmtNum(p.bet) + "코인 소멸 (+5 XP 위로)");
+        detail = "😢 빗나감 · " + title + " " + label + " · 베팅 " + fmtNum(p.bet) + "코인 소멸 (+5 XP 위로)";
       } else {
         toast("😢 빗나갔어요… " + title + " " + label + " (무료 예측 · 손실 없음)");
+        detail = "😢 빗나감 · " + title + " " + label + " (무료 예측 · 손실 없음)";
       }
+      noticeItems.push({
+        game: "predictions",
+        icon: r.won ? (r.highBet || r.highOdds ? "🔥" : "🎯") : "😢",
+        title: (r.won ? "승부예측 적중!" : "승부예측 결과") + " · " + title,
+        detail: detail,
+        win: !!r.won
+      });
     });
+    if (noticeItems.length > 0) {
+      try { if (host && typeof host.showSettleNotice === "function") host.showSettleNotice(noticeItems); } catch (e) {}
+    }
   }
   function toast(msg) { if (host && host.showToast) { try { host.showToast(msg); } catch (e) {} } }
   function updateDots() { try { if (host && host.updateDots) host.updateDots(); } catch (e) {} }
@@ -654,6 +681,9 @@
 
   // ---------- badges / render ----------
   function updateBadges() {
+    // v8.2: 개발용·기술용 문구 정리 — 로컬 동작은 '로컬 모드' · DB 연동 시 '실시간 연동 중'
+    setText("predictions-local-badge", "로컬 모드");
+    setText("predictions-sync-badge", "실시간 연동 중");
     show("predictions-local-badge", state.dbMode === "local");
     show("predictions-sync-badge", state.dbMode === "live");
     var src = state.matchesData && state.matchesData.source;
@@ -1023,7 +1053,8 @@
   // ---------- open / tick / init ----------
   function open() {
     if (!initialized) return;
-    if (host && host.openModal) host.openModal("predictions-modal");
+    if (host && typeof host.openGamesTab === "function") host.openGamesTab("predictions");
+    else if (host && host.openModal) host.openModal("predictions-modal");
     render();
     ensureData();
   }
@@ -1091,7 +1122,7 @@
   // ---------- test/debug hooks ----------
   function _test() {
     return {
-      VERSION: "8.1",
+      VERSION: "8.2",
       TITLE_ID: TITLE_ID,
       LOCK_BEFORE_MS: LOCK_BEFORE_MS,
       ALLIN_CAP: ALLIN_CAP,
@@ -1147,10 +1178,10 @@
   }
 
   window.Predictions = {
-    VERSION: "8.1",
+    VERSION: "8.2",
     init: init,
     open: open,
-    close: function () { if (host && host.closeModal) host.closeModal("predictions-modal"); },
+    close: function () { if (host && host.closeModal) host.closeModal("games-modal"); },
     render: render,
     tick: tick,
     onPeerEvent: onPeerEvent,

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v8.1 🐑</title>
-  <link rel="stylesheet" href="style.css?v=8.1" />
+  <title>우리만의 3D 캠핑장 아지트 v8.2 🐑</title>
+  <link rel="stylesheet" href="style.css?v=8.2" />
 </head>
 <body>
   <div id="scene-wrap"></div>
@@ -71,8 +71,8 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.1</h1>
-      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 487문제 초성 대결 · 🕹️ 미니게임 허브 3종 · ⚽ 승부예측 · 🎟️ 미니로또</p>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.2</h1>
+      <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 487문제 초성 대결 · 🕹️ 미니게임 허브 3종 · 🍀 예측 · 로또 · 🎯 오늘의 미션</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
       <input id="nick-input" class="text-input" type="text" maxlength="10" placeholder="예: 민수 (처음 정한 닉네임을 계속 써 주세요!)" autocomplete="off" />
@@ -177,7 +177,7 @@
       <div class="stat-grid">
         <div class="stat-box"><div class="lbl">잡은 수</div><div class="val" id="fish-count">0</div></div>
         <div class="stat-box"><div class="lbl">최대 크기</div><div class="val" id="fish-best">0cm</div></div>
-        <div class="stat-box"><div class="lbl">도감</div><div class="val" id="fish-dex-count">0 / 38</div></div>
+        <div class="stat-box"><div class="lbl">도감</div><div class="val" id="fish-dex-count">기본 0/38 · 변종 0/380</div></div>
       </div>
       <div id="fish-time-badge" class="fish-time-badge">☀️ 낮 시간대 · 30종 출현</div>
       <!-- v6.5: [포인트 이동] 4개 낚시 포인트 탭 -->
@@ -252,7 +252,7 @@
         <button id="fish-action-btn" class="primary-btn mint" type="button">🎣 찌 던지기</button>
         <button id="fish-open-dex-btn" class="secondary-btn" type="button">📖 도감</button>
       </div>
-      <button id="fish-boast-btn" class="primary-btn boast hidden" type="button">📣 자랑하기 (채팅 + 게시판 공유)</button>
+      <button id="fish-boast-btn" class="primary-btn boast hidden" type="button">📣 자랑하기 (채팅에 공유)</button>
     </div>
   </div>
 
@@ -292,6 +292,9 @@
         <button class="close-btn" data-close="shop-modal" type="button">✕</button>
       </div>
       <p class="modal-sub">코인으로 구매한 소품·소모품은 바로 쓸 수 있어요! (보유 코인: <strong id="shop-coins">0</strong> 🪙)</p>
+      <div class="support-fund-row">
+        <button id="shop-support-fund-btn" class="support-fund-btn hidden" type="button">🆘 캠핑 지원금 (+50코인)</button>
+      </div>
       <!-- v7.0: 상점 모달 최상단 큰 텐트 레벨업 카드 (소품/소모품 탭 위) -->
       <div id="shop-tent-card" class="note-card shop-tent-card">
         <div class="note-head">
@@ -323,7 +326,7 @@
       <div class="stat-grid play">
         <div class="stat-box"><div class="lbl">⚽ 총 득점</div><div class="val" id="stat-goals">0</div></div>
         <div class="stat-box"><div class="lbl">🪓 장작 최고</div><div class="val" id="stat-chop">0</div></div>
-        <div class="stat-box"><div class="lbl">📖 도감 수집률</div><div class="val" id="stat-dex">0 / 38</div></div>
+        <div class="stat-box"><div class="lbl">📖 도감 수집률</div><div class="val" id="stat-dex">기본 0/38 · 변종 0/380</div></div>
       </div>
       <div class="stat-grid play">
         <div class="stat-box"><div class="lbl">🏆 초성 퀴즈 승리</div><div class="val" id="stat-quizwins">0</div></div>
@@ -350,8 +353,7 @@
           <span>내 텐트 등급 (Lv.6+ 무한 레벨업)</span>
           <strong id="tent-tier-label" style="color:#ffd099;">Lv.1 기본 텐트</strong>
         </div>
-        <div class="note-body" id="tent-upgrade-desc">코인을 모아 텐트를 계속 업그레이드할 수 있어요!</div>
-        <button id="upgrade-tent-btn" class="primary-btn" style="margin-top:10px; height:42px; font-size:14px;" type="button">텐트 업그레이드</button>
+        <div class="note-body" id="tent-upgrade-desc">업그레이드는 [⛺ 내 텐트 · 상점]에서 진행할 수 있어요.</div>
       </div>
 
       <div class="field-label" style="margin-top:8px;">🏅 내 칭호 (해금된 칭호를 원클릭 장착/해제)</div>
@@ -441,7 +443,7 @@
       <button id="ladder-build-btn" class="primary-btn" type="button">🪜 사다리 만들고 결과 보기!</button>
       <div id="ladder-stage" class="ladder-stage"></div>
       <div id="ladder-result" class="ladder-result"></div>
-      <button id="ladder-share-btn" class="primary-btn boast hidden" type="button">📣 채팅+게시판 박제</button>
+      <button id="ladder-share-btn" class="primary-btn boast hidden" type="button">📣 채팅에 공유</button>
     </div>
   </div>
 
@@ -519,7 +521,7 @@
             <span id="hud-coins">🪙 0</span>
             <span id="hud-name" class="hud-extra" style="color:#ffd099;">캠퍼</span>
             <span id="hud-goals" class="hud-extra">⚽ 0</span>
-            <span id="hud-combo" class="hud-combo hidden">⚔️ x0</span>
+            <span id="hud-buff" class="hud-buff">📖 0/38</span>
           </div>
         </div>
 
@@ -598,7 +600,14 @@
       <span class="hud-menu-title">☰ 캠핑장 메뉴</span>
       <button id="menu-close-btn" class="close-btn" type="button" aria-label="메뉴 닫기">✕</button>
     </div>
-    <!-- v6.0: 3개 섹션으로 압축 정리 (총 11개 항목) -->
+    <!-- v8.2: 🎯 오늘의 미션 미니 패널 (눌러서 상세 진행도·보상 확인) -->
+    <div id="daily-mission-panel" class="daily-mission-panel" role="button" tabindex="0" aria-label="오늘의 미션 상세 보기">
+      <span class="dm-icon">🎯</span>
+      <span class="dm-title">오늘의 미션</span>
+      <span id="daily-mission-progress" class="dm-progress">0/3</span>
+      <span id="daily-mission-reward" class="dm-reward">+30코인</span>
+    </div>
+    <!-- v8.2: 🎮 놀이 / 활동 6개 이하로 정리 (승부예측 + 미니로또 → 🍀 예측 · 로또 1버튼 · 내부 탭 전환) -->
     <div class="menu-section" data-section="play">
       <div class="menu-section-title">🎮 놀이 / 활동</div>
       <div class="hud-menu-grid">
@@ -607,8 +616,7 @@
         <button id="open-bet-btn" class="menu-item" type="button"><span class="menu-emoji">🎲</span><span>내기 (주사위·사다리·초성)</span></button>
         <button id="photo-btn" class="menu-item" type="button"><span class="menu-emoji">📷</span><span>포토존</span></button>
         <button id="open-arcade-btn" class="menu-item" type="button"><span class="menu-emoji">🕹️</span><span>미니게임 허브</span></button>
-        <button id="open-predictions-btn" class="menu-item" type="button"><span class="menu-emoji">⚽</span><span>승부예측</span></button>
-        <button id="open-lotto-btn" class="menu-item" type="button"><span class="menu-emoji">🎟️</span><span>미니로또</span></button>
+        <button id="open-games-btn" class="menu-item" type="button"><span class="menu-emoji">🍀</span><span>예측 · 로또</span></button>
       </div>
     </div>
     <div class="menu-section" data-section="camp">
@@ -630,6 +638,23 @@
       </div>
     </div>
   </nav>
+
+  <!-- v8.2: 🎯 오늘의 미션 상세 모달 (메뉴 상단 미니 패널을 누르면 열림) -->
+  <div id="daily-mission-modal" class="overlay hidden">
+    <div class="modal-card confirm-card mission-card">
+      <div class="modal-head">
+        <h2 class="modal-title">🎯 오늘의 미션</h2>
+        <button class="close-btn" data-close="daily-mission-modal" type="button">✕</button>
+      </div>
+      <p class="modal-sub">오늘(KST 자정까지) 3가지 미션을 모두 완료하면 <strong>🪙 +30코인</strong>을 드려요!</p>
+      <div id="daily-mission-list" class="daily-mission-list"></div>
+      <div id="daily-mission-status" class="daily-mission-status"></div>
+      <div class="support-fund-row">
+        <button id="mission-support-fund-btn" class="support-fund-btn hidden" type="button">🆘 캠핑 지원금 (+50코인)</button>
+        <div id="mission-support-fund-note" class="support-fund-note"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- 💬 별도 채팅창 (접이식 드로어 / 모바일 바텀시트) -->
   <div id="chat-backdrop" class="chat-backdrop hidden"></div>
@@ -653,7 +678,7 @@
         <button class="close-btn" data-close="arcade-modal" type="button">✕</button>
       </div>
       <div id="arcade-hub-view">
-        <p class="modal-sub">🐑 내 양 캐릭터 그대로 3개 미니게임에 도전! 판당 코인 상한선이 있고, PB·1위 탈환·일일 3판 미션 보너스는 상한선과 별도로 지급돼요. 1위를 탈환하면 채팅+게시판에 자동 박제!</p>
+        <p class="modal-sub">🐑 내 양 캐릭터 그대로 3개 미니게임에 도전! 판당 코인 상한선이 있고, PB·1위 탈환·일일 3판 미션 보너스는 상한선과 별도로 지급돼요. 1위를 탈환하면 채팅에 자동 공유!</p>
         <div id="arcade-king-line" class="arcade-king-line">👑 종합 1위: 아직 기록 없음</div>
         <div id="arcade-hub-cards" class="arcade-hub-cards">
           <div id="arcade-card-poop" class="arcade-game-card" data-game="poop">
@@ -707,120 +732,136 @@
     </div>
   </div>
 
-  <!-- v8.0: ⚽ 승부예측 모달 (EPL · 라리가 순위 기반 차등 배당 · 고액/올인 베팅) -->
-  <div id="predictions-modal" class="overlay hidden">
-    <div class="modal-card v8-modal-card">
+  <!-- v8.2: 🍀 예측 · 로또 통합 허브 (⚽ 승부예측 | 🎟️ 미니로또 내부 탭 전환) -->
+  <div id="games-modal" class="overlay hidden">
+    <div class="modal-card v8-modal-card games-modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">⚽ 승부예측</h2>
-        <button class="close-btn" data-close="predictions-modal" type="button">✕</button>
+        <h2 class="modal-title">🍀 예측 · 로또</h2>
+        <button class="close-btn" data-close="games-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">EPL · 라리가 <strong>순위 기반 차등 배당</strong>! 경기 시작 <strong>10분 전</strong> 마감 · 무료(0) / 20 / 50 / 100 / 200 / 🔥 올인(최대 1,000코인) 베팅 · 보유 <strong id="predictions-coins">🪙 0</strong></p>
-      <div class="v8-badge-row">
-        <span id="predictions-live-badge" class="v8-badge espn hidden">실시간 일정 (ESPN)</span>
-        <span id="predictions-sample-badge" class="v8-badge sample hidden">샘플 일정</span>
-        <span id="predictions-local-badge" class="v8-badge local hidden">DB 테이블 미적용 · 로컬 체험 모드</span>
-        <span id="predictions-sync-badge" class="v8-badge sync hidden">🟢 실시간 연동</span>
+      <div class="games-tabs" role="tablist">
+        <button id="games-tab-predictions" class="games-tab active" type="button" role="tab" aria-selected="true">⚽ 승부예측</button>
+        <button id="games-tab-lotto" class="games-tab" type="button" role="tab" aria-selected="false">🎟️ 미니로또</button>
       </div>
-      <div class="v8-tabs" role="tablist">
-        <button id="predictions-tab-list" class="v8-tab active" type="button" role="tab">경기 목록</button>
-        <button id="predictions-tab-mine" class="v8-tab" type="button" role="tab">내 예측·정산</button>
-        <button id="predictions-tab-rank" class="v8-tab" type="button" role="tab">랭킹</button>
-        <button id="predictions-tab-admin" class="v8-tab" type="button" role="tab">🛠️ 관리</button>
+      <div class="support-fund-row games-support-row">
+        <button id="games-support-fund-btn" class="support-fund-btn hidden" type="button">🆘 캠핑 지원금 (+50코인)</button>
       </div>
-      <div id="predictions-filter-row" class="v8-filter-row">
-        <button id="predictions-filter-all" class="chip-btn active" type="button">전체</button>
-        <button id="predictions-filter-pl" class="chip-btn" type="button">EPL</button>
-        <button id="predictions-filter-pd" class="chip-btn" type="button">라리가</button>
-      </div>
-      <div id="predictions-panel-list" class="v8-panel"></div>
-      <div id="predictions-panel-mine" class="v8-panel hidden"></div>
-      <div id="predictions-panel-rank" class="v8-panel hidden"></div>
-      <div id="predictions-panel-admin" class="v8-panel hidden">
-        <div class="v8-admin-form">
-          <div class="pred-admin-row">
-            <span class="pred-admin-lbl">리그</span>
-            <button id="predictions-admin-league-pl" class="chip-btn active" type="button">EPL</button>
-            <button id="predictions-admin-league-pd" class="chip-btn" type="button">라리가</button>
+      <!-- ⚽ 승부예측 패널 (v8.0 승부예측 모달 내용 · 내부 탭으로 전환) -->
+      <div id="predictions-modal" class="games-pane" role="tabpanel">
+        <p class="modal-sub">EPL · 라리가 <strong>순위 기반 차등 배당</strong>! 경기 시작 <strong>10분 전</strong> 마감 · 무료(0) / 20 / 50 / 100 / 200 / 🔥 올인(최대 1,000코인) 베팅 · 보유 <strong id="predictions-coins">🪙 0</strong></p>
+        <div class="v8-badge-row">
+          <span id="predictions-live-badge" class="v8-badge espn hidden">실시간 일정 (ESPN)</span>
+          <span id="predictions-sample-badge" class="v8-badge sample hidden">샘플 일정</span>
+          <span id="predictions-local-badge" class="v8-badge local hidden">로컬 모드</span>
+          <span id="predictions-sync-badge" class="v8-badge sync hidden">실시간 연동 중</span>
+        </div>
+        <div class="v8-tabs" role="tablist">
+          <button id="predictions-tab-list" class="v8-tab active" type="button" role="tab">경기 목록</button>
+          <button id="predictions-tab-mine" class="v8-tab" type="button" role="tab">내 예측·정산</button>
+          <button id="predictions-tab-rank" class="v8-tab" type="button" role="tab">랭킹</button>
+          <button id="predictions-tab-admin" class="v8-tab" type="button" role="tab">🛠️ 관리</button>
+        </div>
+        <div id="predictions-filter-row" class="v8-filter-row">
+          <button id="predictions-filter-all" class="chip-btn active" type="button">전체</button>
+          <button id="predictions-filter-pl" class="chip-btn" type="button">EPL</button>
+          <button id="predictions-filter-pd" class="chip-btn" type="button">라리가</button>
+        </div>
+        <div id="predictions-panel-list" class="v8-panel"></div>
+        <div id="predictions-panel-mine" class="v8-panel hidden"></div>
+        <div id="predictions-panel-rank" class="v8-panel hidden"></div>
+        <div id="predictions-panel-admin" class="v8-panel hidden">
+          <div class="v8-admin-form">
+            <div class="pred-admin-row">
+              <span class="pred-admin-lbl">리그</span>
+              <button id="predictions-admin-league-pl" class="chip-btn active" type="button">EPL</button>
+              <button id="predictions-admin-league-pd" class="chip-btn" type="button">라리가</button>
+            </div>
+            <input id="predictions-admin-home" class="text-input" type="text" maxlength="24" placeholder="홈팀 이름 (예: 첼시)" autocomplete="off" />
+            <input id="predictions-admin-away" class="text-input" type="text" maxlength="24" placeholder="원정팀 이름 (예: 리버풀)" autocomplete="off" />
+            <input id="predictions-admin-home-rank" class="text-input" type="number" min="1" max="20" placeholder="홈팀 순위 (비우면 10위)" />
+            <input id="predictions-admin-away-rank" class="text-input" type="number" min="1" max="20" placeholder="원정팀 순위 (비우면 10위)" />
+            <input id="predictions-admin-kickoff" class="text-input" type="text" maxlength="32" placeholder="킥오프 KST (예: 2026-12-30 20:00 · 비우면 내일)" autocomplete="off" />
+            <button id="predictions-admin-add-btn" class="primary-btn mint" type="button">➕ 경기 추가</button>
+            <div id="predictions-admin-hint" class="pred-admin-hint">🛠️ API 키 없이도 수동으로 경기·결과를 추가할 수 있어요.</div>
           </div>
-          <input id="predictions-admin-home" class="text-input" type="text" maxlength="24" placeholder="홈팀 이름 (예: 첼시)" autocomplete="off" />
-          <input id="predictions-admin-away" class="text-input" type="text" maxlength="24" placeholder="원정팀 이름 (예: 리버풀)" autocomplete="off" />
-          <input id="predictions-admin-home-rank" class="text-input" type="number" min="1" max="20" placeholder="홈팀 순위 (비우면 10위)" />
-          <input id="predictions-admin-away-rank" class="text-input" type="number" min="1" max="20" placeholder="원정팀 순위 (비우면 10위)" />
-          <input id="predictions-admin-kickoff" class="text-input" type="text" maxlength="32" placeholder="킥오프 KST (예: 2026-12-30 20:00 · 비우면 내일)" autocomplete="off" />
-          <button id="predictions-admin-add-btn" class="primary-btn mint" type="button">➕ 경기 추가</button>
-          <div id="predictions-admin-hint" class="pred-admin-hint">🛠️ API 키 없이도 수동으로 경기·결과를 추가할 수 있어요. (로컬 + camp_state 연동)</div>
+          <div id="predictions-admin-list" class="pred-admin-list"></div>
         </div>
-        <div id="predictions-admin-list" class="pred-admin-list"></div>
+        <div id="predictions-confirm" class="pred-confirm-card hidden" role="alertdialog" aria-live="assertive">
+          <div id="predictions-confirm-text" class="pred-confirm-text"></div>
+          <div class="pred-confirm-btns">
+            <button id="predictions-confirm-cancel" class="secondary-btn" type="button">취소</button>
+            <button id="predictions-confirm-ok" class="primary-btn boast" type="button">🔥 확인, 베팅!</button>
+          </div>
+        </div>
       </div>
-      <div id="predictions-confirm" class="pred-confirm-card hidden" role="alertdialog" aria-live="assertive">
-        <div id="predictions-confirm-text" class="pred-confirm-text"></div>
-        <div class="pred-confirm-btns">
-          <button id="predictions-confirm-cancel" class="secondary-btn" type="button">취소</button>
-          <button id="predictions-confirm-ok" class="primary-btn boast" type="button">🔥 확인, 베팅!</button>
+      <!-- 🎟️ 미니로또 패널 (v8.0 미니로또 모달 내용 · 내부 탭으로 전환) -->
+      <div id="lotto-modal" class="games-pane hidden" role="tabpanel">
+        <p class="modal-sub">1~15 중 숫자 <strong>4개</strong> 선택 · 매일 <strong>20:35 KST 추첨</strong> (당첨 4개 + 보너스 1개) · 20코인/장 · 회차당 최대 10장 · 보유 <strong id="lotto-coins">🪙 0</strong></p>
+        <div class="v8-badge-row">
+          <span id="lotto-local-badge" class="v8-badge local hidden">로컬 모드</span>
+          <span id="lotto-sync-badge" class="v8-badge sync hidden">실시간 연동 중</span>
         </div>
+        <div class="v8-tabs" role="tablist">
+          <button id="lotto-tab-buy" class="v8-tab active" type="button" role="tab">구매·추첨</button>
+          <button id="lotto-tab-mine" class="v8-tab" type="button" role="tab">내 티켓</button>
+          <button id="lotto-tab-history" class="v8-tab" type="button" role="tab">역대 결과</button>
+        </div>
+        <div id="lotto-panel-buy" class="v8-panel">
+          <div id="lotto-round-label" class="lotto-round-label"></div>
+          <div class="lotto-countdown-row">
+            <span id="lotto-countdown-deadline" class="lotto-countdown"></span>
+            <span id="lotto-countdown-draw" class="lotto-countdown"></span>
+          </div>
+          <div id="lotto-my-count" class="lotto-my-count"></div>
+          <div id="lotto-jackpot" class="lotto-jackpot"></div>
+          <div class="lotto-board-head">
+            <span id="lotto-selected" class="lotto-selected"></span>
+            <button id="lotto-auto-btn" class="secondary-btn lotto-auto-btn" type="button">🎲 자동</button>
+          </div>
+          <div id="lotto-board" class="lotto-board"></div>
+          <div class="lotto-buy-row">
+            <button id="lotto-buy-btn" class="primary-btn" type="button">🎟️ 1장 구매 (20코인)</button>
+          </div>
+          <div class="lotto-gacha-row">
+            <button id="lotto-gacha5-btn" class="primary-btn boast lotto-gacha-btn" type="button">🎲 자동 5장 (100코인)</button>
+            <button id="lotto-gacha10-btn" class="primary-btn gacha10 lotto-gacha-btn" type="button">🎰 가챠 10연차 (180코인 · 10% 할인!)</button>
+          </div>
+          <div id="lotto-gacha10-note" class="lotto-gacha10-note"></div>
+          <div id="lotto-gacha-stage" class="lotto-gacha-stage hidden"></div>
+          <div id="lotto-buyers" class="lotto-buyers"></div>
+          <div class="lotto-draw-box">
+            <div class="lotto-draw-title">🎲 직전 회차 당첨 번호</div>
+            <div id="lotto-draw-stage" class="lotto-draw-stage"></div>
+            <div id="lotto-draw-result" class="lotto-draw-result"></div>
+          </div>
+          <div id="lotto-reveal-list" class="lotto-reveal-list"></div>
+        </div>
+        <div id="lotto-panel-mine" class="v8-panel hidden"></div>
+        <div id="lotto-panel-history" class="v8-panel hidden"></div>
       </div>
     </div>
   </div>
 
-  <!-- v8.0: 🎟️ 미니로또 모달 (1~15 중 4개 · 매일 20:35 KST 추첨 · 가챠 5연차/10연차) -->
-  <div id="lotto-modal" class="overlay hidden">
-    <div class="modal-card v8-modal-card">
+  <!-- v8.2: 🔔 정산 결과 자동 알림 모달 (승부예측 · 미니로또 새 정산 건) -->
+  <div id="settle-notice-modal" class="overlay hidden" role="dialog" aria-live="polite" aria-label="정산 결과 알림">
+    <div class="modal-card confirm-card settle-notice-card">
       <div class="modal-head">
-        <h2 class="modal-title">🎟️ 미니로또</h2>
-        <button class="close-btn" data-close="lotto-modal" type="button">✕</button>
+        <h2 class="modal-title">🔔 정산 결과 알림</h2>
+        <button class="close-btn" data-close="settle-notice-modal" type="button">✕</button>
       </div>
-      <p class="modal-sub">1~15 중 숫자 <strong>4개</strong> 선택 · 매일 <strong>20:35 KST 추첨</strong> (당첨 4개 + 보너스 1개) · 20코인/장 · 회차당 최대 10장 · 보유 <strong id="lotto-coins">🪙 0</strong></p>
-      <div class="v8-badge-row">
-        <span id="lotto-local-badge" class="v8-badge local hidden">DB 테이블 미적용 · 로컬 체험 모드</span>
-        <span id="lotto-sync-badge" class="v8-badge sync hidden">🟢 실시간 연동</span>
-      </div>
-      <div class="v8-tabs" role="tablist">
-        <button id="lotto-tab-buy" class="v8-tab active" type="button" role="tab">구매·추첨</button>
-        <button id="lotto-tab-mine" class="v8-tab" type="button" role="tab">내 티켓</button>
-        <button id="lotto-tab-history" class="v8-tab" type="button" role="tab">역대 결과</button>
-      </div>
-      <div id="lotto-panel-buy" class="v8-panel">
-        <div id="lotto-round-label" class="lotto-round-label"></div>
-        <div class="lotto-countdown-row">
-          <span id="lotto-countdown-deadline" class="lotto-countdown"></span>
-          <span id="lotto-countdown-draw" class="lotto-countdown"></span>
-        </div>
-        <div id="lotto-my-count" class="lotto-my-count"></div>
-        <div id="lotto-jackpot" class="lotto-jackpot"></div>
-        <div class="lotto-board-head">
-          <span id="lotto-selected" class="lotto-selected"></span>
-          <button id="lotto-auto-btn" class="secondary-btn lotto-auto-btn" type="button">🎲 자동</button>
-        </div>
-        <div id="lotto-board" class="lotto-board"></div>
-        <div class="lotto-buy-row">
-          <button id="lotto-buy-btn" class="primary-btn" type="button">🎟️ 1장 구매 (20코인)</button>
-        </div>
-        <div class="lotto-gacha-row">
-          <button id="lotto-gacha5-btn" class="primary-btn boast lotto-gacha-btn" type="button">🎲 자동 5장 (100코인)</button>
-          <button id="lotto-gacha10-btn" class="primary-btn gacha10 lotto-gacha-btn" type="button">🎰 가챠 10연차 (180코인 · 10% 할인!)</button>
-        </div>
-        <div id="lotto-gacha10-note" class="lotto-gacha10-note"></div>
-        <div id="lotto-gacha-stage" class="lotto-gacha-stage hidden"></div>
-        <div id="lotto-buyers" class="lotto-buyers"></div>
-        <div class="lotto-draw-box">
-          <div class="lotto-draw-title">🎲 직전 회차 당첨 번호</div>
-          <div id="lotto-draw-stage" class="lotto-draw-stage"></div>
-          <div id="lotto-draw-result" class="lotto-draw-result"></div>
-        </div>
-        <div id="lotto-reveal-list" class="lotto-reveal-list"></div>
-      </div>
-      <div id="lotto-panel-mine" class="v8-panel hidden"></div>
-      <div id="lotto-panel-history" class="v8-panel hidden"></div>
+      <p class="modal-sub">새로 확정된 정산 결과가 도착했어요!</p>
+      <div id="settle-notice-list" class="settle-notice-list"></div>
+      <button id="settle-notice-ok" class="primary-btn" data-close="settle-notice-modal" type="button">확인! 🎉</button>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=8.1"></script>
+  <script src="config.js?v=8.2"></script>
   <script src="three.min.js"></script>
-  <script src="arcade.js?v=8.1"></script>
-  <script src="predictions.js?v=8.1"></script>
-  <script src="lotto.js?v=8.1"></script>
-  <script src="app.js?v=8.1"></script>
-  <script src="multiplayer.js?v=8.1"></script>
+  <script src="arcade.js?v=8.2"></script>
+  <script src="predictions.js?v=8.2"></script>
+  <script src="lotto.js?v=8.2"></script>
+  <script src="app.js?v=8.2"></script>
+  <script src="multiplayer.js?v=8.2"></script>
 </body>
 </html>

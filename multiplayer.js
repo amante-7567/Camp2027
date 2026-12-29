@@ -479,7 +479,11 @@
         bestCatch: pr.bestCatch || null,
         firstDiscovery: pr.firstDiscovery || null,
         // ---- v7.0: 미니게임 허브 기록 (기존 JSONB · 추가 SQL 없음) ----
-        arcade: (pr.arcade && typeof pr.arcade === "object") ? JSON.parse(JSON.stringify(pr.arcade)) : {}
+        arcade: (pr.arcade && typeof pr.arcade === "object") ? JSON.parse(JSON.stringify(pr.arcade)) : {},
+        // ---- v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 중복 방지 키 (기존 JSONB 그대로) ----
+        dailyMission: (pr.dailyMission && typeof pr.dailyMission === "object") ? JSON.parse(JSON.stringify(pr.dailyMission)) : null,
+        supportFund: { date: (pr.supportFund && typeof pr.supportFund.date === "string") ? pr.supportFund.date : "" },
+        v82Notified: Array.isArray(pr.v82Notified) ? pr.v82Notified.slice(-300) : []
       }
     });
   }

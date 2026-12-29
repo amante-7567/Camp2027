@@ -1,5 +1,5 @@
 /* =========================================================
- * 우리만의 3D 캠핑장 아지트 v8.0 · 🎟️ 미니로또 (lotto.js)
+ * 우리만의 3D 캠핑장 아지트 v8.2 · 🎟️ 미니로또 (lotto.js)
  *   - 1~15 중 중복 없는 숫자 4개 선택 (🎲 자동 · 번호판 수동) · 매일 20:35 KST 추첨 (당첨 4개 + 보너스 1개)
  *   - 회차(KST): 20:30:00 이전 구매 → 오늘 회차 / 20:30:00 이후 구매 → 자동으로 다음날 회차
  *   - 티켓 20코인/장 · 회차당 1인 최대 10장 · 🎲 자동 5장(100코인) · 🎰 가챠 10연차(180코인 · 10% 할인, 남은 한도 10장일 때 활성)
@@ -7,8 +7,9 @@
  *     2등 3개+보너스 120 · 3등 3개 50 · 4등 2개 20(본전) · 정산 멱등(claimed)
  *   - 20:35 이후 첫 접속/모달 오픈 시 DB(camp_lotto_draws)에 없으면 1회만 공정 랜덤 추첨 → round_date PK 충돌 무시 insert/재조회로 모두 동일 번호
  *   - 20:35 이전에는 친구별 구매 장수만 공개 (선택 번호 비공개) · 20:35 이후 공개
- *   - 당첨 번호 공 굴러나오기 애니메이션 · 가챠 뽑기 팝 연출 (음소거 존중 Web Audio) · 1~2등 폭죽 + 채팅/게시판 자동 박제
- *   - Supabase 신규 테이블 미적용(404/42P01) 시 "DB 테이블 미적용 · 로컬 체험 모드" 폴백
+ *   - 당첨 번호 공 굴러나오기 애니메이션 · 가챠 뽑기 팝 연출 (음소거 존중 Web Audio) · 당첨 시 폭죽 + 채팅 축하 로그(채팅 전용 — 게시판에는 사용자 글만) · 정산 결과 자동 알림 팝업(중복 방지 키)
+ *   - Supabase 신규 테이블 미적용(404/42P01) 시 '로컬 모드' 폴백 (v8.2: 개발용 문구 정리)
+ *   - v8.2: 🍀 예측 · 로또 통합 허브(내부 탭 전환)로 열림 · 일일 미션 '승부예측 또는 로또 1회' 연동
  * ========================================================= */
 (function () {
   "use strict";
@@ -475,6 +476,7 @@
     saveLocalTickets();
     sendPeer("ticket", { round: round });
     try { if (host && host.sync) host.sync(); } catch (e) {}
+    try { if (host && typeof host.trackMission === "function") host.trackMission("predict"); } catch (e) {}
     if (mode === "gacha5") {
       toast("🎲 자동 5장 구매! " + fmtNum(GACHA5_PRICE) + "코인 · " + round + " 회차");
       startGachaAnim(created, "gacha5");
@@ -580,9 +582,17 @@
     }
     return claims;
   }
+  // v8.2: 정산 결과 — 새로 확정된 건만 1회 알림(중복 방지 키) · 당첨(코인 획득) 시 채팅에만 축하 로그 · 팝업/토스트 알림
   function feedbackClaims(claims) {
+    var noticeItems = [];
     claims.forEach(function (c) {
       var t = c.ticket;
+      var nkey = "lotto:" + t.id + ":" + t.round_date;
+      var already = false;
+      try { if (host && typeof host.hasNotice === "function") already = !!host.hasNotice(nkey); } catch (e) {}
+      if (already) return;
+      try { if (host && typeof host.markNotice === "function") host.markNotice(nkey); } catch (e) {}
+      var matched = countMatches(t.numbers, c.draw);
       if (c.rank === 1) {
         var msg = "💸 [인생역전!] " + t.name + " · 미니로또 1등! 4개 일치 (" + t.numbers.join(", ") + ") → +" + fmtNum(c.prize) + "코인!! (" + t.round_date + " 회차)";
         toast("💸💸 미니로또 1등!! +" + fmtNum(c.prize) + "코인 · 칭호 [💸 인생역전] 해금!");
@@ -590,19 +600,32 @@
         if (host && host.sfx) { try { host.sfx("fanfare"); } catch (e) {} }
         if (host && host.fireworkShow) { try { host.fireworkShow(4500); } catch (e) {} }
         if (host && host.postBoast) { try { host.postBoast(msg, t.name); } catch (e) {} }
+        noticeItems.push({ game: "lotto", icon: "💸", title: "미니로또 1등! · " + t.round_date + " 회차", detail: t.numbers.join(" ") + " → +" + fmtNum(c.prize) + "코인 · 칭호 [💸 인생역전] 해금!", win: true });
       } else if (c.rank === 2) {
         var msg2 = "🎉 [미니로또 2등!] " + t.name + " · 3개+보너스 적중 → +" + fmtNum(c.prize) + "코인! (" + t.round_date + " 회차)";
         toast("🎉 미니로또 2등!! 3개+보너스 → +" + fmtNum(c.prize) + "코인!");
         if (host && host.sfx) { try { host.sfx("fanfare"); } catch (e) {} }
         if (host && host.fireworkShow) { try { host.fireworkShow(3000); } catch (e) {} }
         if (host && host.postBoast) { try { host.postBoast(msg2, t.name); } catch (e) {} }
+        noticeItems.push({ game: "lotto", icon: "🎉", title: "미니로또 2등! · " + t.round_date + " 회차", detail: t.numbers.join(" ") + " · 3개+보너스 적중 → +" + fmtNum(c.prize) + "코인", win: true });
       } else if (c.rank === 3) {
+        var msg3 = "🥉 [미니로또 3등!] " + t.name + " · 3개 일치 → +" + fmtNum(c.prize) + "코인 (" + t.round_date + " 회차)";
         toast("🥉 미니로또 3등! 3개 일치 → +" + fmtNum(c.prize) + "코인");
         if (host && host.sfx) { try { host.sfx("coin"); } catch (e) {} }
+        if (host && host.postBoast) { try { host.postBoast(msg3, t.name); } catch (e) {} }
+        noticeItems.push({ game: "lotto", icon: "🥉", title: "미니로또 3등! · " + t.round_date + " 회차", detail: t.numbers.join(" ") + " · 3개 일치 → +" + fmtNum(c.prize) + "코인", win: true });
       } else if (c.rank === 4) {
+        var msg4 = "🎟️ [미니로또 4등!] " + t.name + " · 2개 일치 → +" + fmtNum(c.prize) + "코인 (" + t.round_date + " 회차)";
         toast("4등! 2개 일치 → +" + fmtNum(c.prize) + "코인 (본전)");
+        if (host && host.postBoast) { try { host.postBoast(msg4, t.name); } catch (e) {} }
+        noticeItems.push({ game: "lotto", icon: "🎟️", title: "미니로또 4등 · " + t.round_date + " 회차", detail: t.numbers.join(" ") + " · 2개 일치 → +" + fmtNum(c.prize) + "코인 (본전)", win: true });
+      } else {
+        noticeItems.push({ game: "lotto", icon: "😢", title: "미니로또 결과 · " + t.round_date + " 회차", detail: t.numbers.join(" ") + " · 꽝… (" + matched + "개 일치)", win: false });
       }
     });
+    if (noticeItems.length > 0) {
+      try { if (host && typeof host.showSettleNotice === "function") host.showSettleNotice(noticeItems); } catch (e) {}
+    }
   }
 
   // ---------- animations ----------
@@ -651,6 +674,9 @@
 
   // ---------- rendering ----------
   function updateBadges() {
+    // v8.2: 개발용·기술용 문구 정리 — 로컬 동작은 '로컬 모드' · DB 연동 시 '실시간 연동 중'
+    setText("lotto-local-badge", "로컬 모드");
+    setText("lotto-sync-badge", "실시간 연동 중");
     show("lotto-local-badge", state.dbMode === "local");
     show("lotto-sync-badge", state.dbMode === "live");
   }
@@ -969,12 +995,16 @@
   }
   function open() {
     if (!initialized) return;
-    if (host && host.openModal) host.openModal("lotto-modal");
+    if (host && typeof host.openGamesTab === "function") host.openGamesTab("lotto");
+    else if (host && host.openModal) host.openModal("lotto-modal");
     state.tab = "buy";
     render();
     ensureDrawData();
   }
-  function close() { if (host && host.closeModal) host.closeModal("lotto-modal"); }
+  function close() {
+    if (host && typeof host.closeGamesModal === "function") host.closeGamesModal();
+    else if (host && host.closeModal) host.closeModal("games-modal");
+  }
 
   function init(h) {
     if (initialized) return;
@@ -999,12 +1029,32 @@
     try {
       if (typeof setInterval === "function") setInterval(function () { tick(); }, 30000);
     } catch (e) {}
+    // v8.2: 접속 시 자동 정산 — 내 티켓이 있을 때만 지난 회차 추첨/수령 확인 후 결과 알림
+    try { Promise.resolve().then(function () { return autoSettleOnBoot(); }).catch(function () {}); } catch (e) {}
+  }
+
+  function autoSettleOnBoot() {
+    var mineAll = ticketsList().filter(isMine);
+    if (mineAll.length === 0) { updateDots(); return Promise.resolve(null); }
+    var ready = (state.dbMode === "local") ? Promise.resolve() : refreshFromDb();
+    return Promise.resolve(ready).then(function () {
+      var now = nowMs();
+      var latest = latestDrawableRound(now);
+      var mine = ticketsList().filter(function (t) { return isMine(t) && t.round_date <= latest; });
+      if (mine.length === 0) { updateDots(); return null; }
+      var needDraw = mine.some(function (t) { return !t.claimed && !getDraw(t.round_date); });
+      if (needDraw) return ensureDrawData();
+      var claims = claimTickets(now);
+      if (claims.length > 0) { markSeen(latest); render(); }
+      updateDots();
+      return null;
+    });
   }
 
   // ---------- test/debug hooks ----------
   function _test() {
     return {
-      VERSION: "8.0",
+      VERSION: "8.2",
       TITLE_ID: TITLE_ID,
       NUM_MAX: NUM_MAX,
       PICK_COUNT: PICK_COUNT,
@@ -1069,7 +1119,7 @@
   }
 
   window.Lotto = {
-    VERSION: "8.0",
+    VERSION: "8.2",
     init: init,
     open: open,
     close: close,

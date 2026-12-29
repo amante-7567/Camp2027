@@ -3,7 +3,7 @@
  *   - 2D Canvas 미니게임 3종: 갈매기똥 피하기 / 고라니 잡기 / 양 Run
  *   - 내 양 캐릭터(양털 색 wool · 얼굴 톤 face · 뿔/모자 hat · 안경 glasses · 목장식 neck · 표정 expr)를
  *     모든 게임에 귀엽고 선명한 2D 양으로 반영
- *   - 기록·보상·랭킹·1위 탈환 박제·칭호는 app.js 호스트(host)와 연동
+ *   - 기록·보상·랭킹·1위 탈환 채팅 공유·칭호는 app.js 호스트(host)와 연동
  *   - 사운드는 기존 Sound 시스템(host.sfx → app.js sfx) + camp_v65_sound 음소거 토글 그대로 사용
  *   - v7.2: 뷰 전환 시 모달 스크롤 최상단 복귀 · 플레이 중(stage-open) 한 화면 맞춤 ·
  *           시작 3·2·1·GO! READY 카운트다운(0.3초×4=1.2초, 끝나면 자동 시작)
@@ -567,7 +567,7 @@
     else lines.push("보너스: 없음");
     var xpTxt = s.xp2x ? ("⭐ XP 2배 적용 (기본 " + s.totalXpBase + " XP → " + s.gainedXp + " XP)") : "";
     lines.push('<div class="arc-final">최종 획득: +' + s.totalCoins + " 코인 / +" + s.gainedXp + " XP" + (xpTxt ? " · " + xpTxt : "") + "</div>");
-    if (s.isTakeover && s.message) lines.push("📣 채팅 + 게시판 자동 박제: " + s.message);
+    if (s.isTakeover && s.message) lines.push("📣 채팅 자동 공유: " + s.message);
     else if (s.isPB) lines.push("🏆 내 최고 기록 갱신! (1위 기록보다 낮아 랭킹 1위 탈환은 아님)");
     box.innerHTML = lines.join("<br>");
   }

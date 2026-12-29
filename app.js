@@ -1278,7 +1278,11 @@
     bestCatch: null,
     firstDiscovery: null,
     // ---- v7.0: 미니게임 허브 최고 기록 · 일일 3판 미션 (profile.__v4.arcade로 동기화) ----
-    arcade: null
+    arcade: null,
+    // ---- v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 중복 방지 키 ----
+    dailyMission: null,
+    supportFund: { date: "" },
+    v82Notified: []
   };
   const progress = Object.assign({}, defaultProgress, loadJSON("camp_v2_progress", {}));
   if (!Array.isArray(progress.yardItems)) progress.yardItems = [];
@@ -1347,6 +1351,12 @@
   if (typeof progress.teamScores.B !== "number" || !isFinite(progress.teamScores.B)) progress.teamScores.B = 0;
   // v7.0: 미니게임 허브 기록 정규화
   progress.arcade = normalizeArcadeRecords(progress.arcade);
+  // v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 키 정규화 (기존 데이터 호환 · 기본값 안전 처리)
+  if (!progress.supportFund || typeof progress.supportFund !== "object") progress.supportFund = { date: "" };
+  if (typeof progress.supportFund.date !== "string") progress.supportFund.date = "";
+  if (!Array.isArray(progress.v82Notified)) progress.v82Notified = [];
+  progress.v82Notified = progress.v82Notified.filter(function (k) { return typeof k === "string" && k.length > 0 && k.length <= 120; }).slice(-300);
+  if (progress.dailyMission && typeof progress.dailyMission !== "object") progress.dailyMission = null;
   // v4 → v5 마이그레이션: 예전 archery 기록 제거
   delete progress.archeryBest;
   delete progress.archeryPlays;
@@ -1377,7 +1387,11 @@
       bestCatch: progress.bestCatch ? Object.assign({}, progress.bestCatch) : null,
       firstDiscovery: progress.firstDiscovery ? Object.assign({}, progress.firstDiscovery) : null,
       // v7.0: 미니게임 허브 기록 (profile.__v4.arcade — DB 추가 SQL 없음)
-      arcade: normalizeArcadeRecords(progress.arcade)
+      arcade: normalizeArcadeRecords(progress.arcade),
+      // v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 키 (기존 JSONB · 추가 SQL 없음)
+      dailyMission: progress.dailyMission ? Object.assign({}, progress.dailyMission) : null,
+      supportFund: { date: (progress.supportFund && progress.supportFund.date) || "" },
+      v82Notified: progress.v82Notified.slice(-300)
     };
   }
 
@@ -1461,6 +1475,7 @@
   function updateOwnBuffLabel() {
     if (typeof playerLbl === "undefined" || !playerLbl || !playerLbl.buffs) return;
     renderBuffTag(playerLbl.buffs, activeBuffs(), buffNow());
+    updateHudBuff(); // v8.2: 상단 미니 HUD 버프 아이콘/남은 시간도 함께 갱신
   }
   function updateXp2xBanner() {
     const el = document.getElementById("xp2x-banner");
@@ -1760,7 +1775,8 @@
   const chatForm = document.getElementById("chat-form");
   const chatInput = document.getElementById("chat-input");
   const lastChatBar = document.getElementById("last-chat-bar");
-  const hudComboEl = document.getElementById("hud-combo");
+  // v8.2: 상단 미니 HUD — ⚔️ 콤보 표시 제거 · 활성 버프 아이콘(없으면 📖 도감 0/38) 표시
+  const hudBuffEl = document.getElementById("hud-buff");
   // v5.1: ☰ 메뉴 · 💬 채팅창 · 대기 배너 · 스코어보드
   const chatPanelEl = document.getElementById("chat-panel");
   const chatBackdropEl = document.getElementById("chat-backdrop");
@@ -1787,22 +1803,20 @@
     document.getElementById("hud-lv").textContent = "Lv." + getLevel();
     document.getElementById("hud-coins").textContent = "🪙 " + progress.coins;
     document.getElementById("hud-goals").textContent = "⚽ " + progress.goals;
-    if (hudComboEl) {
-      if (comboCount >= 2) {
-        hudComboEl.textContent = "⚔️ x" + comboCount;
-        hudComboEl.classList.remove("hidden");
-      } else {
-        hudComboEl.classList.add("hidden");
-      }
-    }
+    updateHudBuff(); // v8.2: 활성 버프 아이콘 또는 📖 도감 수 (콤보 표시 제거)
+    refreshDailyUI(); // v8.2: 오늘의 미션 미니 패널 · 캠핑 지원금 버튼 갱신
     updateTentNotifyDots(); // v7.0: 다음 텐트 레벨업 가능 시 ☰ 메뉴 · ⛺ 내 텐트·상점 알림 점
     updateV8NotifyDots();   // v8.0: 승부예측(미정산 당첨금) · 미니로또(추첨 완료/미수령) 알림 점
   }
 
   function openModal(id) {
+    // v8.2: 통합 허브 경유 호환 (승부예측/미니로또 모달 id는 내부 패널)
+    if (id === "predictions-modal") { openGamesTab("predictions"); return; }
+    if (id === "lotto-modal") { openGamesTab("lotto"); return; }
     document.getElementById(id).classList.remove("hidden");
   }
   function closeModal(id) {
+    if (id === "predictions-modal" || id === "lotto-modal") id = "games-modal";
     document.getElementById(id).classList.add("hidden");
   }
   document.querySelectorAll("[data-close]").forEach(function (btn) {
@@ -1812,6 +1826,7 @@
       if (id === "chop-modal") stopChopGame();
       if (id === "fish-modal") resetFishState();
       if (id === "arcade-modal" && window.Arcade && typeof window.Arcade.closeHub === "function") { try { window.Arcade.closeHub(true); } catch (e) {} }
+      if (id === "settle-notice-modal") { try { clearSettleNotices(); } catch (e) {} }
     });
   });
 
@@ -2025,12 +2040,25 @@
       }
     });
   }
-  // 메뉴 항목: 누르면 메뉴가 자동으로 닫힘 (v6.0: 3개 섹션 11개 항목만 유지 · v8.0: 승부예측·미니로또 2개 추가)
-  const MENU_ITEM_IDS = ["profile-btn", "menu-home-btn", "open-shop-btn", "open-chop-btn", "open-fish-btn", "open-bet-btn", "open-board-btn", "open-rank-btn", "photo-btn", "open-arcade-btn", "open-predictions-btn", "open-lotto-btn", "time-btn", "menu-match-target-btn"];
+  // 메뉴 항목: 누르면 메뉴가 자동으로 닫힘 (v6.0: 3개 섹션 · v8.2: 🍀 예측 · 로또 1버튼 통합으로 놀이/활동 6개)
+  const MENU_ITEM_IDS = ["profile-btn", "menu-home-btn", "open-shop-btn", "open-chop-btn", "open-fish-btn", "open-bet-btn", "open-board-btn", "open-rank-btn", "photo-btn", "open-arcade-btn", "open-games-btn", "time-btn", "menu-match-target-btn"];
   MENU_ITEM_IDS.forEach(function (id) {
     const b = document.getElementById(id);
     if (b) b.addEventListener("click", function () { closeMenu(); });
   });
+  // v8.2: 🎯 오늘의 미션 미니 패널 → 상세 모달
+  (function () {
+    const mp = document.getElementById("daily-mission-panel");
+    if (mp) {
+      const openMission = function () { closeMenu(); renderDailyMissionUI(); updateSupportFundUI(); openModal("daily-mission-modal"); };
+      mp.addEventListener("click", openMission);
+      mp.addEventListener("keydown", function (e) { if (e && (e.key === "Enter" || e.key === " ")) { if (e.preventDefault) e.preventDefault(); openMission(); } });
+    }
+    ["shop-support-fund-btn", "mission-support-fund-btn", "games-support-fund-btn"].forEach(function (id) {
+      const b = document.getElementById(id);
+      if (b) b.addEventListener("click", function () { claimSupportFund(); });
+    });
+  })();
 
   // ---- v6.5: 효과음 [🔊/🔇] 토글 · 첫 클릭 시 AudioContext 활성화 ----
   (function () {
@@ -2175,6 +2203,8 @@
       list.appendChild(card);
     });
   }
+  // v8.2: 게시판 글 추가 — 사용자가 직접 작성한 글([쪽지 붙이기]) 전용.
+  //   낚시 자랑·사다리·미니게임 탈환·승부예측/미니로또 축하 등 자동/이벤트 글은 채팅에만 남기고 이 함수를 호출하지 않는다.
   function addBoardNote(text, author, skipRemote) {
     const t = String(text || "").trim();
     if (!t) return;
@@ -2499,7 +2529,7 @@
     document.getElementById("fish-count").textContent = progress.fishCount;
     document.getElementById("fish-best").textContent = progress.fishBest + "cm";
     const dc = document.getElementById("fish-dex-count");
-    if (dc) dc.textContent = variantCollectedCount() + " / " + FISH_DEX_TOTAL;
+    if (dc) dc.textContent = dexSummaryText(); // v8.2: 기본 {basic}/38 · 변종 {variant}/380 통일
     updateFishTimeBadge();
     renderFishRodUI();
     renderFishPointUI();
@@ -2682,6 +2712,7 @@
       const coins = Math.round(caught.coins * (variant.coinMul || 1));
       const xp = Math.round(caught.xp * (variant.xpMul || 1));
       progress.fishCount += 1;
+      trackDailyMission("fish", 1); // v8.2: 오늘의 미션 '낚시 3회' 진행
       // v6.0: 대어 신기록 (기존 최고 크기 경신 시 배지 + 시스템 알림)
       const prevBest = progress.fishBest || 0;
       const isBigRecord = (prevBest > 0) && (size > prevBest);
@@ -2757,8 +2788,8 @@
     const disp = fishDisplayName(caught, v);
     const msg = "🎣 [" + g.name + "] " + disp + " " + lastFishCatch.size + "cm " + caught.icon + " 획득!" + (v.id !== "normal" ? " ✨" + v.name + " 변종!" : "") + (lastFishCatch.isNew ? " NEW!" : "") + (lastFishCatch.isRecord ? " 🎉 대어 신기록!" : "");
     setSpeech(msg, "boast");
-    addBoardNote(msg, profile.name || "캠퍼", false);
-    showToast("📣 자랑 완료! 채팅 말풍선 + 게시판에 공유했어요");
+    // v8.2: 게시판에는 사용자가 직접 쓴 글만 올라감 — 자랑하기는 채팅(말풍선 + 채팅창)에만 공유
+    showToast("📣 자랑 완료! 채팅으로 공유했어요");
   }
   document.getElementById("fish-boast-btn").addEventListener("click", boastCatch);
 
@@ -2802,7 +2833,7 @@
     const countEl = document.getElementById("codex-count");
     if (countEl) countEl.textContent = got + " / " + FISH_DEX_TOTAL + " (" + pct + "%)";
     const fCount = document.getElementById("fish-dex-count");
-    if (fCount) fCount.textContent = got + " / " + FISH_DEX_TOTAL;
+    if (fCount) fCount.textContent = dexSummaryText(); // v8.2: 낚시 창·랭킹 창과 같은 표기
     const fill = document.getElementById("codex-progress-fill");
     if (fill) fill.style.width = pct.toFixed(1) + "%";
     const hb = document.getElementById("codex-highlight-best");
@@ -3063,10 +3094,8 @@
     document.getElementById("stat-combo").textContent = "x" + progress.comboBest;
     document.getElementById("stat-tent").textContent = "Lv." + progress.tentLv;
     document.getElementById("stat-fish").textContent = progress.fishBest + "cm";
-    // v5.2 → v6.0 → v6.5: 변종 도감 수집률 (N / 380 · %)
-    const dexGot = variantCollectedCount();
-    const dexPct = Math.round(dexGot / FISH_DEX_TOTAL * 1000) / 10;
-    document.getElementById("stat-dex").textContent = dexGot + " / " + FISH_DEX_TOTAL + " (" + dexPct + "%)";
+    // v5.2 → v6.0 → v6.5 → v8.2: 도감 수집률 —— '기본 {basic}/38 · 변종 {variant}/380' 형식 통일
+    document.getElementById("stat-dex").textContent = dexSummaryText();
     document.getElementById("stat-goals").textContent = (progress.goals || 0) + "골";
     document.getElementById("stat-quizwins").textContent = (progress.quizWins || 0) + "승";
     document.getElementById("stat-quiz").textContent = (progress.quizCorrect || 0) + "문제";
@@ -3138,18 +3167,15 @@
   }
   function renderTentUpgradeUI() {
     const info = tentUpgradeInfo();
-    // 랭킹 모달 카드
+    // 랭킹 모달 카드 (v8.2: 중복 업그레이드 버튼 제거 — 현재 등급만 표시)
     const tierLbl = document.getElementById("tent-tier-label");
     if (tierLbl) {
       tierLbl.textContent = info.tier.name + " · " + info.tier.title;
       tierLbl.style.color = info.tier.color;
-      document.getElementById("tent-upgrade-desc").textContent =
-        info.tier.desc + " 다음: " + info.nextTier.name + " (" + info.nextTier.title + ") · 비용 🪙 " + info.nextCost + " / Lv.6부터는 무한 레벨업!";
-      const upBtn = document.getElementById("upgrade-tent-btn");
-      upBtn.textContent = "⬆ Lv." + info.nextLv + " " + info.nextTier.title + " 업그레이드 (🪙 " + info.nextCost + ")";
-      upBtn.disabled = !info.canAfford;
+      const td = document.getElementById("tent-upgrade-desc");
+      if (td) td.textContent = info.tier.desc + " · 업그레이드는 [⛺ 내 텐트 · 상점]에서 진행할 수 있어요.";
     }
-    // 상점 모달 최상단 큰 레벨업 카드
+    // 상점 모달 최상단 큰 레벨업 카드 (업그레이드 단일 진행처)
     const shopLbl = document.getElementById("shop-tent-tier-label");
     if (shopLbl) {
       shopLbl.textContent = info.tier.name + " · " + info.tier.title;
@@ -3192,7 +3218,7 @@
     btn.classList.add("hidden");
     return false;
   }
-  document.getElementById("upgrade-tent-btn").addEventListener("click", function () { upgradeTent(); });
+  // v8.2: 랭킹 창의 중복 [텐트 업그레이드] 버튼 제거 — 업그레이드는 [⛺ 내 텐트 · 상점] 창(및 내 텐트 근처 플로팅 버튼)에서만 진행
   (function () {
     const sb = document.getElementById("shop-tent-upgrade-btn");
     if (sb) sb.addEventListener("click", function () { upgradeTent(); });
@@ -3211,6 +3237,19 @@
   document.getElementById("open-rank-btn").addEventListener("click", function () { renderRankModal(); openModal("rank-modal"); });
   // v7.0: 🕹️ 미니게임 허브 열기 (☰ 메뉴 → 🎮 놀이 / 활동)
   document.getElementById("open-arcade-btn").addEventListener("click", function () { if (window.Arcade && typeof window.Arcade.openHub === "function") window.Arcade.openHub(); });
+  // v8.2: 🍀 예측 · 로또 통합 허브 (메뉴 1버튼 + 내부 탭 ⚽ 승부예측 | 🎟️ 미니로또)
+  document.getElementById("open-games-btn").addEventListener("click", function () {
+    if (window.Predictions && typeof window.Predictions.open === "function") window.Predictions.open();
+    else openGamesTab("predictions");
+  });
+  document.getElementById("games-tab-predictions").addEventListener("click", function () {
+    if (window.Predictions && typeof window.Predictions.open === "function") window.Predictions.open();
+    else openGamesTab("predictions");
+  });
+  document.getElementById("games-tab-lotto").addEventListener("click", function () {
+    if (window.Lotto && typeof window.Lotto.open === "function") window.Lotto.open();
+    else openGamesTab("lotto");
+  });
 
   // =========================================================
   // 12. Three.js Scene (확장된 캠핑장 · WORLD_RADIUS 30)
@@ -4953,8 +4992,8 @@
   const predBoothNdc = new THREE.Vector2();
   function tryOpenPredictionsBoothFromPointer(clientX, clientY) {
     if (!entered || photoMode) return false;
-    const pm = document.getElementById("predictions-modal");
-    if (pm && !pm.classList.contains("hidden")) return false;
+    const hubOpenP = !!(document.getElementById("games-modal") && !document.getElementById("games-modal").classList.contains("hidden"));
+    if (hubOpenP && gamesTab === "predictions") return false; // 이미 승부예측 탭이 열려 있음
     const w = window.innerWidth || 1, h = window.innerHeight || 1;
     predBoothNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
     camera.updateMatrixWorld(true);
@@ -5243,8 +5282,8 @@
   const lottoBoothNdc = new THREE.Vector2();
   function tryOpenLottoBoothFromPointer(clientX, clientY) {
     if (!entered || photoMode) return false;
-    const lm = document.getElementById("lotto-modal");
-    if (lm && !lm.classList.contains("hidden")) return false;
+    const hubOpenL = !!(document.getElementById("games-modal") && !document.getElementById("games-modal").classList.contains("hidden"));
+    if (hubOpenL && gamesTab === "lotto") return false; // 이미 미니로또 탭이 열려 있음
     const w = window.innerWidth || 1, h = window.innerHeight || 1;
     lottoBoothNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
     camera.updateMatrixWorld(true);
@@ -6005,13 +6044,8 @@
     if (!skipHistory) addChatMessage({ kind: chatKind, name: myChatName(), text: chatText, ts: chatTs });
   }
   function updateComboHud() {
-    if (!hudComboEl) return;
-    if (comboCount >= 2) {
-      hudComboEl.textContent = "⚔️ x" + comboCount;
-      hudComboEl.classList.remove("hidden");
-    } else {
-      hudComboEl.classList.add("hidden");
-    }
+    // v8.2: 상단 HUD의 콤보 표시 제거 — 활성 버프 아이콘 / 📖 도감 수로 교체
+    updateHudBuff();
   }
   function hitTrainingTarget(t) {
     const now = performance.now();
@@ -6511,6 +6545,7 @@
     entryOverlay.classList.add("hidden");
     hud.classList.remove("hidden");
     showToast(profile.name + "님 환영해요! 연속 " + progress.streak + "일 출석 ✨");
+    flushSettleNotices(); // v8.2: 입장 시 대기 중이던 정산 결과 알림 팝업 표시
   });
   function openEntryScreen() {
     closeChat();
@@ -6661,7 +6696,7 @@
     saveAll();
     ladderRevealSeq += 1;
     const shareBtn = document.getElementById("ladder-share-btn");
-    if (shareBtn) { shareBtn.classList.add("hidden"); shareBtn.disabled = false; shareBtn.textContent = "📣 채팅+게시판 박제"; }
+    if (shareBtn) { shareBtn.classList.add("hidden"); shareBtn.disabled = false; shareBtn.textContent = "📣 채팅에 공유"; }
     const stage = document.getElementById("ladder-stage");
     stage.innerHTML = "";
     for (let c = 0; c < n; c++) {
@@ -6719,7 +6754,7 @@
       }, 700 + idx * 220);
     });
   }
-  // v5.2: 사다리 결과 → 채팅 + 게시판(camp_notes) 원클릭 박제
+  // v5.2: 사다리 결과 → 채팅 원클릭 공유 (v8.2: 게시판에는 사용자 작성 글만 — 채팅에만 남김)
   function ladderSummaryText(data) {
     if (!data || !data.results) return "";
     const parts = data.results.map(function (r) { return r.name + "→" + r.outcome; });
@@ -6727,22 +6762,19 @@
   }
   function shareLadderResult() {
     if (!ladderData) return false;
-    if (ladderShared) { showToast("이미 박제했어요! ✅"); return false; }
+    if (ladderShared) { showToast("이미 공유했어요! ✅"); return false; }
     const summary = ladderSummaryText(ladderData);
     if (!summary) return false;
     ladderShared = true;
-    const myName = profile.name || "캠퍼";
     // 1) 채팅: 말풍선·마지막 대화 바(짧게) + 채팅창 전체 요약(boast) + 실시간 broadcast
     setSpeech(summary.slice(0, 36), "boast", true);
     addChatMessage({ kind: "boast", name: myChatName(), text: summary, ts: Date.now() });
     if (typeof window.__CAMP_SEND_CHAT__ === "function") {
       try { window.__CAMP_SEND_CHAT__(myChatName(), summary, "boast"); } catch (e) {}
     }
-    // 2) 게시판(localStorage + 실시간 camp_notes insert)에 영구 박제
-    addBoardNote(summary, myName, false);
     const btn = document.getElementById("ladder-share-btn");
-    if (btn) { btn.disabled = true; btn.textContent = "✅ 박제 완료!"; btn.classList.remove("hidden"); }
-    showToast("📣 사다리 결과를 채팅 + 게시판에 박제했어요!");
+    if (btn) { btn.disabled = true; btn.textContent = "✅ 공유 완료!"; btn.classList.remove("hidden"); }
+    showToast("📣 사다리 결과를 채팅에 공유했어요!");
     return true;
   }
   document.getElementById("ladder-share-btn").addEventListener("click", shareLadderResult);
@@ -7549,7 +7581,7 @@
     updateEmotes(performance.now());
     // v5.2: 1분마다 한국시간(KST) 재확인 → 자동 모드 시간대 전환
     kstCheckAcc += dt;
-    if (kstCheckAcc >= 60) { kstCheckAcc = 0; tickKstAuto(false); }
+    if (kstCheckAcc >= 60) { kstCheckAcc = 0; tickKstAuto(false); refreshDailyUI(); } // v8.2: KST 자정 지나면 오늘의 미션 · 지원금 초기화 반영
     // 도끼 스윙 모션
     if (chopAnimT > 0) {
       chopAnimT = Math.max(0, chopAnimT - dt);
@@ -8196,6 +8228,28 @@
         ca.daily.missionDone = ca.daily.missionDone || ra.daily.missionDone;
       }
     }
+    // v8.2: 오늘의 미션(같은 날짜면 진행도 합집합·수령 OR) · 지원금(최신 날짜) · 정산 알림 키(합집합)
+    if (v4.dailyMission && typeof v4.dailyMission === "object" && typeof v4.dailyMission.date === "string") {
+      const cur = ensureDailyMission();
+      if (v4.dailyMission.date === cur.date) {
+        cur.fish = Math.max(cur.fish, Math.min(DAILY_MISSION_FISH_GOAL, Math.floor(Number(v4.dailyMission.fish) || 0)));
+        cur.arcade = Math.max(cur.arcade, Math.min(1, Math.floor(Number(v4.dailyMission.arcade) || 0)));
+        cur.predict = Math.max(cur.predict, Math.min(1, Math.floor(Number(v4.dailyMission.predict) || 0)));
+        cur.claimed = cur.claimed || !!v4.dailyMission.claimed;
+      } else if (v4.dailyMission.date < cur.date) {
+        // 로컬이 더 최신 날이면 유지
+      }
+    }
+    if (v4.supportFund && typeof v4.supportFund === "object" && typeof v4.supportFund.date === "string") {
+      if (!progress.supportFund) progress.supportFund = { date: "" };
+      if (v4.supportFund.date > String(progress.supportFund.date || "")) progress.supportFund.date = v4.supportFund.date;
+    }
+    if (Array.isArray(v4.v82Notified)) {
+      v4.v82Notified.forEach(function (k) {
+        if (typeof k === "string" && k && progress.v82Notified.indexOf(k) < 0) progress.v82Notified.push(k);
+      });
+      if (progress.v82Notified.length > 300) progress.v82Notified = progress.v82Notified.slice(-300);
+    }
     // 양 프로필(외형) 복원 — 닉네임은 내 입장 닉네임 유지
     const profKeys = ["woolIdx", "faceToneIdx", "hornHat", "glasses", "neck", "face", "accentIdx"];
     const hasLook = profKeys.some(function (k) { return prof[k] !== undefined; });
@@ -8464,12 +8518,11 @@
     };
   }
 
+  // v8.2: 게시판에는 사용자가 직접 쓴 글만 — 1위 탈환 자동 로그는 채팅(boast chat + 시스템 알림)에만 남김
   function announceArcadeTakeover(msg, nick) {
     addChatMessage({ kind: "boast", name: "시스템", text: msg, ts: Date.now() });
     if (typeof window.__CAMP_SEND_CHAT__ === "function") { try { window.__CAMP_SEND_CHAT__("시스템", msg, "boast"); } catch (e) {} }
     if (typeof window.__CAMP_SEND_SYSTEM__ === "function") { try { window.__CAMP_SEND_SYSTEM__(msg); } catch (e) {} }
-    addBoardNote(msg, nick || profile.name || "캠퍼", false);
-    if (typeof window.__CAMP_SEND_NOTE__ === "function") { try { window.__CAMP_SEND_NOTE__(nick || profile.name || "캠퍼", msg); } catch (e) {} }
     showToast(msg);
   }
 
@@ -8509,6 +8562,7 @@
     const gainedXp = grantXP(rew.totalXpBase);  // grantXP 경유 → 특제 장작 XP 2배 버프 시 XP만 2배
     arc.plays[gameId] = (arc.plays[gameId] || 0) + 1;
     arc.lastPlayedAt = Date.now();
+    trackDailyMission("arcade", 1); // v8.2: 오늘의 미션 '미니게임 허브 1판' 진행
     saveAll();
     updateHUD();
     let message = "";
@@ -8600,7 +8654,7 @@
 
   // =========================================================
   // 19-D. v8.0: ⚽ 승부예측 · 🎟️ 미니로또 호스트 훅
-  //   - 코인 차감/지급 · XP 지급 · 칭호 해금 · 채팅/게시판 박제 · 효과음 · 폭죽 · 토스트를 최소한으로 노출
+  //   - 코인 차감/지급 · XP 지급 · 칭호 해금 · 채팅 공유(게시판 X) · 효과음 · 폭죽 · 토스트를 최소한으로 노출
   // =========================================================
   function addCoins(n) {
     const v = Math.floor(Number(n) || 0);
@@ -8627,6 +8681,7 @@
     }
     return true;
   }
+  // v8.2: 승부예측/미니로또 축하 로그는 채팅에만 남김 (게시판에는 사용자 작성 글만 올라감)
   function postBoast(text, authorName) {
     const t = String(text || "").trim().slice(0, 80);
     if (!t) return false;
@@ -8634,8 +8689,6 @@
     const chatName = (nick === (profile.name || "캠퍼")) ? myChatName() : nick;
     addChatMessage({ kind: "boast", name: chatName, text: t, ts: Date.now() });
     if (typeof window.__CAMP_SEND_CHAT__ === "function") { try { window.__CAMP_SEND_CHAT__(chatName, t, "boast"); } catch (e) {} }
-    addBoardNote(t, nick, false);
-    if (typeof window.__CAMP_SEND_NOTE__ === "function") { try { window.__CAMP_SEND_NOTE__(nick, t); } catch (e) {} }
     return true;
   }
   function fireworkShow(ms) {
@@ -8648,11 +8701,285 @@
   }
   function updateV8NotifyDots() {
     try {
-      const pb = document.getElementById("open-predictions-btn");
-      if (pb) pb.classList.toggle("has-upgrade-dot", !!(window.Predictions && typeof window.Predictions.hasNotify === "function" && window.Predictions.hasNotify()));
-      const lb = document.getElementById("open-lotto-btn");
-      if (lb) lb.classList.toggle("has-upgrade-dot", !!(window.Lotto && typeof window.Lotto.hasNotify === "function" && window.Lotto.hasNotify()));
+      const pNotify = !!(window.Predictions && typeof window.Predictions.hasNotify === "function" && window.Predictions.hasNotify());
+      const lNotify = !!(window.Lotto && typeof window.Lotto.hasNotify === "function" && window.Lotto.hasNotify());
+      const gb = document.getElementById("open-games-btn");
+      if (gb) gb.classList.toggle("has-upgrade-dot", pNotify || lNotify);
+      const pt = document.getElementById("games-tab-predictions");
+      if (pt) pt.classList.toggle("has-upgrade-dot", pNotify);
+      const lt = document.getElementById("games-tab-lotto");
+      if (lt) lt.classList.toggle("has-upgrade-dot", lNotify);
     } catch (e) {}
+  }
+
+  // =========================================================
+  // 19-E. v8.2: 🍀 예측 · 로또 통합 허브 · 🎯 오늘의 미션 · 🆘 캠핑 지원금
+  //   · 🔔 접속 시 정산 결과 자동 알림 (중복 방지 키) · 상단 HUD 버프 표시
+  // =========================================================
+  let gamesTab = "predictions";
+  function setGamesTab(tab) {
+    gamesTab = (tab === "lotto") ? "lotto" : "predictions";
+    const pTab = document.getElementById("games-tab-predictions");
+    const lTab = document.getElementById("games-tab-lotto");
+    const pPane = document.getElementById("predictions-modal");
+    const lPane = document.getElementById("lotto-modal");
+    if (pTab) { pTab.classList.toggle("active", gamesTab === "predictions"); pTab.setAttribute("aria-selected", gamesTab === "predictions" ? "true" : "false"); }
+    if (lTab) { lTab.classList.toggle("active", gamesTab === "lotto"); lTab.setAttribute("aria-selected", gamesTab === "lotto" ? "true" : "false"); }
+    if (pPane) pPane.classList.toggle("hidden", gamesTab !== "predictions");
+    if (lPane) lPane.classList.toggle("hidden", gamesTab !== "lotto");
+    updateSupportFundUI();
+    return gamesTab;
+  }
+  function openGamesTab(tab) {
+    setGamesTab(tab);
+    openModal("games-modal");
+    return gamesTab;
+  }
+  function getGamesTab() { return gamesTab; }
+
+  // ---- 🎯 오늘의 미션 (KST Asia/Seoul 자정 초기화 · 3종 완료 → +30코인 자동 지급 · 중복 지급 방지) ----
+  const DAILY_MISSION_REWARD = 30;
+  const DAILY_MISSION_FISH_GOAL = 3;
+  function todayKstKey() { return getKstDateKey(); }
+  function ensureDailyMission() {
+    const today = todayKstKey();
+    let dm = progress.dailyMission;
+    if (!dm || typeof dm !== "object" || dm.date !== today) {
+      dm = { date: today, fish: 0, arcade: 0, predict: 0, claimed: false };
+      progress.dailyMission = dm;
+    }
+    dm.fish = Math.max(0, Math.min(DAILY_MISSION_FISH_GOAL, Math.floor(Number(dm.fish) || 0)));
+    dm.arcade = Math.max(0, Math.min(1, Math.floor(Number(dm.arcade) || 0)));
+    dm.predict = Math.max(0, Math.min(1, Math.floor(Number(dm.predict) || 0)));
+    dm.claimed = !!dm.claimed;
+    return dm;
+  }
+  function dailyMissionState() {
+    const dm = ensureDailyMission();
+    const done = (dm.fish >= DAILY_MISSION_FISH_GOAL ? 1 : 0) + (dm.arcade >= 1 ? 1 : 0) + (dm.predict >= 1 ? 1 : 0);
+    return {
+      date: dm.date, fish: dm.fish, arcade: dm.arcade, predict: dm.predict,
+      done: done, total: 3, complete: done >= 3, claimed: !!dm.claimed,
+      reward: DAILY_MISSION_REWARD
+    };
+  }
+  function grantDailyMissionIfReady() {
+    const st = dailyMissionState();
+    if (!st.complete || st.claimed) return false;
+    progress.dailyMission.claimed = true;
+    progress.coins += DAILY_MISSION_REWARD;
+    saveAll();
+    updateHUD();
+    try { sfx("fanfare"); } catch (e) {}
+    showToast("🎯 오늘의 미션 완료! 보너스 🪙 +" + DAILY_MISSION_REWARD + "코인! 🎉");
+    if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
+    return true;
+  }
+  function trackDailyMission(kind, n) {
+    const dm = ensureDailyMission();
+    const add = Math.max(1, Math.floor(Number(n) || 1));
+    if (kind === "fish") dm.fish = Math.min(DAILY_MISSION_FISH_GOAL, dm.fish + add);
+    else if (kind === "arcade") dm.arcade = Math.min(1, dm.arcade + 1);
+    else if (kind === "predict") dm.predict = Math.min(1, dm.predict + 1);
+    else return dailyMissionState();
+    saveAll();
+    grantDailyMissionIfReady();
+    updateDailyMissionUI();
+    return dailyMissionState();
+  }
+  function dailyMissionRowDefs(st) {
+    return [
+      { id: "fish", icon: "🎣", label: "낚시 3회", cur: st.fish, goal: DAILY_MISSION_FISH_GOAL, done: st.fish >= DAILY_MISSION_FISH_GOAL },
+      { id: "arcade", icon: "🕹️", label: "미니게임 허브 1판", cur: st.arcade, goal: 1, done: st.arcade >= 1 },
+      { id: "predict", icon: "🍀", label: "승부예측 또는 로또 1회", cur: st.predict, goal: 1, done: st.predict >= 1 }
+    ];
+  }
+  function renderDailyMissionUI() {
+    const st = dailyMissionState();
+    const prog = document.getElementById("daily-mission-progress");
+    if (prog) prog.textContent = st.claimed ? "완료 ✓" : st.done + "/" + st.total;
+    const rew = document.getElementById("daily-mission-reward");
+    if (rew) rew.textContent = st.claimed ? "+30코인 수령됨" : "+" + DAILY_MISSION_REWARD + "코인";
+    const panel = document.getElementById("daily-mission-panel");
+    if (panel) {
+      panel.classList.toggle("done", st.claimed);
+      panel.classList.toggle("ready", st.complete && !st.claimed);
+      panel.setAttribute("data-progress", String(st.done));
+    }
+    const list = document.getElementById("daily-mission-list");
+    if (list) {
+      list.innerHTML = "";
+      dailyMissionRowDefs(st).forEach(function (r) {
+        const row = document.createElement("div");
+        row.className = "dm-row" + (r.done ? " done" : "");
+        row.setAttribute("data-mission", r.id);
+        const nm = document.createElement("span");
+        nm.className = "dm-row-label";
+        nm.textContent = r.icon + " " + r.label;
+        const val = document.createElement("span");
+        val.className = "dm-row-state";
+        val.textContent = (r.done ? "✅ " : "") + r.cur + "/" + r.goal;
+        row.appendChild(nm); row.appendChild(val);
+        list.appendChild(row);
+      });
+    }
+    const status = document.getElementById("daily-mission-status");
+    if (status) {
+      status.textContent = st.claimed
+        ? "🎉 오늘의 미션 완료 · +" + DAILY_MISSION_REWARD + "코인 수령됨"
+        : (st.complete ? "🎉 모든 미션 완료! +" + DAILY_MISSION_REWARD + "코인을 받았어요" : "진행도 " + st.done + "/" + st.total + " · 모두 완료하면 +" + DAILY_MISSION_REWARD + "코인!");
+    }
+  }
+  function updateDailyMissionUI() { renderDailyMissionUI(); }
+
+  // ---- 🆘 캠핑 지원금 (보유 코인 < 50 · KST 하루 1회 · +50코인) ----
+  const SUPPORT_FUND_THRESHOLD = 50;
+  const SUPPORT_FUND_AMOUNT = 50;
+  const SUPPORT_FUND_BTN_IDS = ["shop-support-fund-btn", "mission-support-fund-btn", "games-support-fund-btn"];
+  function supportFundState() {
+    const today = todayKstKey();
+    const claimedToday = !!(progress.supportFund && progress.supportFund.date === today);
+    const coins = Math.max(0, Math.floor(Number(progress.coins) || 0));
+    const low = coins < SUPPORT_FUND_THRESHOLD;
+    return { today: today, claimedToday: claimedToday, low: low, eligible: low && !claimedToday, amount: SUPPORT_FUND_AMOUNT };
+  }
+  function claimSupportFund() {
+    const st = supportFundState();
+    if (st.claimedToday) {
+      showToast("오늘은 이미 받았어요! 내일 또 챙겨 드릴게요 😊");
+      updateSupportFundUI();
+      return false;
+    }
+    if (!st.low) {
+      showToast("코인이 50개 이상 있어서 지금은 지원금이 필요 없어요!");
+      updateSupportFundUI();
+      return false;
+    }
+    progress.supportFund = { date: st.today };
+    progress.coins += SUPPORT_FUND_AMOUNT;
+    saveAll();
+    updateHUD();
+    try { sfx("coin"); } catch (e) {}
+    showToast("🆘 캠핑 지원금 +" + SUPPORT_FUND_AMOUNT + "코인 지급! 다시 힘내 봐요 💪");
+    if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
+    return true;
+  }
+  function updateSupportFundUI() {
+    const st = supportFundState();
+    SUPPORT_FUND_BTN_IDS.forEach(function (id) {
+      const b = document.getElementById(id);
+      if (!b) return;
+      if (st.eligible) {
+        b.classList.remove("hidden");
+        b.disabled = false;
+        b.textContent = "🆘 캠핑 지원금 (+" + SUPPORT_FUND_AMOUNT + "코인)";
+      } else if (st.low && st.claimedToday) {
+        b.classList.remove("hidden");
+        b.disabled = true;
+        b.textContent = "오늘은 이미 받았어요 ✅";
+      } else {
+        b.classList.add("hidden");
+        b.disabled = true;
+        b.textContent = "🆘 캠핑 지원금 (+" + SUPPORT_FUND_AMOUNT + "코인)";
+      }
+    });
+    const note = document.getElementById("mission-support-fund-note");
+    if (note) {
+      note.textContent = st.claimedToday
+        ? "지원금은 하루 1회 · KST 자정에 다시 열려요"
+        : (st.low ? "보유 코인이 50코인 미만이면 하루 1회 +50코인을 받을 수 있어요!" : "보유 코인이 50코인 이상이면 지원금 버튼이 숨겨져요");
+    }
+  }
+  function refreshDailyUI() {
+    ensureDailyMission();
+    renderDailyMissionUI();
+    updateSupportFundUI();
+    updateHudBuff();
+  }
+
+  // ---- 상단 미니 HUD 버프 표시 (활성 버프 없으면 📖 기본 도감 수) ----
+  let hudBuffCache = "";
+  function hudBuffText() {
+    const parts = [];
+    activeBuffs().forEach(function (b) { parts.push(b.icon + " " + fmtMMSS(b.remainingMs)); });
+    if (isXp2xActive()) parts.push("⭐ XP2배 " + fmtMMSS(xp2xUntil - buffNow()));
+    if (parts.length > 0) return parts.slice(0, 2).join(" · ");
+    return "📖 " + dexCollectedCount() + "/38";
+  }
+  function updateHudBuff() {
+    if (!hudBuffEl) return;
+    const txt = hudBuffText();
+    const on = txt.indexOf("📖 ") !== 0;
+    if (txt !== hudBuffCache) {
+      hudBuffCache = txt;
+      hudBuffEl.textContent = txt;
+    }
+    hudBuffEl.classList.toggle("buff-on", on);
+  }
+
+  // ---- 🔔 정산 결과 자동 알림 (접속/데이터 로드 시 새 정산 건만 1회 · 중복 방지 키) ----
+  const settleNotices = [];
+  let settleNoticePending = false;
+  function hasNotice(key) {
+    const k = String(key || "");
+    if (!k) return false;
+    return progress.v82Notified.indexOf(k) >= 0;
+  }
+  function markNotice(key) {
+    const k = String(key || "");
+    if (!k) return false;
+    if (progress.v82Notified.indexOf(k) < 0) {
+      progress.v82Notified.push(k);
+      if (progress.v82Notified.length > 300) progress.v82Notified = progress.v82Notified.slice(-300);
+      saveAll();
+    }
+    return true;
+  }
+  function renderSettleNotices() {
+    const box = document.getElementById("settle-notice-list");
+    if (!box) return;
+    box.innerHTML = "";
+    settleNotices.forEach(function (it) {
+      const row = document.createElement("div");
+      row.className = "settle-notice-row " + (it.win ? "win" : "lose");
+      row.setAttribute("data-game", it.game || "");
+      const tt = document.createElement("div");
+      tt.className = "sn-title";
+      tt.textContent = (it.icon ? it.icon + " " : "") + (it.title || "");
+      const dd = document.createElement("div");
+      dd.className = "sn-detail";
+      dd.textContent = it.detail || "";
+      row.appendChild(tt); row.appendChild(dd);
+      box.appendChild(row);
+    });
+  }
+  function showSettleNotice(items) {
+    if (!Array.isArray(items) || items.length === 0) return false;
+    items.forEach(function (it) { if (it) settleNotices.push(it); });
+    if (settleNotices.length > 12) settleNotices.splice(0, settleNotices.length - 12);
+    renderSettleNotices();
+    if (entered) openModal("settle-notice-modal");
+    else settleNoticePending = true;
+    return true;
+  }
+  function flushSettleNotices() {
+    if (settleNoticePending && settleNotices.length > 0) {
+      settleNoticePending = false;
+      openModal("settle-notice-modal");
+    }
+  }
+  function clearSettleNotices() {
+    settleNotices.length = 0;
+    settleNoticePending = false;
+    const box = document.getElementById("settle-notice-list");
+    if (box) box.innerHTML = "";
+  }
+  function settleNoticeState() {
+    const el = document.getElementById("settle-notice-modal");
+    return { hidden: !!(el && el.classList.contains("hidden")), count: settleNotices.length, pending: settleNoticePending, items: settleNotices.slice() };
+  }
+  function dexSummaryText() {
+    return "기본 " + dexCollectedCount() + "/38 · 변종 " + variantCollectedCount() + "/380";
   }
   function getDbBridge() {
     try { return window.__CAMP_DB__ || null; } catch (e) { return null; }
@@ -8674,7 +9001,14 @@
       getNick: function () { return profile.name || "캠퍼"; },
       getPid: function () { return window.__CAMP_PID__ || "local"; },
       sync: function () { if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} } },
-      updateDots: updateV8NotifyDots
+      updateDots: updateV8NotifyDots,
+      // ---- v8.2: 통합 허브 탭 · 미션 진행 · 정산 알림 중복 방지 키 ----
+      openGamesTab: openGamesTab,
+      closeGamesModal: function () { closeModal("games-modal"); },
+      trackMission: function (kind) { try { return trackDailyMission(kind, 1); } catch (e) { return null; } },
+      hasNotice: hasNotice,
+      markNotice: markNotice,
+      showSettleNotice: showSettleNotice
     };
     if (window.Predictions && typeof window.Predictions.init === "function") { try { window.Predictions.init(host); } catch (e) {} }
     if (window.Lotto && typeof window.Lotto.init === "function") { try { window.Lotto.init(host); } catch (e) {} }
@@ -8801,7 +9135,7 @@
     getTeam: function () { return myTeam; },
     getTeamColorHex: function (team) { return team && TEAMS[team] ? TEAMS[team].colorHex : null; },
     getTeamCss: function (team) { return team && TEAMS[team] ? TEAMS[team].css : null; },
-    // ---- v8.0 hooks: 승부예측 · 미니로또 (코인 차감/지급 · XP · 칭호 · 채팅/게시판 박제 · 효과음 · 폭죽 · 토스트) ----
+    // ---- v8.0 hooks: 승부예측 · 미니로또 (코인 차감/지급 · XP · 칭호 · 채팅 공유 · 효과음 · 폭죽 · 토스트) ----
     getCoins: function () { return progress.coins; },
     spendCoins: spendCoins,
     addCoins: addCoins,
@@ -8812,7 +9146,19 @@
     sfx: sfx,
     getDb: getDbBridge,
     getKstDateKey: getKstDateKey,
-    updateV8NotifyDots: updateV8NotifyDots
+    updateV8NotifyDots: updateV8NotifyDots,
+    // ---- v8.2 hooks: 🍀 예측·로또 통합 허브 · 🎯 오늘의 미션 · 🆘 캠핑 지원금 · 🔔 정산 알림 ----
+    openGamesTab: openGamesTab,
+    setGamesTab: setGamesTab,
+    getGamesTab: getGamesTab,
+    trackMission: function (kind) { return trackDailyMission(kind, 1); },
+    dailyMissionState: dailyMissionState,
+    claimSupportFund: claimSupportFund,
+    supportFundState: supportFundState,
+    showSettleNotice: showSettleNotice,
+    hasNotice: hasNotice,
+    markNotice: markNotice,
+    dexSummaryText: dexSummaryText
   };
 
   // =========================================================
@@ -8929,6 +9275,36 @@
     updateHUD: updateHUD,
     renderShop: renderShop,
     renderCodex: renderCodex,
+    // ---- v8.2 hooks: 🍀 통합 허브 · 🎯 오늘의 미션 · 🆘 지원금 · 🔔 정산 알림 · 상단 HUD 버프 ----
+    openGamesTab: openGamesTab,
+    setGamesTab: setGamesTab,
+    getGamesTab: getGamesTab,
+    getHudBuff: function () { return { text: hudBuffEl ? hudBuffEl.textContent : "", hasBuff: !!(hudBuffEl && hudBuffEl.classList.contains("buff-on")), comboElExists: !!document.getElementById("hud-combo") }; },
+    dexSummaryText: dexSummaryText,
+    dailyMission: {
+      state: dailyMissionState,
+      track: trackDailyMission,
+      grant: grantDailyMissionIfReady,
+      ensure: ensureDailyMission,
+      render: renderDailyMissionUI,
+      REWARD: DAILY_MISSION_REWARD,
+      FISH_GOAL: DAILY_MISSION_FISH_GOAL
+    },
+    supportFund: {
+      state: supportFundState,
+      claim: claimSupportFund,
+      render: updateSupportFundUI,
+      THRESHOLD: SUPPORT_FUND_THRESHOLD,
+      AMOUNT: SUPPORT_FUND_AMOUNT
+    },
+    settleNotice: {
+      show: showSettleNotice,
+      state: settleNoticeState,
+      clear: clearSettleNotices,
+      hasNotice: hasNotice,
+      markNotice: markNotice
+    },
+    refreshDailyUI: refreshDailyUI,
     openShop: function () { renderShop(); openModal("shop-modal"); },
     openFish: function () { updateFishUI(); resetFishState(); openModal("fish-modal"); },
     openCodex: openCodex,
