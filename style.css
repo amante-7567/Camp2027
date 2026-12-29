@@ -2699,32 +2699,84 @@ body.arcade-active .arcade-touch-controls { display: grid; }
   color: #fff6ee;
 }
 
-/* 🎯 30초 프리킥 HUD (진행 중에만 표시 · 상단 중앙) */
+/* 🎯 30초 프리킥 HUD (진행 중에만 표시)
+   v8.5.1: 조작창이 골대를 가리지 않도록 — 상단 슬림 스탯 바 + 하단 좌(◀▲▼▶)·우(🎯 슛!·⏹ 종료) 조작 필 분리 (중앙 골대·과녁·골키퍼 영역 100% 비움) */
 .freekick-hud {
-  pointer-events: auto;
-  align-self: center;
+  position: fixed;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.freekick-hud.hidden { display: none; }
+/* 프리킥 진행 중에는 일반 HUD(레벨·메뉴·스코어보드·하단 조이스틱/이모티콘/버튼)를 잠시 숨겨 화면을 깨끗하게
+   (주의: #freekick-hud 는 .hud-top-wrap 안에 있으므로 .hud-top-wrap 통째로가 아니라 .hud-top 만 숨김) */
+#hud.fk-playing .hud-top,
+#hud.fk-playing .soccer-top-row,
+#hud.fk-playing .hud-bottom,
+#hud.fk-playing .last-chat-bar { visibility: hidden; pointer-events: none; }
+/* 상단 슬림 스탯 바 — 화면 맨 위 가장자리에 얇게 붙임 */
+.fk-top-bar {
+  position: absolute;
+  top: calc(6px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 2px;
   max-width: 96vw;
-  padding: 7px 10px 6px;
-  border-radius: 16px;
-  background: rgba(16, 20, 34, 0.86);
-  border: 1px solid rgba(255, 209, 102, 0.55);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: rgba(16, 20, 34, 0.72);
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
 }
-.freekick-hud.hidden { display: none; }
+/* 하단 조작 바 — 화면 맨 아래 가장자리, 좌: 조준 / 우: 슛·종료 (작고 반투명한 필) */
+.fk-bottom-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(8px + var(--safe-bottom));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  pointer-events: none;
+}
+.fk-cluster {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  background: rgba(16, 20, 34, 0.6);
+  border: 1px solid rgba(255, 244, 224, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+}
 .fk-hud-row { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
 .fk-stat {
   display: inline-flex; align-items: center; gap: 3px;
-  padding: 3px 8px; border-radius: 999px;
+  padding: 2px 7px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
-  color: #fff6e8; font-size: 12px; font-weight: 800; white-space: nowrap;
+  color: #fff6e8; font-size: 11.5px; font-weight: 800; white-space: nowrap;
 }
-.fk-stat strong { color: #ffe066; font-size: 14px; font-weight: 900; }
+.fk-stat strong { color: #ffe066; font-size: 13px; font-weight: 900; }
 .fk-stat.fk-ext strong, .fk-stat.fk-ext span#fk-ext { color: #ffd166; }
 .fk-stat.urgent strong { color: #ff6b6b; }
 /* v8.5: 🔥 프리킥 난이도 업 — 난이도 배지(x1.0 / x1.5 🔥 / x2.0 ⚡) · 곰키퍼 선방 카운트 */
@@ -2761,7 +2813,28 @@ body.arcade-active .arcade-touch-controls { display: grid; }
   background: rgba(180, 50, 60, 0.55); color: #ffe9e9;
   font-size: 12px; font-weight: 800; font-family: inherit; cursor: pointer;
 }
-.fk-hint { font-size: 10.5px; font-weight: 700; color: rgba(255, 244, 224, 0.66); text-align: center; }
+.fk-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(68px + var(--safe-bottom));
+  transform: translateX(-50%);
+  max-width: 92vw;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(16, 20, 34, 0.5);
+  font-size: 10.5px; font-weight: 700;
+  color: rgba(255, 250, 240, 0.9);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+}
+/* 넓은 가로 화면(태블릿 가로·PC): 상단 스탯을 한 줄로 더 슬림하게, 하단 조작 필도 살짝 작게 */
+@media (min-width: 700px) and (orientation: landscape) {
+  .fk-top-bar { flex-direction: row; gap: 6px; padding: 3px 10px; border-radius: 999px; }
+  .fk-bottom-bar { padding: 0 14px; }
+  .fk-hint { bottom: calc(68px + var(--safe-bottom)); }
+}
 
 /* 프리킥 결과 요약 모달 */
 .fk-result-card { max-width: min(94vw, 430px); }
@@ -2788,8 +2861,13 @@ body.arcade-active .arcade-touch-controls { display: grid; }
 }
 @media (max-width: 420px) {
   .freekick-launch-btn { height: 30px; padding: 0 9px; font-size: 11px; }
-  .fk-stat { font-size: 11px; padding: 2px 6px; }
-  .fk-stat strong { font-size: 12.5px; }
+  .fk-stat { font-size: 10px; padding: 2px 4px; }
+  .fk-stat strong { font-size: 11.5px; }
+  .fk-hud-stats { gap: 4px; flex-wrap: nowrap; }
+  .fk-top-bar { padding: 3px 6px; }
   .fk-shoot-btn { min-width: 82px; height: 38px; font-size: 13.5px; }
   .fk-aim-btn { width: 34px; height: 32px; }
+  .fk-cluster { padding: 4px 5px; gap: 4px; }
+  .fk-bottom-bar { padding: 0 6px; }
+  .fk-hint { bottom: calc(64px + var(--safe-bottom)); font-size: 9.5px; padding: 2px 7px; }
 }

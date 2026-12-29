@@ -1882,9 +1882,9 @@
   document.querySelectorAll("[data-close]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       const id = btn.getAttribute("data-close");
+      if (id === "fish-modal") { closeFishPanel(); return; } // v8.5.1: 낚시 패널 닫기 = 미정산 어획 자동 판매
       closeModal(id);
       if (id === "chop-modal") stopChopGame();
-      if (id === "fish-modal") resetFishState();
       if (id === "arcade-modal" && window.Arcade && typeof window.Arcade.closeHub === "function") { try { window.Arcade.closeHub(true); } catch (e) {} }
       if (id === "settle-notice-modal") { try { clearSettleNotices(); } catch (e) {} }
     });
@@ -2657,6 +2657,27 @@
     if (typeof window.__CAMP_SYNC__ === "function") { try { window.__CAMP_SYNC__(); } catch (e) {} }
     return "sold";
   }
+  // ---- v8.5.1: 미정산 어획 자동 판매 안전장치 ----
+  //   낚시 패널을 닫거나(✕) 페이지를 이탈(pagehide/beforeunload)해도 마지막 1마리의 코인/XP가 날아가지 않음
+  //   · settleLastCatch의 c.settled 중복 방지 체크를 그대로 사용해 정확히 한 번만 정산
+  function autoSellUnsettledCatch(silent) {
+    if (!lastFishCatch || lastFishCatch.settled) return false;
+    const c = lastFishCatch;
+    const res = settleLastCatch("sell", true);
+    if (res === "sold" && !silent) {
+      showToast("🪙 자동 판매 완료! " + fishDisplayName(c.item, c.variant) + " 🪙+" + (c.coins || 0) + " · +" + (c.gainedXp || 0) + "XP");
+      sfx("coin");
+    }
+    return res === "sold";
+  }
+  function closeFishPanel(opts) {
+    const silent = !!(opts && opts.silent);
+    closeModal("fish-modal");
+    resetFishState();
+    autoSellUnsettledCatch(silent);
+  }
+  window.addEventListener("pagehide", function () { autoSellUnsettledCatch(true); });
+  window.addEventListener("beforeunload", function () { autoSellUnsettledCatch(true); });
   function showFishResultCard(caught, size, isNew, isRecord, variant) {
     const card = document.getElementById("fish-result-card");
     const g = FISH_GRADES[caught.grade] || FISH_GRADES.common;
@@ -3438,14 +3459,20 @@
   }
 
   // ---- Spot coordinates (all inside WORLD_RADIUS 30) ----
-  const chopSpot = { x: -21.5, z: -1.5 };
-  // v8.5: 🛝 방방이(트램펄린) — 장작 패기 옆 서남쪽 공터 (기존 시설·콜라이더·텐트 마당과 겹침 0 · 이름표/간판 없음)
-  const TRAMP_SPOT = { x: -25.6, z: -4.8 };
-  const TRAMP_RADIUS = 2.25;        // 외곽 안전 패드까지 전체 반경
-  const TRAMP_MAT_RADIUS = 1.78;    // 탄성 매트 반경 (자동 바운스 발동 영역)
+  // v8.5.1: 장작 패기 — 서쪽(예랑이) 텐트 마당 경계에 너무 붙어 있던 자리를 앞쪽 열린 공터 쪽으로 살짝 이동
+  //   (-21.5, -1.5) → (-23.6, -1.4): 텐트 마당 중심(-16.93, -5.81 · R5.0)에서 6.28m → 8.00m (마당 경계까지 1.28m → 3.00m · 텐트 몸체와 5.57m → 6.74m)
+  //   커진 방방이(-20.5, 3.0 · 외곽 R3.15)와는 5.38m (콜라이더 여유 1.28m) · 다른 나무/바위와 겹침 0
+  const chopSpot = { x: -23.6, z: -1.4 };
+  // v8.5.1: 🛝 방방이(트램펄린) — 불멍(모닥불) 조금 옆 · 게시판 뒤편 열린 잔디 (기존 시설·콜라이더·텐트 마당과 겹침 0 · 이름표/간판 없음)
+  //   v8.5의 (-25.6, -4.8)은 장작 패기·텐트 뒤에 숨어 안 보이던 문제 → 접근성을 위해 불멍·게시판 바로 뒤편으로 이동
+  //   게시판 (-7.6, 7.4) 뒤쪽(보드의 뒷면 방향)으로 6.2m — 보드 안내 프롬프트(반경 2.9m)가 방방이 위에서 뜨지 않게 놓고, 모닥불 광장(0,0)에서 11.3m
+  //   크기: "방방이가 너무 작다" → 외곽 반경 2.25 → 3.15m(약 1.4배) · 매트 반경 1.78 → 2.50m(같은 1.4배)
+  const TRAMP_SPOT = { x: -11.1, z: 2.3 };
+  const TRAMP_RADIUS = 3.15;        // 외곽 안전 패드까지 전체 반경 (v8.5.1: 2.25 → 3.15 · 약 1.4배)
+  const TRAMP_MAT_RADIUS = 2.50;    // 탄성 매트 반경 (자동 바운스 발동 영역 · v8.5.1: 1.78 → 2.50 · 같은 1.4배)
   const TRAMP_SURFACE_Y = 0.30;     // 매트 윗면 높이 (낮은 금속 다리)
-  const TRAMP_JUMP_BASE_V = 9.8;    // 자동 바운스 기본 상승 속도 (m/s) — 중력 18.5에서 매트 위 약 2.6m → 지면 기준 약 2.9m = 일반 점프(6.6 → 1.18m)의 약 2.5배
-  const TRAMP_JUMP_MAX_BONUS = 0.3; // 연속 바운스 리듬 보너스 상한 (최고 약 2.6배)
+  const TRAMP_JUMP_BASE_V = 13.5;    // v8.5.1: 자동 바운스 기본 상승 속도 (m/s) — 중력 18.5에서 매트 위 약 4.93m → 지면 기준 약 5.23m (v8.5 9.8 → 2.90m의 약 1.8배 · 일반 점프 6.6 → 1.18m의 약 4.4배)
+  const TRAMP_JUMP_MAX_BONUS = 0.4; // 연속 바운스 리듬 보너스 상한 (최고 약 5.52m = 일반 점프의 약 4.7배)
   const pondSpot = { x: 23.0, z: 2.2 };
   const dockPos = { x: pondSpot.x - 2.8 * 0.995, z: pondSpot.z - 2.8 * 0.095 };
   const boardSpot = { x: -7.6, z: 7.4 };
@@ -4207,6 +4234,9 @@
   const trampolineGroup = new THREE.Group();
   trampolineGroup.name = "trampoline";
   trampolineGroup.position.set(TRAMP_SPOT.x, 0, TRAMP_SPOT.z);
+  // v8.5.1: 방방이 소품(다리·발밑·스프링·림 두께·별/원형 무늬·발디딤판) 비율 — 외곽 반경 기준 약 1.4배(v8.5 대비)
+  const trampScale = TRAMP_RADIUS / 2.25;
+  const trampRimR = TRAMP_RADIUS - 0.17;
   const trampMetalMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, roughness: 0.45, metalness: 0.6 });
   const trampSpringMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.7 });
   const trampPadMat = new THREE.MeshStandardMaterial({ color: 0x7ee0c3, roughness: 0.82 });
@@ -4214,23 +4244,25 @@
   // 낮은 금속 다리 6개 + 발판
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    const lx = Math.cos(a) * (TRAMP_RADIUS - 0.3), lz = Math.sin(a) * (TRAMP_RADIUS - 0.3);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.4, 8), trampMetalMat);
+    const lx = Math.cos(a) * (TRAMP_RADIUS - 0.3 * trampScale), lz = Math.sin(a) * (TRAMP_RADIUS - 0.3 * trampScale);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * trampScale, 0.09 * trampScale, 0.4, 8), trampMetalMat);
     leg.position.set(lx, 0.2, lz); leg.castShadow = true; leg.name = "trampoline-leg";
     trampolineGroup.add(leg);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.05, 10), trampMetalMat);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * trampScale, 0.17 * trampScale, 0.05, 10), trampMetalMat);
     foot.position.set(lx, 0.025, lz); foot.name = "trampoline-foot";
     trampolineGroup.add(foot);
   }
   // 스프링 림 (금속 링)
-  const trampRim = new THREE.Mesh(new THREE.TorusGeometry(TRAMP_RADIUS - 0.17, 0.075, 8, 36), trampMetalMat);
+  const trampRim = new THREE.Mesh(new THREE.TorusGeometry(trampRimR, 0.075 * trampScale, 8, 36), trampMetalMat);
   trampRim.rotation.x = Math.PI / 2; trampRim.position.y = TRAMP_SURFACE_Y + 0.11; trampRim.name = "trampoline-rim";
   trampolineGroup.add(trampRim);
-  // 스프링 14개 (림 안쪽 방사형)
+  // 스프링 14개 (림 안쪽 방사형) — 매트 가장자리와 림 사이 간격을 정확히 연결
+  const trampSpringMidR = (TRAMP_MAT_RADIUS + trampRimR) / 2;
+  const trampSpringLen = (trampRimR - TRAMP_MAT_RADIUS) + 0.07;
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2;
-    const spring = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.3, 6), trampSpringMat);
-    spring.position.set(Math.cos(a) * (TRAMP_MAT_RADIUS + 0.19), TRAMP_SURFACE_Y + 0.06, Math.sin(a) * (TRAMP_MAT_RADIUS + 0.19));
+    const spring = new THREE.Mesh(new THREE.CylinderGeometry(0.026 * trampScale, 0.026 * trampScale, trampSpringLen, 6), trampSpringMat);
+    spring.position.set(Math.cos(a) * trampSpringMidR, TRAMP_SURFACE_Y + 0.06, Math.sin(a) * trampSpringMidR);
     spring.rotation.z = Math.PI / 2; spring.rotation.y = -a; spring.name = "trampoline-spring";
     trampolineGroup.add(spring);
   }
@@ -4256,12 +4288,12 @@
   trampMat.rotation.x = -Math.PI / 2; trampMat.position.y = 0.0; trampMat.receiveShadow = true; trampMat.name = "trampoline-mat";
   trampMatRig.add(trampMat);
   // 매트 중앙 은은한 원형 링 무늬 + 5각 별 무늬 (ShapeGeometry)
-  const trampMatRing = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.53, 28), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
+  const trampMatRing = new THREE.Mesh(new THREE.RingGeometry(0.46 * trampScale, 0.53 * trampScale, 28), new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
   trampMatRing.rotation.x = -Math.PI / 2; trampMatRing.position.y = 0.012; trampMatRing.name = "trampoline-mat-ring";
   trampMatRig.add(trampMatRing);
   const trampStarShape = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
-    const rr = i % 2 === 0 ? 0.34 : 0.15;
+    const rr = (i % 2 === 0 ? 0.34 : 0.15) * trampScale;
     const aa = (i / 10) * Math.PI * 2 + Math.PI / 2;
     const sx = Math.cos(aa) * rr, sy = Math.sin(aa) * rr;
     if (i === 0) trampStarShape.moveTo(sx, sy); else trampStarShape.lineTo(sx, sy);
@@ -4271,8 +4303,8 @@
   trampStar.rotation.x = -Math.PI / 2; trampStar.position.y = 0.016; trampStar.name = "trampoline-mat-star";
   trampMatRig.add(trampStar);
   // 살짝 들어오기 편한 낮은 나무 발디딤판 (동쪽 — 장작 패기 쪽)
-  const trampStep = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.9), woodMat);
-  trampStep.position.set(TRAMP_RADIUS - 0.06, 0.07, 0.35); trampStep.rotation.y = 0.25; trampStep.name = "trampoline-step";
+  const trampStep = new THREE.Mesh(new THREE.BoxGeometry(0.55 * trampScale, 0.14, 0.9 * trampScale), woodMat);
+  trampStep.position.set(TRAMP_RADIUS - 0.06, 0.07, 0.35 * trampScale); trampStep.rotation.y = 0.25; trampStep.name = "trampoline-step";
   trampolineGroup.add(trampStep);
   scene.add(trampolineGroup);
 
@@ -4283,10 +4315,10 @@
   function trampolineOnMatAt(x, z) {
     return Math.hypot(x - TRAMP_SPOT.x, z - TRAMP_SPOT.z) <= TRAMP_MAT_RADIUS;
   }
-  // 연속 바운스 리듬: 기본 9.8 m/s → 지면 기준 약 2.9m (일반 점프 6.6 → 1.18m의 약 2.5배), 이어 칠수록 최대 약 2.6배까지 살짝 상승
+  // v8.5.1: 연속 바운스 리듬 — 기본 13.5 m/s → 지면 기준 약 5.23m (v8.5 대비 약 1.8배 · 일반 점프 1.18m의 약 4.4배), 이어 칠수록 바운스당 +0.08, 최대 +0.4(약 5.52m · 약 4.7배)까지 상승
   function trampolineBounceV(n) {
     const k = Math.max(0, Math.min(6, (Number(n) || 0) - 1));
-    return TRAMP_JUMP_BASE_V + Math.min(TRAMP_JUMP_MAX_BONUS, k * 0.06);
+    return TRAMP_JUMP_BASE_V + Math.min(TRAMP_JUMP_MAX_BONUS, k * 0.08);
   }
   function trampolineLaunch() {
     trampoline.bounces += 1;
@@ -4641,11 +4673,13 @@
     scene.add(t);
     if (r < 29.8) colliders.push({ x: x, z: z, r: 0.75 * s });
   }
+  // v8.5.1: 방방이가 불멍·게시판 뒤편으로 이동했으므로 서쪽 정원 소나무·돌멩이는 v8.5 원래 자리 그대로 유지
   addPineTree(-25.0, 5.2, 1.15);
   addPineTree(-21.8, 9.4, 1.05);
   addPineTree(-25.8, 11.6, 1.2);
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x7c8490, roughness: 0.95, flatShading: true });
   sharedMats.push(rockMat);
+  // v8.5.1: 서쪽 정원 돌멩이 5개는 v8.5 원래 자리 그대로 (방방이가 불멍·게시판 뒤편으로 이동해 정원 정리가 불필요해짐)
   [[-19.6, 6.2, 0.85, 0.6], [-23.2, 4.0, 0.55, 0.5], [-24.2, 8.4, 0.7, 0.55], [-20.4, 11.8, 0.6, 0.45], [-27.0, 7.6, 0.5, 0.4]].forEach(function (rk, i) {
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rk[2], 0), rockMat);
     rock.position.set(rk[0], rk[3] * 0.55, rk[1]);
@@ -7346,6 +7380,17 @@
   const FK_BALL_FEET = { x: FK_SHOT_X + 0.78, y: 0.44, z: FK_SHOT_Z };
   // 프리킥 사선 슈팅 카메라 (유저·공은 화면 왼쪽, 골대 과녁은 중앙 — 세로 모바일에서도 아바타가 과녁을 가리지 않음)
   const FK_CAM = { x: FK_SHOT_X - 5.4, y: 3.25, z: FK_SHOT_Z + 2.6, lookX: FK_GOAL_PLANE_X - 0.2, lookY: 1.0, lookZ: PITCH_Z - 0.25 };
+  // v8.5.1: 🔭 와이드 화면(태블릿 가로·PC) 카메라 보정 — 세로 FOV가 남아 골대가 작아 보이므로 같은 시선 축에서 카메라를 살짝 당김(최대 20%)
+  //   골대·과녁·골키퍼가 상/하단 슬림 UI 사이의 맑은 중앙 영역을 크게 채움 (세로 모바일 aspect 0.46은 폭이 이미 꽉 차서 그대로 k=1.0)
+  function freeKickCamPose() {
+    const asp = (camera && camera.aspect) || 1;
+    const k = asp >= 1.15 ? Math.max(0.80, 1.0 - (Math.min(asp, 2.0) - 1.0) * 0.25) : 1.0;
+    return {
+      x: FK_CAM.lookX + (FK_CAM.x - FK_CAM.lookX) * k,
+      y: FK_CAM.lookY + (FK_CAM.y - FK_CAM.lookY) * k,
+      z: FK_CAM.lookZ + (FK_CAM.z - FK_CAM.lookZ) * k
+    };
+  }
 
   function freeKickGoldenZAt(clock) {
     const c = (typeof clock === "number" && isFinite(clock)) ? clock : 0;
@@ -7681,7 +7726,9 @@
     pVy = 0; grounded = true; jumpsUsed = 0; flipTimer = 0; knockSelfT = 0; attackCooldown = 0;
     playerObj.root.rotation.y = Math.PI / 2; // +x (골대 방향)
     camYaw = -Math.PI / 2; camPitch = 0.36;
-    camera.position.set(FK_CAM.x, FK_CAM.y, FK_CAM.z); // 즉시 프리킥 뷰로 전환
+    const fkCam0 = freeKickCamPose();
+    camera.position.set(fkCam0.x, fkCam0.y, fkCam0.z); // 즉시 프리킥 뷰로 전환 (v8.5.1: 와이드 화면은 살짝 당긴 카메라)
+    document.getElementById("hud").classList.add("fk-playing"); // v8.5.1: 프리킥 중 일반 HUD 숨김(상단 스탯 바 + 하단 조작 필만 남겨 골대 가림 0)
     ballState.vx = 0; ballState.vz = 0; ballState.vy = 0;
     ball.position.set(FK_BALL_FEET.x, FK_BALL_FEET.y, FK_BALL_FEET.z);
     ball.rotation.set(0, 0, 0);
@@ -8015,6 +8062,7 @@
     fkHold.left = fkHold.right = fkHold.up = fkHold.down = false;
     const hud = document.getElementById("freekick-hud");
     if (hud) hud.classList.add("hidden");
+    document.getElementById("hud").classList.remove("fk-playing"); // v8.5.1: 프리킥 종료 → 일반 HUD 복귀
     const lb = document.getElementById("freekick-launch-btn");
     if (lb) { lb.textContent = "🎯 30초 프리킥"; lb.classList.remove("active"); }
     // 유저·공 고정 해제 → 일반 축구 모드 복귀
@@ -9025,9 +9073,11 @@
       camera.lookAt(0, 0.95, 0);
     } else if (freeKick.active) {
       // v8.4: 🎯 30초 프리킥 — 사선 슈팅 뷰 (유저·공은 왼쪽, 골대 과녁은 화면 중앙 — 세로 모바일에서도 아바타가 과녁을 가리지 않음)
-      camera.position.x += (FK_CAM.x - camera.position.x) * Math.min(1, dt * 5);
-      camera.position.y += (FK_CAM.y - camera.position.y) * Math.min(1, dt * 5);
-      camera.position.z += (FK_CAM.z - camera.position.z) * Math.min(1, dt * 5);
+      // v8.5.1: 화면 비율에 맞춰 카메라 거리 보정 (와이드 화면은 골대가 크게 보이도록 살짝 당김)
+      const fkCam = freeKickCamPose();
+      camera.position.x += (fkCam.x - camera.position.x) * Math.min(1, dt * 5);
+      camera.position.y += (fkCam.y - camera.position.y) * Math.min(1, dt * 5);
+      camera.position.z += (fkCam.z - camera.position.z) * Math.min(1, dt * 5);
       camera.lookAt(FK_CAM.lookX, FK_CAM.lookY, FK_CAM.lookZ);
     } else {
       const tx = playerObj.root.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
@@ -10283,6 +10333,8 @@
     applyRemoteFirework: applyRemoteFirework,
     applyRemoteSuperfire: applyRemoteSuperfire,
     settleLastCatch: settleLastCatch,
+    closeFishPanel: closeFishPanel,
+    autoSellUnsettledCatch: autoSellUnsettledCatch,
     getLastFishCatch: function () { return lastFishCatch; },
     showFishResultCard: showFishResultCard,
     toggleCodexUnowned: toggleCodexUnowned,
