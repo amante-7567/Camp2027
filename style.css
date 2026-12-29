@@ -1692,11 +1692,11 @@ body.photo-mode #standby-banner { display: none !important; }
 
 /* 깜짝 이벤트(피버 타임) 컴팩트 상단 배너 */
 .fever-banner {
-  position: fixed; left: 50%; top: calc(58px + var(--safe-top));
-  transform: translateX(-50%);
-  z-index: 26; width: min(94vw, 420px);
-  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px;
-  padding: 7px 12px 9px; border-radius: 16px;
+  position: fixed; left: 8px; top: calc(62px + var(--safe-top));
+  transform: none;
+  z-index: 26; width: fit-content; max-width: min(42vw, 300px);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px;
+  padding: 4px 8px 6px; border-radius: 12px;
   background: linear-gradient(180deg, rgba(34, 28, 10, 0.94), rgba(18, 15, 8, 0.94));
   border: 1.5px solid #ffd166;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), 0 0 18px rgba(255, 209, 102, 0.3);
@@ -1847,8 +1847,8 @@ body.photo-mode #standby-banner { display: none !important; }
 
 /* 특제 장작 XP 2배 배너 (v8.0 핫픽스: 모달 .overlay(30) 아래 z-index 28 + pointer-events none → 모달 × 닫기 버튼을 가로막지 않음) */
 .xp2x-banner {
-  position: fixed; left: 50%; top: calc(132px + var(--safe-top));
-  transform: translateX(-50%); z-index: 28; pointer-events: none;
+  position: fixed; left: 8px; top: calc(112px + var(--safe-top));
+  transform: none; z-index: 28; pointer-events: none;
   display: flex; align-items: center; gap: 6px;
   padding: 5px 12px; border-radius: 999px;
   background: linear-gradient(180deg, rgba(60, 32, 8, 0.94), rgba(30, 16, 6, 0.94));
@@ -3001,3 +3001,175 @@ body.arcade-active .arcade-touch-controls { display: grid; }
   border-radius: 4px;
   opacity: 0.9;
 }
+
+/* =========================================================
+   v8.7 additions: 비방해 이벤트 토스트 · 황금 보물상자 · 불멍 체류 보상 · 주간 명예의 전당
+   ========================================================= */
+/* 비방해(Non-blocking) 이벤트 토스트 스택 — 상단 구석 · 얇은 배너 · pointer-events:none (모달 위에서도 클릭 투과) */
+.event-toast-stack {
+  position: fixed;
+  right: 6px;
+  top: calc(62px + var(--safe-top));
+  z-index: 48;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  width: min(52vw, 320px);
+  max-width: calc(100vw - 12px);
+  pointer-events: none;
+}
+.event-toast {
+  pointer-events: none;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(16, 20, 34, 0.9);
+  border: 1px solid rgba(255, 224, 130, 0.5);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36);
+  color: #fff6e8;
+  animation: eventToastIn 0.22s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  opacity: 1;
+  transform: translateX(0);
+}
+.event-toast.hide { opacity: 0; transform: translateX(14px); }
+.event-toast-title { font-size: 11.5px; font-weight: 900; line-height: 1.3; }
+.event-toast-sub { font-size: 10px; font-weight: 700; color: rgba(255, 244, 224, 0.82); line-height: 1.3; margin-top: 1px; }
+.event-toast-chest { border-color: #ffd54a; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36), 0 0 14px rgba(255, 213, 74, 0.42); }
+.event-toast-goldfish { border-color: #ffd54a; }
+.event-toast-giantball { border-color: #60a5fa; }
+.event-toast-blackout { border-color: #a78bfa; }
+.event-toast-warn { border-color: #ff9f43; background: rgba(40, 22, 8, 0.92); }
+.event-toast-countdown { border-color: #ff6b6b; background: rgba(44, 14, 14, 0.92); }
+.event-toast-dud { border-color: #94a3b8; }
+@keyframes eventToastIn {
+  0% { opacity: 0; transform: translateX(14px) scale(0.96); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* 모바일 작은 화면: 좌측 피버 배너는 설명 숨기고 한 줄 컴팩트 */
+@media (max-width: 560px) {
+  .fever-banner-desc { display: none; }
+  .fever-banner { max-width: 38vw; }
+  .xp2x-banner { max-width: 38vw; font-size: 10.5px; padding: 4px 8px; }
+  .event-toast-stack { width: 54vw; }
+  .event-toast-title { font-size: 10.5px; }
+  .event-toast-sub { font-size: 9.5px; }
+}
+
+/* 불멍 체류 누적 보상 (다음 보상까지 남은 시간) */
+.fire-reward-next {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffe066;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 224, 130, 0.4);
+  white-space: nowrap;
+}
+.fire-reward-next.done { color: #86efac; border-color: rgba(134, 239, 172, 0.6); }
+.fire-reward-next:empty { display: none; }
+
+/* 장작 패기 v8.7 보상 안내 */
+.chop-reward-note {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffe9b8;
+  background: rgba(255, 209, 102, 0.12);
+  border: 1px solid rgba(255, 209, 102, 0.3);
+  border-radius: 10px;
+  padding: 5px 8px;
+  margin-bottom: 8px;
+  line-height: 1.35;
+}
+
+/* 황금 보물상자 결과 모달 */
+.treasure-card { border-color: rgba(255, 213, 74, 0.75); }
+.treasure-tier {
+  display: inline-block;
+  margin: 2px auto 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  background: rgba(255, 209, 102, 0.2);
+  border: 1px solid rgba(255, 209, 102, 0.6);
+  color: #ffe066;
+}
+.treasure-tier.common { color: #e2e8f0; border-color: rgba(226, 232, 240, 0.5); background: rgba(148, 163, 184, 0.2); }
+.treasure-tier.uncommon { color: #86efac; border-color: rgba(134, 239, 172, 0.6); background: rgba(74, 222, 128, 0.16); }
+.treasure-tier.jackpot { color: #ffd54a; border-color: #ffd54a; background: rgba(255, 213, 74, 0.22); box-shadow: 0 0 14px rgba(255, 213, 74, 0.45); }
+.treasure-tier.dud { color: #cbd5e1; border-color: rgba(148, 163, 184, 0.6); background: rgba(100, 116, 139, 0.22); }
+
+/* 주간 명예의 전당 — 2탭 · 카운트다운 · 규칙 · 아카이브 */
+.arcade-week-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+.arcade-rank-tabs {
+  display: flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 244, 224, 0.16);
+  border-radius: 999px;
+  padding: 3px;
+}
+.arcade-rank-tab {
+  border: none;
+  background: transparent;
+  color: rgba(255, 246, 232, 0.72);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.arcade-rank-tab.active {
+  background: linear-gradient(180deg, #ffe066, #ffb020);
+  color: #3a2300;
+  box-shadow: 0 2px 8px rgba(255, 176, 32, 0.4);
+}
+.arcade-week-countdown {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffe066;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 224, 130, 0.4);
+  white-space: nowrap;
+}
+.arcade-week-rule {
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 244, 224, 0.76);
+  line-height: 1.4;
+  text-align: center;
+  margin: 0 0 8px;
+}
+.arcade-hall-of-fame {
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(255, 209, 102, 0.08);
+  border: 1px solid rgba(255, 209, 102, 0.28);
+  font-size: 10.5px;
+  color: #fff3d6;
+  line-height: 1.45;
+}
+.arcade-hall-of-fame.hidden { display: none; }
+.arcade-hof-title { font-size: 11px; font-weight: 900; color: #ffe066; margin-bottom: 3px; }
+.arcade-hof-row { font-weight: 700; color: rgba(255, 244, 224, 0.86); }
+.arcade-hof-row strong { color: #ffe066; }
+.arcade-hof-empty { color: rgba(255, 244, 224, 0.6); font-weight: 700; }
+
+/* 주간 보상 수령 모달 */
+.weekly-reward-actions { display: flex; flex-direction: column; gap: 7px; }

@@ -1,5 +1,6 @@
 /* =========================================================
- * 우리만의 3D 캠핑장 아지트 v7.4 · 🕹️ 미니게임 허브 (arcade.js)
+ * 우리만의 3D 캠핑장 아지트 v8.7 · 🕹️ 미니게임 허브 (arcade.js)
+ *   - v8.7: 🏛️ 주간 명예의 전당 — [🔥 이번 주 랭킹] / [🏆 역대 최고 기록(영구)] 2탭 · 월요일 00:00 KST 초기화 카운트다운 · 주간 아카이브
  *   - 2D Canvas 미니게임 3종: 갈매기똥 피하기 / 고라니 잡기 / 양 Run
  *   - 내 양 캐릭터(양털 색 wool · 얼굴 톤 face · 뿔/모자 hat · 안경 glasses · 목장식 neck · 표정 expr)를
  *     모든 게임에 귀엽고 선명한 2D 양으로 반영
@@ -36,6 +37,9 @@
   var CD_TOTAL = CD_STEP * CD_LABELS.length;
   var countdownEnabled = true; // 테스트 훅(또는 디버그)으로 스킵 가능
   var countdown = { active: false, t: 0, step: -1, label: "" };
+  // ---- v8.7: 주간 명예의 전당 — 랭킹 범위 탭 ("week" 이번 주 랭킹 | "all" 역대 최고 기록(영구)) ----
+  var rankScope = "week";
+  var weekBarAcc = 0;
 
   // ---- helpers ----
   function rnd() { return Math.random(); }
@@ -429,30 +433,87 @@
     refreshHub();
     resetArcadeScroll();
   }
+  function getRankScope() { return rankScope === "all" ? "all" : "week"; }
+  function setRankScope(scope) {
+    rankScope = (scope === "all") ? "all" : "week";
+    refreshHub();
+    return rankScope;
+  }
   function refreshHub() {
     if (!host) return;
     text("arcade-modal-title", "🕹️ 미니게임 허브");
+    var scope = getRankScope();
+    var tabWeek = el("arcade-rank-tab-week"), tabAll = el("arcade-rank-tab-all");
+    if (tabWeek) { tabWeek.classList.toggle("active", scope === "week"); tabWeek.setAttribute("aria-selected", scope === "week" ? "true" : "false"); }
+    if (tabAll) { tabAll.classList.toggle("active", scope === "all"); tabAll.setAttribute("aria-selected", scope === "all" ? "true" : "false"); }
     for (var i = 0; i < GAME_IDS.length; i++) {
       var id = GAME_IDS[i];
       text("arcade-name-" + id, GAME_UI[id].title);
-      var best = host.getMyBest ? host.getMyBest(id) : null;
+      var labelTxt = (scope === "week") ? "이번 주 내 최고 기록:" : "역대 내 최고 기록:";
+      text("arcade-best-label-" + id, labelTxt);
+      var best = (scope === "week") ? (host.getWeeklyMyBest ? host.getWeeklyMyBest(id) : null) : (host.getMyBest ? host.getMyBest(id) : null);
       text("arcade-best-" + id, best ? best.display : "아직 없음");
       renderTop3(id);
     }
-    var og = host.getOverall ? host.getOverall() : null;
-    var lineTxt = "👑 종합 1위: 아직 기록 없음";
-    if (og && og.champion) lineTxt = "👑 종합 1위: " + og.champion.name + (og.champion.me ? " (나!)" : "") + " · " + og.champion.points + "점";
+    var lineTxt = (scope === "week") ? "👑 이번 주 종합 1위: 아직 기록 없음" : "👑 역대 종합 1위: 아직 기록 없음";
+    var og = (scope === "week") ? (host.getWeeklyOverall ? host.getWeeklyOverall() : null) : (host.getOverall ? host.getOverall() : null);
+    if (og && og.champion) {
+      lineTxt = (scope === "week" ? "👑 이번 주 종합 1위: " : "👑 역대 종합 1위: ") + og.champion.name + (og.champion.me ? " (나!)" : "") + " · " + og.champion.points + "점";
+    }
     text("arcade-king-line", lineTxt);
+    updateWeekBar();
+    renderHallOfFame();
+  }
+  // v8.7: 초기화까지 남은 시간 카운트다운 (실시간 갱신은 tick 에서도 호출)
+  function updateWeekBar() {
+    if (!host) return;
+    var info = host.getWeekInfo ? host.getWeekInfo() : null;
+    if (info && info.text) text("arcade-week-countdown", info.text);
+  }
+  // v8.7: 명예의 전당 아카이브 (지난주 게임별 1위 + 주간 종합 1위)
+  function renderHallOfFame() {
+    var box = el("arcade-hall-of-fame");
+    if (!box || !host) return;
+    box.innerHTML = "";
+    var hof = host.getHallOfFame ? host.getHallOfFame() : [];
+    var titleEl = document.createElement("div");
+    titleEl.className = "arcade-hof-title";
+    titleEl.textContent = "🏛️ 주간 명예의 전당 (역대 주간 1위 아카이브)";
+    box.appendChild(titleEl);
+    if (!hof || !hof.length) {
+      var empty = document.createElement("div");
+      empty.className = "arcade-hof-empty";
+      empty.textContent = "아직 주간 정산 전이에요 — 매주 월요일 00:00 KST에 지난주 1위가 아카이브됩니다!";
+      box.appendChild(empty);
+      return;
+    }
+    hof.slice(0, 3).forEach(function (h) {
+      var row = document.createElement("div");
+      row.className = "arcade-hof-row";
+      row.setAttribute("data-week", String(h.weekKey || ""));
+      var ch = h.champion;
+      var bits = ["🏆 " + (h.range || h.weekKey) + " 종합 1위 " + (ch ? ch.name + " (" + ch.points + "점)" : "-")];
+      var gPoop = h.games && h.games.poop, gElk = h.games && h.games.elk, gRun = h.games && h.games.run;
+      if (gPoop) bits.push("💩 " + gPoop.name + " " + gPoop.display);
+      if (gElk) bits.push("🦌 " + gElk.name + " " + gElk.display);
+      if (gRun) bits.push("🐑 " + gRun.name + " " + gRun.display);
+      row.textContent = bits.join(" · ");
+      box.appendChild(row);
+    });
   }
   function renderTop3(gameId) {
     var box = el("arcade-top-" + gameId);
     if (!box || !host) return;
     box.innerHTML = "";
-    var list = (host.getLeaderboard ? host.getLeaderboard(gameId) : []).slice(0, 3);
+    var scope = getRankScope();
+    var list = (scope === "week")
+      ? (host.getWeeklyLeaderboard ? host.getWeeklyLeaderboard(gameId) : [])
+      : (host.getLeaderboard ? host.getLeaderboard(gameId) : []);
+    list = (list || []).slice(0, 3);
     if (!list.length) {
       var empty = document.createElement("div");
       empty.className = "arcade-rank-empty";
-      empty.textContent = "아직 기록이 없어요 — 첫 1위가 되어 보세요!";
+      empty.textContent = (scope === "week") ? "이번 주 아직 기록이 없어요 — 첫 주간 1위가 되어 보세요!" : "아직 기록이 없어요 — 첫 1위가 되어 보세요!";
       box.appendChild(empty);
       return;
     }
@@ -1415,6 +1476,14 @@
   // tick + init
   // =========================================================
   function tick(dt) {
+    // v8.7: 허브(랭킹 화면)가 열려 있으면 초기화 카운트다운을 실시간 갱신
+    if (!stageOpen) {
+      var hm = el("arcade-modal");
+      if (hm && !hm.classList.contains("hidden")) {
+        weekBarAcc += dt;
+        if (weekBarAcc >= 0.5) { weekBarAcc = 0; updateWeekBar(); }
+      }
+    }
     if (!stageOpen || !activeGame) return;
     if (!ctx) getCanvas();
     if (countdown.active) updateCountdown(dt);
@@ -1447,6 +1516,9 @@
       if (b) b.addEventListener("click", function () { startGame(id); });
     });
     var rb = el("arcade-retry-btn"); if (rb) rb.addEventListener("click", function () { if (activeGame) startGame(activeGame); });
+    // v8.7: [🔥 이번 주 랭킹] / [🏆 역대 최고 기록(영구)] 탭
+    var tw = el("arcade-rank-tab-week"); if (tw) tw.addEventListener("click", function () { setRankScope("week"); });
+    var ta = el("arcade-rank-tab-all"); if (ta) ta.addEventListener("click", function () { setRankScope("all"); });
     var bb = el("arcade-hub-btn"); if (bb) bb.addEventListener("click", backToHub);
     var bk = el("arcade-back-btn"); if (bk) bk.addEventListener("click", backToHub);
     // touch buttons
@@ -1468,6 +1540,7 @@
   function arcadeTest() {
     return {
       start: startGame, finish: finishGame, backToHub: backToHub,
+      getRankScope: getRankScope, setRankScope: setRankScope, refreshHub: refreshHub, renderHallOfFame: renderHallOfFame,
       poopSpawn: poopSpawn, poopWarn: poopWarn,
       elkSpawn: elkSpawn, elkCellCenter: elkCellCenter, elkCellRect: elkCellRect, elkCellAt: elkCellAt, elkHitAt: elkHitAt,
       runJump: runJump, runStartSlide: runStartSlide, runSlideRelease: runSlideRelease,
@@ -1489,6 +1562,10 @@
 
   window.Arcade = {
     VERSION: "7.4",
+    getRankScope: getRankScope,
+    setRankScope: setRankScope,
+    renderHallOfFame: renderHallOfFame,
+    updateWeekBar: updateWeekBar,
     GAMES: GAME_IDS,
     GAME_UI: GAME_UI,
     init: init,

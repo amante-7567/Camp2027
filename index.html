@@ -3,13 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>우리만의 3D 캠핑장 아지트 v8.6 🐑</title>
-  <link rel="stylesheet" href="style.css?v=8.6" />
+  <title>우리만의 3D 캠핑장 아지트 v8.7 🐑</title>
+  <link rel="stylesheet" href="style.css?v=8.7" />
 </head>
 <body>
   <div id="scene-wrap"></div>
   <div id="labels-layer"></div>
   <div id="toast" class="toast"></div>
+
+  <!-- v8.7: 비방해(Non-blocking) 이벤트 토스트 스택 — 상단 구석 얇은 배너 · pointer-events:none · 3~5초 자동 페이드 -->
+  <div id="event-toast-stack" class="event-toast-stack" aria-live="polite"></div>
 
   <!-- v6.0: 깜짝 이벤트(피버 타임) 컴팩트 상단 배너 -->
   <div id="fever-banner" class="fever-banner hidden" role="status" aria-live="polite">
@@ -71,7 +74,7 @@
   <!-- Entry / Cute Sheep Customizer (v5: 원클릭 프리셋 중심 + 세부 꾸미기 접힘) -->
   <div id="entry-overlay" class="overlay">
     <div class="modal-card">
-      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.6</h1>
+      <h1 class="entry-title">⛺🐑 우리만의 캠핑장 아지트 v8.7</h1>
       <p class="entry-sub" id="entry-sub">포근한 동글동글 양 캐릭터 · 5인 실시간 지원 · 487문제 초성 대결 · 🕹️ 미니게임 허브 3종 · 🍀 럭키 캠프(승부예측·미니로또·동전치기) · 🎯 오늘의 미션 · ⚽ 30초 프리킥</p>
 
       <label class="field-label" for="nick-input">닉네임</label>
@@ -140,6 +143,7 @@
         <button class="close-btn" data-close="chop-modal" type="button">✕</button>
       </div>
       <p class="modal-sub">10초 동안 <strong>← / → 를 번갈아</strong> 눌러 통나무를 쪼개세요! (PC: ←/→ 또는 A/D)</p>
+      <div id="chop-reward-note" class="chop-reward-note">🪓 보상 (v8.7 25% 하향): 통나무 1개당 🪙3·⭐4 → 0.75배 · 10콤보 보너스 🪙12·⭐12 → 0.75배 · 100타+10콤보 = 🪙234·⭐309 (🔥 장작의 손맛 버프 ×1.5 별도)</div>
       <div class="stat-grid">
         <div class="stat-box"><div class="lbl">남은 시간</div><div class="val" id="chop-time">10.0</div></div>
         <div class="stat-box"><div class="lbl">쪼갠 통나무</div><div class="val" id="chop-splits">0</div></div>
@@ -515,6 +519,8 @@
   <!-- Fire-friendship (불멍) Panel -->
   <div id="fire-panel" class="fire-panel hidden">
     <span class="fire-panel-title">🔥 불멍 중...</span>
+    <!-- v8.7: 불멍 체류 누적 보상 — 다음 보상까지 남은 시간 / 일일 한도 안내 -->
+    <span id="fire-reward-next" class="fire-reward-next" aria-live="polite"></span>
     <button id="fire-dice-btn" class="fire-mini-btn" type="button">🎲 주사위</button>
     <button id="fire-ladder-btn" class="fire-mini-btn" type="button">🪜 사다리</button>
     <button id="fire-quiz-btn" class="fire-mini-btn" type="button">🔤 초성 퀴즈</button>
@@ -750,12 +756,22 @@
       <div id="arcade-hub-view">
         <p class="modal-sub">🐑 내 양 캐릭터 그대로 3개 미니게임에 도전! 판당 코인 상한선이 있고, PB·1위 탈환·일일 3판 미션 보너스는 상한선과 별도로 지급돼요. 1위를 탈환하면 채팅에 자동 공유!</p>
         <div id="arcade-king-line" class="arcade-king-line">👑 종합 1위: 아직 기록 없음</div>
+        <!-- v8.7: 🏛️ 주간 명예의 전당 — [이번 주 랭킹] / [역대 최고 기록(영구)] 2탭 · 월요일 00:00 KST 초기화 카운트다운 -->
+        <div class="arcade-week-bar">
+          <div class="arcade-rank-tabs" role="tablist" aria-label="미니게임 랭킹 범위">
+            <button id="arcade-rank-tab-week" class="arcade-rank-tab active" type="button" role="tab" aria-selected="true">🔥 이번 주 랭킹</button>
+            <button id="arcade-rank-tab-all" class="arcade-rank-tab" type="button" role="tab" aria-selected="false">🏆 역대 최고 기록(영구)</button>
+          </div>
+          <div id="arcade-week-countdown" class="arcade-week-countdown">초기화까지 계산 중...</div>
+        </div>
+        <div id="arcade-week-rule" class="arcade-week-rule">주간 점수: 게임별 1위 5점 · 2위 3점 · 3위 2점 · 4위 1점 · 매주 월요일 00:00 KST 초기화 · 주간 종합 1위에게 [👑 주간 대장] 칭호(1주) + 🪙300 / ⭐100 XP!</div>
+        <div id="arcade-hall-of-fame" class="arcade-hall-of-fame"></div>
         <div id="arcade-hub-cards" class="arcade-hub-cards">
           <div id="arcade-card-poop" class="arcade-game-card" data-game="poop">
             <div class="arcade-game-head"><span class="arcade-game-emoji">💩</span><span id="arcade-name-poop" class="arcade-game-name">갈매기똥 피하기</span></div>
             <div class="arcade-game-desc">하늘에서 쏟아지는 갈매기똥·바위·통나무를 피해 오래 살아남기! 빠른 똥은 빨간 <strong>!</strong> 경고 뒤 낙하, 캠핑 모자 방패는 1회 피격 무시.</div>
             <div class="arcade-game-controls">PC ←/→ · A/D &nbsp;|&nbsp; 모바일 화면 좌/우 터치(유지)</div>
-            <div class="arcade-game-best">내 최고 기록: <strong id="arcade-best-poop">아직 없음</strong></div>
+            <div class="arcade-game-best"><span id="arcade-best-label-poop" class="arcade-best-label">이번 주 내 최고 기록:</span> <strong id="arcade-best-poop">아직 없음</strong></div>
             <div class="arcade-top3" id="arcade-top-poop"></div>
             <button id="arcade-start-poop" class="primary-btn arcade-start-btn" type="button">▶ 게임 시작</button>
           </div>
@@ -763,7 +779,7 @@
             <div class="arcade-game-head"><span class="arcade-game-emoji">🦌</span><span id="arcade-name-elk" class="arcade-game-name">고라니 잡기</span></div>
             <div class="arcade-game-desc">20초 동안 3×3 캠핑장 오브젝트에서 튀어나오는 고라니를 잡기! 일반 +10점 · 황금 +30점 · 우리 양 친구는 -20점(콤보 초기화) 함정!</div>
             <div class="arcade-game-controls">PC 마우스 클릭 &nbsp;|&nbsp; 모바일 터치</div>
-            <div class="arcade-game-best">내 최고 기록: <strong id="arcade-best-elk">아직 없음</strong></div>
+            <div class="arcade-game-best"><span id="arcade-best-label-elk" class="arcade-best-label">이번 주 내 최고 기록:</span> <strong id="arcade-best-elk">아직 없음</strong></div>
             <div class="arcade-top3" id="arcade-top-elk"></div>
             <button id="arcade-start-elk" class="primary-btn arcade-start-btn" type="button">▶ 게임 시작</button>
           </div>
@@ -771,7 +787,7 @@
             <div class="arcade-game-head"><span class="arcade-game-emoji">🐑</span><span id="arcade-name-run" class="arcade-game-name">양 Run</span></div>
             <div class="arcade-game-desc">무한 스크롤 횡스크롤 러닝! 2단 점프로 낭떠러지를 건너고 슬라이드로 공중 장애물을 회피. 자석·거대화 로켓(5초 무적 파괴) 아이템!</div>
             <div class="arcade-game-controls">PC Space/↑ 점프(2단) · ↓ 슬라이드 &nbsp;|&nbsp; 모바일 왼쪽 탭 점프 · 오른쪽 탭 슬라이드</div>
-            <div class="arcade-game-best">내 최고 기록: <strong id="arcade-best-run">아직 없음</strong></div>
+            <div class="arcade-game-best"><span id="arcade-best-label-run" class="arcade-best-label">이번 주 내 최고 기록:</span> <strong id="arcade-best-run">아직 없음</strong></div>
             <div class="arcade-top3" id="arcade-top-run"></div>
             <button id="arcade-start-run" class="primary-btn arcade-start-btn" type="button">▶ 게임 시작</button>
           </div>
@@ -952,14 +968,42 @@
     </div>
   </div>
 
+  <!-- v8.7: ✨ 황금 보물상자 개봉 결과 모달 -->
+  <div id="treasure-result-modal" class="overlay hidden" role="dialog" aria-live="polite" aria-label="황금 보물상자 결과">
+    <div class="modal-card confirm-card treasure-card">
+      <div class="modal-head">
+        <h2 id="treasure-result-title" class="modal-title">✨ 황금 보물상자 개봉!</h2>
+        <button class="close-btn" data-close="treasure-result-modal" type="button">✕</button>
+      </div>
+      <div id="treasure-result-tier" class="treasure-tier">일반</div>
+      <div id="treasure-result-desc" class="modal-sub">보물을 확인해 보세요!</div>
+      <button id="treasure-result-ok" class="primary-btn" data-close="treasure-result-modal" type="button">확인! 🎉</button>
+    </div>
+  </div>
+
+  <!-- v8.7: 🏛️ 주간 명예의 전당 정산 보상 수령 알림 모달 -->
+  <div id="weekly-reward-modal" class="overlay hidden" role="dialog" aria-live="polite" aria-label="주간 명예의 전당 보상">
+    <div class="modal-card confirm-card weekly-reward-card">
+      <div class="modal-head">
+        <h2 id="weekly-reward-title" class="modal-title">🏛️ 주간 명예의 전당!</h2>
+        <button class="close-btn" data-close="weekly-reward-modal" type="button">✕</button>
+      </div>
+      <div id="weekly-reward-desc" class="modal-sub">지난주 미니게임 허브 주간 종합 1위 보상이 도착했어요!</div>
+      <div class="weekly-reward-actions">
+        <button id="weekly-reward-claim-btn" class="primary-btn boast" type="button">👑 보상 수령! (🪙300 · ⭐100 XP · [👑 주간 대장] 1주)</button>
+        <button id="weekly-reward-later-btn" class="secondary-btn" data-close="weekly-reward-modal" type="button">나중에 받기</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=8.6"></script>
+  <script src="config.js?v=8.7"></script>
   <script src="three.min.js"></script>
-  <script src="arcade.js?v=8.6"></script>
-  <script src="predictions.js?v=8.6"></script>
-  <script src="lotto.js?v=8.6"></script>
-  <script src="coinflick.js?v=8.6"></script>
-  <script src="app.js?v=8.6"></script>
-  <script src="multiplayer.js?v=8.6"></script>
+  <script src="arcade.js?v=8.7"></script>
+  <script src="predictions.js?v=8.7"></script>
+  <script src="lotto.js?v=8.7"></script>
+  <script src="coinflick.js?v=8.7"></script>
+  <script src="app.js?v=8.7"></script>
+  <script src="multiplayer.js?v=8.7"></script>
 </body>
 </html>

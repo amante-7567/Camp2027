@@ -276,6 +276,7 @@
     window.__CAMP_SEND_V8__ = function () {};
     window.__CAMP_SEND_COINFILICK__ = function () {};
     window.__CAMP_SEND_FREEKICK__ = function () {};
+    window.__CAMP_SEND_CHEST__ = function () {};
     window.__CAMP_NET__ = {
       getPlayerId: function () { return playerId; },
       getSessionId: function () { return sessionId; },
@@ -1005,6 +1006,15 @@
         const camp = window.__CAMP__;
         if (camp && typeof camp.applyRemoteFreeKick === "function") camp.applyRemoteFreeKick(p);
       })
+      // ---- v8.7: ✨ 황금 보물상자 게릴라 이벤트 실시간 동기화(spawn/claim/expire) ----
+      .on("broadcast", { event: "chest" }, function (msg) {
+        if (gen !== channelGen) return;
+        const p = msg && msg.payload;
+        if (!p || p.id === playerId) return;
+        if (isStaleFromRemote(p)) return;
+        const camp = window.__CAMP__;
+        if (camp && typeof camp.applyRemoteChest === "function") camp.applyRemoteChest(p);
+      })
       // ---- v8.0: 승부예측(pick/settle/manual) · 미니로또(ticket/claim/draw) 변경 알림 ----
       .on("broadcast", { event: "v8" }, function (msg) {
         if (gen !== channelGen) return;
@@ -1112,7 +1122,7 @@
     };
     window.__CAMP_SEND_CHAT__ = function (name, text, kind) {
       if (!joined || standby || !channel) return;
-      channel.send({ type: "broadcast", event: "chat", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, name: String(name || "캠퍼").slice(0, 12), text: String(text || "").slice(0, 80), kind: kind === "boast" ? "boast" : "me" } });
+      channel.send({ type: "broadcast", event: "chat", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, name: String(name || "캠퍼").slice(0, 24), text: String(text || "").slice(0, 80), kind: kind === "boast" ? "boast" : "me" } }); // v8.7: 칭호 포함 이름 24자
     };
     window.__CAMP_SEND_QUIZ_START__ = function (payload) {
       if (!joined || standby || !channel) return;
@@ -1184,6 +1194,23 @@
       const fkrec = (p.freeKick && typeof p.freeKick === "object") ? p.freeKick : (st.freeKick || (st.progress && st.progress.freeKick) || null);
       if (!fkrec) return;
       channel.send({ type: "broadcast", event: "freekick", payload: { id: playerId, session_id: sessionId, session_ts: sessionTs, name: String(st.name || "캠퍼").slice(0, 10), freeKick: JSON.parse(JSON.stringify(fkrec)), ts: Date.now() } });
+    };
+    // ---- v8.7 훅: ✨ 황금 보물상자 broadcast(chest) — spawn / claim / expire 선착순 락 동기화 ----
+    window.__CAMP_SEND_CHEST__ = function (payload) {
+      if (!joined || standby || !channel) return;
+      const p = payload || {};
+      const out = { id: playerId, session_id: sessionId, session_ts: sessionTs, action: String(p.action || "").slice(0, 12), chestId: String(p.id || p.chestId || "").slice(0, 48) };
+      if (p.action === "spawn") {
+        out.spotIndex = p.spotIndex | 0; out.x = Number(p.x) || 0; out.z = Number(p.z) || 0;
+        out.hint = String(p.hint || "").slice(0, 40); out.area = String(p.area || "").slice(0, 20);
+        out.spawnedAt = Number(p.spawnedAt) || Date.now(); out.endsAt = Number(p.endsAt) || 0;
+        out.by = String(p.by || "캠퍼").slice(0, 10);
+      } else if (p.action === "claim") {
+        out.pid = String(p.pid || playerId).slice(0, 48); out.name = String(p.name || "캠퍼").slice(0, 10);
+        out.claimedAt = Number(p.claimedAt) || Date.now(); out.token = String(p.token || "").slice(0, 48);
+        out.resultText = String(p.resultText || "").slice(0, 80); out.tier = String(p.tier || "").slice(0, 12); out.rewardId = String(p.rewardId || "").slice(0, 20);
+      }
+      channel.send({ type: "broadcast", event: "chest", payload: out });
     };
     // ---- v8.0 훅: 승부예측 · 미니로또 변경 알림 broadcast(v8) — 테이블 없이도 동기화 갱신 트리거 ----
     window.__CAMP_SEND_V8__ = function (payload) {

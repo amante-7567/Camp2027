@@ -675,8 +675,32 @@
   function titleById(id) {
     return TITLES.find(function (t) { return t.id === id; }) || null;
   }
+  // v8.7: 기간제(한정) 칭호 — 영구 TITLES 목록과 분리해 [👑 주간 대장] · [보물 사냥꾼]을 닉네임 앞에 표시 (만료 시 자동 해제)
+  const PERIOD_TITLES = {
+    weekly_boss: { id: "weekly_boss", name: "👑 주간 대장", desc: "지난주 미니게임 허브 주간 종합 1위 — 다음 주 월요일 00:00 KST까지 유효" },
+    treasure_hunter: { id: "treasure_hunter", name: "보물 사냥꾼", desc: "황금 보물상자 대박 보상 — 10분간 유효" }
+  };
+  function periodTitleById(id) {
+    return id && PERIOD_TITLES[id] ? PERIOD_TITLES[id] : null;
+  }
+  function isWeeklyBossActive(nowMs) {
+    try {
+      const wt = progress && progress.arcade && progress.arcade.weeklyTitle;
+      if (!wt || typeof wt.until !== "number" || !(wt.until > 0)) return false;
+      const now = (typeof nowMs === "number") ? nowMs : arcadeNowMs();
+      return wt.until > now;
+    } catch (e) { return false; }
+  }
+  function isTreasureHunterActive() {
+    try { return !!(progress && progress.buffs && (progress.buffs.hunter || 0) > buffNow()); } catch (e) { return false; }
+  }
+  function effectiveTitleId() {
+    if (isWeeklyBossActive()) return "weekly_boss";
+    if (isTreasureHunterActive()) return "treasure_hunter";
+    return (progress && progress.selectedTitle) || "";
+  }
   function formatDisplayName(name, titleId) {
-    const t = titleId ? titleById(titleId) : null;
+    const t = titleId ? (titleById(titleId) || periodTitleById(titleId)) : null;
     const nm = String(name == null ? "" : name) || "캠퍼";
     return t ? ("[" + t.name + "] " + nm) : nm;
   }
@@ -1212,10 +1236,13 @@
 
   // v6.5: 낚시 → 모닥불 → 축구/장작 연결 버프 3종 (3분 지속)
   const BUFF_DURATION_MS = 3 * 60 * 1000;
+  const HUNTER_BUFF_MS = 10 * 60 * 1000; // v8.7: 보물 사냥꾼 한정 효과 10분
   const BUFF_DEFS = {
     speed: { id: "speed", icon: "💨", name: "빠른 발놀림", desc: "3분간 이동 속도 +15%", durationMs: BUFF_DURATION_MS, mul: 1.15 },
     wood: { id: "wood", icon: "🔥", name: "장작의 손맛", desc: "3분간 장작 패기 코인 1.5배", durationMs: BUFF_DURATION_MS, mul: 1.5 },
-    kick: { id: "kick", icon: "⚡", name: "불꽃 슛", desc: "3분간 축구 파워킥 강도 +20%", durationMs: BUFF_DURATION_MS, mul: 1.2 }
+    kick: { id: "kick", icon: "⚡", name: "불꽃 슛", desc: "3분간 축구 파워킥 강도 +20%", durationMs: BUFF_DURATION_MS, mul: 1.2 },
+    // v8.7: 황금 보물상자 대박 보상 [보물 사냥꾼] — 10분간 이동 속도 +10% + 칭호 [보물 사냥꾼]
+    hunter: { id: "hunter", icon: "🏆", name: "보물 사냥꾼", desc: "10분간 이동 속도 +10% + 칭호 [보물 사냥꾼]", durationMs: HUNTER_BUFF_MS, mul: 1.1 }
   };
   function eatBuffForGrade(grade) {
     if (grade === "uncommon") return "wood";
@@ -1304,7 +1331,7 @@
     variantMilestones: [],
     bait: { worm: 0, shrimp: 0, golden: 0 },
     items: { firework: 0, superwood: 0 },
-    buffs: { speed: 0, wood: 0, kick: 0 },
+    buffs: { speed: 0, wood: 0, kick: 0, hunter: 0 },
     bestCatch: null,
     firstDiscovery: null,
     // ---- v7.0: 미니게임 허브 최고 기록 · 일일 3판 미션 (profile.__v4.arcade로 동기화) ----
@@ -1317,7 +1344,9 @@
     // ---- v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 중복 방지 키 ----
     dailyMission: null,
     supportFund: { date: "" },
-    v82Notified: []
+    v82Notified: [],
+    // ---- v8.7: 🔥 불멍 체류 누적 보상 일일 한도 (KST 자정 초기화 · profile.__v4.sitReward로 동기화) ----
+    sitReward: { date: "", coins: 0, xp: 0, minutes: 0 }
   };
   const progress = Object.assign({}, defaultProgress, loadJSON("camp_v2_progress", {}));
   if (!Array.isArray(progress.yardItems)) progress.yardItems = [];
@@ -1374,7 +1403,7 @@
     progress.items[k] = Math.max(0, isFinite(v) ? v : 0);
   });
   if (!progress.buffs || typeof progress.buffs !== "object") progress.buffs = {};
-  ["speed", "wood", "kick"].forEach(function (k) {
+  ["speed", "wood", "kick", "hunter"].forEach(function (k) {
     const v = Number(progress.buffs[k]) || 0;
     // v6.5: 예전/미래 시각 오류 방지 — 지금보다 훨씬 먼 만료 시각(7일 이상)은 버림
     progress.buffs[k] = (isFinite(v) && v > 0 && v < Date.now() + 7 * 86400000) ? v : 0;
@@ -1397,6 +1426,15 @@
     }
     return normalizeCoinFlickRecords(a);
   }
+  // v8.7: 주간 명예의 전당 상수 (normalizeArcadeRecords 호출 전에 초기화 필요)
+  const KST_OFFSET_MS = 9 * 3600 * 1000;
+  const ARCADE_WEEK_MS = 7 * 24 * 3600 * 1000;
+  const ARCADE_WEEK_POINTS = [5, 3, 2, 1]; // 주간 종합 점수: 게임별 1위 5점 · 2위 3점 · 3위 2점 · 4위 1점
+  const WEEKLY_CHAMPION_COINS = 300;
+  const WEEKLY_CHAMPION_XP = 100;
+  const ARCADE_HOF_MAX = 12;
+  let arcadeClockOverride = null; // v8.7: 주간 명예의 전당 계산용 시계 (테스트에서 고정 가능)
+  function arcadeNowMs() { return arcadeClockOverride !== null ? arcadeClockOverride : Date.now(); }
   // v7.0: 미니게임 허브 기록 정규화
   progress.arcade = normalizeArcadeRecords(progress.arcade);
   // v8.3: 오늘의 동전치기 기록 정규화 (기존 데이터 호환 · 기본값 안전 처리)
@@ -1412,6 +1450,12 @@
   if (!Array.isArray(progress.v82Notified)) progress.v82Notified = [];
   progress.v82Notified = progress.v82Notified.filter(function (k) { return typeof k === "string" && k.length > 0 && k.length <= 120; }).slice(-300);
   if (progress.dailyMission && typeof progress.dailyMission !== "object") progress.dailyMission = null;
+  // v8.7: 🔥 불멍 체류 누적 보상 일일 한도 정규화 (KST 날짜 키 · 150코인/60분 분량)
+  if (!progress.sitReward || typeof progress.sitReward !== "object") progress.sitReward = { date: "", coins: 0, xp: 0, minutes: 0 };
+  if (typeof progress.sitReward.date !== "string") progress.sitReward.date = "";
+  progress.sitReward.coins = Math.max(0, Math.min(150, Math.floor(Number(progress.sitReward.coins) || 0)));
+  progress.sitReward.xp = Math.max(0, Math.min(300, Math.floor(Number(progress.sitReward.xp) || 0)));
+  progress.sitReward.minutes = Math.max(0, Math.min(60, Math.floor(Number(progress.sitReward.minutes) || 0)));
   // v4 → v5 마이그레이션: 예전 archery 기록 제거
   delete progress.archeryBest;
   delete progress.archeryPlays;
@@ -1451,7 +1495,9 @@
       // v8.2: 오늘의 미션 · 캠핑 지원금 · 정산 알림 키 (기존 JSONB · 추가 SQL 없음)
       dailyMission: progress.dailyMission ? Object.assign({}, progress.dailyMission) : null,
       supportFund: { date: (progress.supportFund && progress.supportFund.date) || "" },
-      v82Notified: progress.v82Notified.slice(-300)
+      v82Notified: progress.v82Notified.slice(-300),
+      // v8.7: 🔥 불멍 체류 누적 보상 일일 한도 (기존 JSONB · 추가 SQL 없음)
+      sitReward: { date: progress.sitReward.date || "", coins: progress.sitReward.coins || 0, xp: progress.sitReward.xp || 0, minutes: progress.sitReward.minutes || 0 }
     };
   }
 
@@ -1473,7 +1519,7 @@
   function expireBuffs() {
     const now = buffNow();
     let changed = false;
-    ["speed", "wood", "kick"].forEach(function (k) {
+    ["speed", "wood", "kick", "hunter"].forEach(function (k) {
       if (progress.buffs[k] && progress.buffs[k] <= now) { progress.buffs[k] = 0; changed = true; }
     });
     if (superFireUntil && superFireUntil <= now) superFireUntil = 0;
@@ -1486,7 +1532,7 @@
   function activeBuffs() {
     const now = buffNow();
     const out = [];
-    ["speed", "wood", "kick"].forEach(function (k) {
+    ["speed", "wood", "kick", "hunter"].forEach(function (k) {
       const t = progress.buffs[k] || 0;
       if (t > now) { const d = BUFF_DEFS[k]; out.push({ type: k, icon: d.icon, name: d.name, endsAt: t, remainingMs: t - now }); }
     });
@@ -1506,7 +1552,10 @@
     return true;
   }
   function buffMul(type) {
-    return isBuffActive(type) ? (BUFF_DEFS[type].mul || 1) : 1;
+    let m = isBuffActive(type) ? (BUFF_DEFS[type].mul || 1) : 1;
+    // v8.7: [보물 사냥꾼] 버프는 이동 속도에만 추가 +10%로 곱해 적용
+    if (type === "speed" && isBuffActive("hunter")) m *= BUFF_DEFS.hunter.mul;
+    return m;
   }
   function grantXP(n) {
     const base = Number(n) || 0;
@@ -1688,7 +1737,7 @@
 
   // ---- v6.0: 칭호 해금/장착 · 도감 마일스톤 · 표시 이름 헬퍼 ----
   function myChatName() {
-    return formatDisplayName(profile.name || "나", progress.selectedTitle || "");
+    return formatDisplayName(profile.name || "나", effectiveTitleId());
   }
   function checkTitles(silent) {
     if (!Array.isArray(progress.titles)) progress.titles = [];
@@ -1803,9 +1852,22 @@
     }
     return changed;
   }
+  let lastPeriodTitleUI = "__init__";
   function refreshOwnLabelText() {
     if (!playerLbl || !playerLbl.name) return;
-    playerLbl.name.textContent = formatDisplayName(profile.name || "나", progress.selectedTitle || "");
+    lastPeriodTitleUI = effectiveTitleId(); // v8.7: 직접 갱신 시에도 기간제 칭호 추적값 동기화
+    playerLbl.name.textContent = formatDisplayName(profile.name || "나", effectiveTitleId());
+  }
+  // v8.7: 기간제 칭호([👑 주간 대장] · [보물 사냥꾼]) 시작·만료 시 라벨/HUD/채팅 이름 자동 갱신
+  function syncPeriodTitleUI() {
+    const cur = effectiveTitleId();
+    if (cur === lastPeriodTitleUI) return false;
+    lastPeriodTitleUI = cur;
+    refreshOwnLabelText();
+    const hn = document.getElementById("hud-name");
+    if (hn) hn.textContent = formatDisplayName(profile.name || "캠퍼", cur);
+    updateOwnChatName();
+    return true;
   }
 
   function checkDailyStreak() {
@@ -1868,8 +1930,73 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2400);
   }
 
+  // =========================================================
+  // 3-B. v8.7: 비방해(Non-blocking) 이벤트 토스트 스택
+  //   - 상단 구석 얇은 배너 · pointer-events: none (모달·미니게임·낚시·채팅 조작을 절대 방해하지 않음) · 3~5초 자동 페이드
+  //   - 피버 시작/보물상자 등장/개봉/종료 카운트다운 경고가 모두 이 스택으로만 노출
+  // =========================================================
+  const eventToastStackEl = document.getElementById("event-toast-stack");
+  const EVENT_TOAST_DEFAULT_MS = 4000;
+  const EVENT_TOAST_MAX = 3;
+  const eventToasts = [];
+  let eventToastSeq = 0;
+  function removeEventToast(id) {
+    const i = eventToasts.findIndex(function (t) { return t.id === id; });
+    if (i < 0) return false;
+    const rec = eventToasts[i];
+    if (rec && rec.el) {
+      rec.el.classList.add("hide");
+      if (rec.el.parentNode) rec.el.parentNode.removeChild(rec.el);
+    }
+    eventToasts.splice(i, 1);
+    return true;
+  }
+  function showEventToast(title, sub, opts) {
+    opts = opts || {};
+    if (!eventToastStackEl) return null;
+    const duration = Math.max(1200, Math.min(8000, Number(opts.duration) || EVENT_TOAST_DEFAULT_MS));
+    const rec = {
+      id: ++eventToastSeq,
+      title: String(title == null ? "" : title),
+      sub: sub ? String(sub) : "",
+      kind: String(opts.kind || "info"),
+      duration: duration,
+      createdAt: (typeof performance !== "undefined" && performance && typeof performance.now === "function") ? performance.now() : Date.now()
+    };
+    const el = document.createElement("div");
+    el.className = "event-toast event-toast-" + rec.kind;
+    el.setAttribute("data-toast-id", String(rec.id));
+    el.setAttribute("data-kind", rec.kind);
+    const tEl = document.createElement("div");
+    tEl.className = "event-toast-title";
+    tEl.textContent = rec.title;
+    el.appendChild(tEl);
+    if (rec.sub) {
+      const sEl = document.createElement("div");
+      sEl.className = "event-toast-sub";
+      sEl.textContent = rec.sub;
+      el.appendChild(sEl);
+    }
+    eventToastStackEl.appendChild(el);
+    rec.el = el;
+    eventToasts.push(rec);
+    while (eventToasts.length > EVENT_TOAST_MAX) {
+      const old = eventToasts.shift();
+      if (old && old.el) { old.el.classList.add("hide"); if (old.el.parentNode) old.el.parentNode.removeChild(old.el); }
+    }
+    setTimeout(function () { removeEventToast(rec.id); }, duration);
+    return rec;
+  }
+  function clearEventToasts() {
+    while (eventToasts.length) {
+      const rec = eventToasts.pop();
+      if (rec && rec.el && rec.el.parentNode) rec.el.parentNode.removeChild(rec.el);
+    }
+    return true;
+  }
+
   function updateHUD() {
-    document.getElementById("hud-name").textContent = formatDisplayName(profile.name || "캠퍼", progress.selectedTitle || "");
+    document.getElementById("hud-name").textContent = formatDisplayName(profile.name || "캠퍼", effectiveTitleId());
     document.getElementById("hud-lv").textContent = "Lv." + getLevel();
     document.getElementById("hud-coins").textContent = "🪙 " + progress.coins;
     document.getElementById("hud-goals").textContent = "⚽ " + progress.goals;
@@ -1987,7 +2114,7 @@
     return {
       ts: m.ts,
       time: (typeof m.time === "string" && m.time) ? m.time : formatChatTime(m.ts),
-      name: String(m.name || "친구").slice(0, 12),
+      name: String(m.name || "친구").slice(0, 24), // v8.7: 기간제 칭호 포함 이름이 잘리지 않게 24자
       text: String(m.text).slice(0, 80),
       kind: (m.kind === "me" || m.kind === "system" || m.kind === "boast") ? m.kind : "friend"
     };
@@ -2095,7 +2222,7 @@
     if (!text) return null;
     let ts = (typeof entry.ts === "number" && isFinite(entry.ts)) ? entry.ts : Date.now();
     const kind = (entry.kind === "me" || entry.kind === "system" || entry.kind === "boast") ? entry.kind : "friend";
-    const name = String(entry.name || "친구").slice(0, 12);
+    const name = String(entry.name || "친구").slice(0, 24); // v8.7: 기간제 칭호 포함 이름이 잘리지 않게 24자
     const last = chatHistory[chatHistory.length - 1];
     // ts 단조 증가 보장 (같은 ms에 여러 메시지가 와도 순서·구분 보존)
     if (last && ts <= last.ts) ts = last.ts + 1;
@@ -2479,12 +2606,17 @@
     chopEndHandled = true; chopPlaying = false; chopTimeLeft = 0;
     const splits = chopSplits;
     const logs = splits;
-    const bonus = chopBestCombo >= 10 ? 12 : 0;
-    const baseCoins = splits * 3 + bonus;
-    // v6.5: 고급 어류 구이 버프(🔥 장작의 손맛) → 장작 패기 코인 1.5배
+    // v8.7 (사용자 확정): 장작 패기 보상 정확히 25% 하향 · 판당 상한(cap) 없음
+    //   - 기존: bonus 12 / baseCoins = splits*3 + bonus / xp = splits*4 + bonus
+    //   - 변경: rawBonus 12 → bonus 9 · baseCoins = round((splits*3 + rawBonus) * 0.75) · xp = splits*3 + 9
+    //   - 100타 + 10콤보: baseCoins = round(312*0.75) = 234 (버프 ×1.5 = 351) · xp = 309
+    const rawBonus = chopBestCombo >= 10 ? 12 : 0;
+    const bonus = chopBestCombo >= 10 ? 9 : 0;
+    const baseCoins = Math.round((splits * 3 + rawBonus) * 0.75);
+    // v6.5: 고급 어류 구이 버프(🔥 장작의 손맛) → 장작 패기 코인 1.5배 (그대로 유지)
     const woodBuff = isBuffActive("wood");
     const coins = woodBuff ? Math.round(baseCoins * BUFF_DEFS.wood.mul) : baseCoins;
-    const xp = splits * 4 + bonus;
+    const xp = splits * 3 + bonus;
     const isRecord = splits > (progress.chopBest || 0);
     if (isRecord) progress.chopBest = splits;
     progress.chopPlays = (progress.chopPlays || 0) + 1;
@@ -3287,14 +3419,16 @@
     const ranking = (remote && remote.length > 0)
       ? dedupeRankings(remote).map(function (r) {
           const rv4 = (r.profile && r.profile.__v4 && typeof r.profile.__v4 === "object") ? r.profile.__v4 : {};
+          const rwt = (rv4.arcade && rv4.arcade.weeklyTitle && typeof rv4.arcade.weeklyTitle.until === "number") ? rv4.arcade.weeklyTitle : null;
+          const rTitle = (rwt && rwt.until > arcadeNowMs()) ? "weekly_boss" : ((typeof rv4.selectedTitle === "string") ? rv4.selectedTitle : "");
           return {
             name: r.name, score: r.score, tent: r.tent_lv,
-            title: (typeof rv4.selectedTitle === "string") ? rv4.selectedTitle : "",
+            title: rTitle,
             me: r.player_id === window.__CAMP_PID__ || (!!myNorm && normNickKey(r.name) === myNorm)
           };
         }).sort(function (a, b) { return b.score - a.score; }).slice(0, 10)
       : [
-          { name: profile.name || "나", title: progress.selectedTitle || "", score: getScore(), tent: progress.tentLv, me: true },
+          { name: profile.name || "나", title: effectiveTitleId(), score: getScore(), tent: progress.tentLv, me: true },
           { name: "친구 2 (예시)", title: "", score: 290, tent: 2, me: false },
           { name: "친구 3 (예시)", title: "", score: 215, tent: 2, me: false },
           { name: "친구 4 (예시)", title: "", score: 130, tent: 1, me: false },
@@ -5140,6 +5274,26 @@
   }
   const arcadeHubRaycaster = new THREE.Raycaster();
   const arcadeHubNdc = new THREE.Vector2();
+  // v8.7: ✨ 황금 보물상자 직접 탭 → 근접(3.6m) 시 즉시 개봉 (짧은 탭만 · 드래그/핀치 제외)
+  const chestRaycaster = new THREE.Raycaster();
+  const chestNdc = new THREE.Vector2();
+  function tryClaimChestFromPointer(clientX, clientY) {
+    if (!entered || photoMode) return false;
+    if (!chestState.active || chestState.claimed) return false;
+    const p = playerObj.root.position;
+    if (Math.hypot(p.x - chestState.x, p.z - chestState.z) > CHEST_INTERACT_RADIUS) return false;
+    const w = window.innerWidth || 1, h = window.innerHeight || 1;
+    chestNdc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
+    camera.updateMatrixWorld(true);
+    scene.updateMatrixWorld(true);
+    chestRaycaster.setFromCamera(chestNdc, camera);
+    const hits = chestRaycaster.intersectObject(chestGroup, true);
+    if (hits && hits.length > 0) {
+      const res = claimTreasureChest("tap");
+      return !!(res && res.ok);
+    }
+    return false;
+  }
   function tryOpenArcadeHubFromPointer(clientX, clientY) {
     if (!entered || photoMode) return false;
     const am = document.getElementById("arcade-modal");
@@ -6031,7 +6185,7 @@
     playerObj.root.position.set(px, py, pz);
     playerObj.root.rotation.y = ry;
     scene.add(playerObj.root);
-    playerLbl.name.textContent = formatDisplayName(profile.name || "나", progress.selectedTitle || "");
+    playerLbl.name.textContent = formatDisplayName(profile.name || "나", effectiveTitleId());
     syncOwnBubble();
     syncMyTentOwner();
   }
@@ -6113,7 +6267,13 @@
     }
     keys[e.code] = true;
     if (e.code === "Space" && entered) { e.preventDefault(); doJump(); }
-    if ((e.code === "KeyE" || e.code === "KeyJ") && entered) { e.preventDefault(); doAttack(); }
+    // v8.7: E 키 — 활성 황금 보물상자 근처면 개봉, 그 외에는 기존 공격
+    if ((e.code === "KeyE" || e.code === "KeyJ") && entered) {
+      e.preventDefault();
+      if (e.code === "KeyE" && chestState.active && !chestState.claimed && entered && Math.hypot(playerObj.root.position.x - chestState.x, playerObj.root.position.z - chestState.z) < CHEST_INTERACT_RADIUS) {
+        claimTreasureChest("keyE");
+      } else doAttack();
+    }
     // v8.6: F 키 스마트 통합 상호작용 (근접 시설 우선 · 없으면 모닥불 불넣기)
     if (e.code === "KeyF" && entered) pressSmartInteract();
   });
@@ -6183,6 +6343,8 @@
     const wasTap = !!tap && tap.id === e.pointerId && !tap.moved && pointers.size === 1;
     dropPtr(e);
     if (wasTap) {
+      // v8.7: ✨ 황금 보물상자 직접 탭 → 즉시 개봉 (근접 시) · 그 다음 기존 부스 탭 판정
+      if (tryClaimChestFromPointer(e.clientX, e.clientY)) return;
       // v8.3: 미니게임 허브 · 🍀 럭키 캠프 통합 부스 순으로 탭 대상 판정 (짧은 탭만 · 드래그/핀치 제외)
       if (tryOpenArcadeHubFromPointer(e.clientX, e.clientY)) return;
       tryOpenLuckyCampBoothFromPointer(e.clientX, e.clientY);
@@ -6478,11 +6640,11 @@
   const FEVER_PERIOD_MS = 10 * 60 * 1000;
   const FEVER_ORDER = ["goldfish", "giantball", "blackout"];
   const FEVER_TYPES = {
-    goldfish: { id: "goldfish", icon: "✨", name: "황금 잉어 출몰!", desc: "전설/희귀 낚시 확률 5배!", durationMs: 60000 },
-    giantball: { id: "giantball", icon: "⚽", name: "거대 축구공 등장!", desc: "축구공 2배 · 킥 파워 대폭 상승!", durationMs: 60000 },
-    blackout: { id: "blackout", icon: "🔦", name: "캠핑장 정전!", desc: "어두운 조명 · 모닥불과 손전등으로 버텨요!", durationMs: 30000 }
+    goldfish: { id: "goldfish", icon: "✨", name: "황금 잉어 출몰!", shortName: "황금 잉어", desc: "전설/희귀 낚시 확률 5배!", durationMs: 60000 },
+    giantball: { id: "giantball", icon: "⚽", name: "거대 축구공 등장!", shortName: "거대 축구공", desc: "축구공 2배 · 킥 파워 대폭 상승!", durationMs: 60000 },
+    blackout: { id: "blackout", icon: "🔦", name: "캠핑장 정전!", shortName: "캠핑장 정전", desc: "어두운 조명 · 모닥불과 손전등으로 버텨요!", durationMs: 30000 }
   };
-  let fever = { type: null, bucket: -1, startsAt: 0, endsAt: 0, manual: false };
+  let fever = { type: null, bucket: -1, startsAt: 0, endsAt: 0, manual: false, auto: false, scheduled: false };
   let feverClockOverride = null;
   let lastAutoBucket = -1;
   let blackoutMix = 0;
@@ -6544,6 +6706,161 @@
     if (tm) tm.textContent = "남은 시간 " + Math.ceil(rem / 1000) + "초";
     if (fill) fill.style.width = pct.toFixed(1) + "%";
   }
+  // =========================================================
+  // 17-C-2. v8.7: 전역 이벤트 조율기 (단일 globalEvent 게이트 · 메인 피버 12~15분 / 황금 보물상자 4~6분 별도 쿨타임)
+  //   - 메인 피버타임(황금 잉어 · 거대 축구공 · 캠핑장 정전): 전역 쿨타임 720~900초(12~15분) 랜덤 간격
+  //   - 황금 보물상자: 별도 쿨타임 240~360초(4~6분) 랜덤 간격 · 첫 접속 후 초기 대기 120~180초
+  //   - 상호 배제: 한 번에 최대 1개의 메인 이벤트만 활성화 (globalEvent.active: null | "fever" | "chest")
+  //       · 메인 피버 활성 중 보물상자 도래 → 피버 종료 후 +15초(10~20초 여유)로 연기
+  //       · 보물상자 활성 중 메인 피버 도래 → 상자 종료 후 +15초로 연기
+  //   - 사용자가 직접 쓰는 🔥 특제 장작(XP 2배)도 메인 이벤트로 간주해 자연 이벤트는 끝난 뒤 +15초로 연기
+  //   - 종료 30/20/10/3/2/1초 전 임계값은 firedWarnings 세트로 각각 정확히 1회만 발화
+  // =========================================================
+  const GLOBAL_EVENT_COOLDOWN_MIN_MS = 12 * 60 * 1000; // 720초
+  const GLOBAL_EVENT_COOLDOWN_MAX_MS = 15 * 60 * 1000; // 900초
+  const GLOBAL_EVENT_AUTO_KINDS = ["goldfish", "giantball", "blackout"];
+  const CHEST_COOLDOWN_MIN_MS = 4 * 60 * 1000;   // 240초 (황금 보물상자 별도 쿨타임)
+  const CHEST_COOLDOWN_MAX_MS = 6 * 60 * 1000;   // 360초
+  const CHEST_INITIAL_DELAY_MIN_MS = 120 * 1000; // 첫 접속 후 초기 대기 120~180초
+  const CHEST_INITIAL_DELAY_MAX_MS = 180 * 1000;
+  const GLOBAL_EVENT_GAP_AFTER_MS = 15 * 1000;    // 상호 배제 시 종료 후 여유 15초 (10~20초)
+  const GLOBAL_EVENT_WARN_MS = [30000, 20000, 10000, 3000, 2000, 1000];
+  let globalEvent = {
+    active: null, nextAt: 0, lastAt: 0, lastKind: null, seq: 0, armed: false,
+    chestNextAt: 0, chestArmed: false, lastChestAt: 0, chestSeq: 0, lastChestSpot: -1
+  };
+  let globalEventRand = null;        // 테스트용 난수 오버라이드 (0~1)
+  let globalEventKindOverride = null; // 테스트용 다음 이벤트 종류 강제
+  let firedWarnings = new Set();
+  let warnEventKey = "";
+  function gearNowMs() { return feverNowMs(); }
+  function randUnit() {
+    const r = (typeof globalEventRand === "function") ? globalEventRand() : Math.random();
+    return Math.max(0, Math.min(0.999999, Number(r) || 0));
+  }
+  function globalEventInterval() {
+    return GLOBAL_EVENT_COOLDOWN_MIN_MS + Math.floor(randUnit() * (GLOBAL_EVENT_COOLDOWN_MAX_MS - GLOBAL_EVENT_COOLDOWN_MIN_MS + 1));
+  }
+  function chestInterval() {
+    return CHEST_COOLDOWN_MIN_MS + Math.floor(randUnit() * (CHEST_COOLDOWN_MAX_MS - CHEST_COOLDOWN_MIN_MS + 1));
+  }
+  function chestInitialDelay() {
+    return CHEST_INITIAL_DELAY_MIN_MS + Math.floor(randUnit() * (CHEST_INITIAL_DELAY_MAX_MS - CHEST_INITIAL_DELAY_MIN_MS + 1));
+  }
+  function armGlobalEventScheduler(nowMs) {
+    const now = (typeof nowMs === "number") ? nowMs : gearNowMs();
+    globalEvent.nextAt = now + globalEventInterval();
+    globalEvent.armed = true;
+    return globalEvent.nextAt;
+  }
+  function armChestScheduler(nowMs) {
+    const now = (typeof nowMs === "number") ? nowMs : gearNowMs();
+    globalEvent.chestNextAt = now + chestInitialDelay();
+    globalEvent.chestArmed = true;
+    return globalEvent.chestNextAt;
+  }
+  function globalEventPickKind() {
+    if (globalEventKindOverride) {
+      const k = globalEventKindOverride;
+      globalEventKindOverride = null;
+      if (GLOBAL_EVENT_AUTO_KINDS.indexOf(k) >= 0) return k;
+    }
+    const rr = randUnit();
+    let idx = Math.floor(rr * GLOBAL_EVENT_AUTO_KINDS.length) % GLOBAL_EVENT_AUTO_KINDS.length;
+    // 같은 종류가 연속 두 번 나오지 않게 (마지막과 같으면 다음 종류로)
+    if (GLOBAL_EVENT_AUTO_KINDS[idx] === globalEvent.lastKind) idx = (idx + 1) % GLOBAL_EVENT_AUTO_KINDS.length;
+    return GLOBAL_EVENT_AUTO_KINDS[idx];
+  }
+  function globalEventNowInfo() {
+    if (fever.type && FEVER_TYPES[fever.type]) {
+      const def = FEVER_TYPES[fever.type];
+      return { key: "fever:" + fever.type + ":" + fever.startsAt, kind: fever.type, icon: def.icon, name: def.name, short: def.shortName || String(def.name).replace(/!$/, ""), endsAt: fever.endsAt };
+    }
+    if (chestState.active && !chestState.claimed && chestState.endsAt > 0) {
+      return { key: "chest:" + chestState.id, kind: "chest", icon: "✨", name: "황금 보물상자", short: "황금 보물상자", endsAt: chestState.endsAt };
+    }
+    return null;
+  }
+  function tickGlobalWarnings(nowMs) {
+    const info = globalEventNowInfo();
+    if (!info) {
+      if (warnEventKey) { warnEventKey = ""; firedWarnings = new Set(); }
+      return null;
+    }
+    if (warnEventKey !== info.key) { warnEventKey = info.key; firedWarnings = new Set(); }
+    const rem = info.endsAt - nowMs;
+    if (rem <= 0) return null;
+    // 아직 발화하지 않은 임계값 중 가장 급한(가장 작은) 임계값 1개만 발화 → 임계값당 정확히 1회
+    let pick = null;
+    for (let i = GLOBAL_EVENT_WARN_MS.length - 1; i >= 0; i--) {
+      const t = GLOBAL_EVENT_WARN_MS[i];
+      if (rem <= t && !firedWarnings.has(t)) { pick = t; break; }
+    }
+    if (pick === null) return null;
+    firedWarnings.add(pick);
+    const sec = Math.round(pick / 1000);
+    const baseName = info.short || String(info.name).replace(/!$/, "");
+    const isFinal = pick <= 3000;
+    const title = info.icon + " " + baseName + " 종료 " + sec + "초 전!";
+    showEventToast(title, isFinal ? ("곧 끝나요! " + sec) : "잠시 후 종료돼요", { kind: isFinal ? "countdown" : "warn", duration: isFinal ? 1700 : 3200 });
+    sfx("countdown");
+    return { threshold: pick, title: title, eventKey: info.key };
+  }
+  function tickGlobalEvents() {
+    const now = gearNowMs();
+    if (!entered) return null;
+    if (!globalEvent.armed) armGlobalEventScheduler(now);
+    if (!globalEvent.chestArmed) armChestScheduler(now);
+    if (globalEvent.active) { tickGlobalWarnings(now); return null; }
+    const feverDue = now >= globalEvent.nextAt;
+    const chestDue = now >= globalEvent.chestNextAt;
+    if (!feverDue && !chestDue) return null;
+    // 사용자가 직접 쓴 🔥 특제 장작(XP 2배)이 진행 중이면 자연 이벤트는 양보 → 끝난 뒤 +15초로 연기 안내
+    if (isXp2xActive()) {
+      const waitTo = Math.max(now + GLOBAL_EVENT_GAP_AFTER_MS, xp2xUntil + GLOBAL_EVENT_GAP_AFTER_MS);
+      if (feverDue) globalEvent.nextAt = waitTo;
+      if (chestDue) globalEvent.chestNextAt = waitTo;
+      showEventToast("⏳ 깜짝 이벤트 대기 중", "특제 장작 XP 2배가 끝나면 시작됩니다!", { kind: "info", duration: 3500 });
+      return null;
+    }
+    // 상호 배제 우선순위: 도래 시각이 이른 쪽 먼저 (동시면 메인 피버 우선)
+    const doFever = feverDue && (!chestDue || globalEvent.nextAt <= globalEvent.chestNextAt);
+    if (doFever) {
+      const kind = globalEventPickKind();
+      globalEvent.seq += 1;
+      globalEvent.lastAt = now;
+      globalEvent.lastKind = kind;
+      globalEvent.nextAt = now + globalEventInterval();
+      const ok = startGlobalEvent(kind, { broadcast: true, announce: true });
+      tickGlobalWarnings(now);
+      return ok ? kind : null;
+    }
+    // 황금 보물상자 출몰 — 별도 4~6분 쿨타임 (다음 상자는 이번 상자 출몰 시각 + 4~6분)
+    globalEvent.chestSeq += 1;
+    globalEvent.lastChestAt = now;
+    globalEvent.chestNextAt = now + chestInterval();
+    let spotIndex = (globalEvent.lastChestSpot >= 0) ? ((globalEvent.lastChestSpot + 1 + Math.floor(randUnit() * (CHEST_SPOTS.length - 1))) % CHEST_SPOTS.length) : -1;
+    globalEvent.lastChestSpot = spotIndex;
+    const c = spawnTreasureChest({ broadcast: true, spotIndex: spotIndex });
+    tickGlobalWarnings(now);
+    return c ? "chest" : null;
+  }
+  function startGlobalEvent(kind, opts) {
+    opts = opts || {};
+    if (globalEvent.active) return false;
+    if (kind === "chest") {
+      const c = spawnTreasureChest({ broadcast: opts.broadcast !== false, silent: opts.silent === true, spotIndex: opts.spotIndex });
+      return !!c;
+    }
+    if (!FEVER_TYPES[kind]) return false;
+    const now = gearNowMs();
+    const def = FEVER_TYPES[kind];
+    return startFever(kind, {
+      manual: false, broadcast: opts.broadcast !== false, announce: opts.announce !== false,
+      bucket: feverBucketOf(now), startsAt: now, endsAt: now + def.durationMs, auto: true, scheduled: true
+    });
+  }
+
   function startFever(type, opts) {
     if (!FEVER_TYPES[type]) return false;
     opts = opts || {};
@@ -6555,13 +6872,19 @@
       bucket: (typeof opts.bucket === "number") ? opts.bucket : feverBucketOf(nowMs),
       startsAt: (typeof opts.startsAt === "number") ? opts.startsAt : nowMs,
       endsAt: (typeof opts.endsAt === "number") ? opts.endsAt : (nowMs + def.durationMs),
-      manual: !!opts.manual
+      manual: !!opts.manual,
+      auto: !!opts.auto,
+      scheduled: !!opts.scheduled
     };
+    globalEvent.active = "fever";
+    warnEventKey = ""; firedWarnings = new Set();
     if (type === "giantball") ball.scale.setScalar(2.0);
     else ball.scale.setScalar(1.0);
     goldPondGroup.visible = (type === "goldfish");
+    const durSec = Math.max(1, Math.round((fever.endsAt - fever.startsAt) / 1000));
     if (opts.announce !== false && (entered || opts.manual) && (prevType !== type || opts.manual)) {
-      showToast(def.icon + " 깜짝 이벤트: " + def.name + " (" + Math.round(def.durationMs / 1000) + "초)");
+      // v8.7: 모달/중앙 토스트 대신 화면 구석 얇은 비방해 토스트로만 3~5초 노출
+      showEventToast(def.icon + " 깜짝 이벤트: " + def.name, def.desc + " (" + durSec + "초)", { kind: type, duration: 4500 });
       addChatMessage({ kind: "system", name: "시스템", text: def.icon + " [깜짝 이벤트] " + def.name + " — " + def.desc, ts: Date.now() });
     }
     updateFeverBanner();
@@ -6585,7 +6908,13 @@
   }
   function endFever() {
     if (!fever.type) return false;
-    fever = { type: null, bucket: fever.bucket, startsAt: 0, endsAt: 0, manual: false };
+    fever = { type: null, bucket: fever.bucket, startsAt: 0, endsAt: 0, manual: false, auto: false, scheduled: false };
+    if (globalEvent.active === "fever") globalEvent.active = null;
+    // 상호 배제: 메인 피버가 끝났을 때 보물상자가 이미 도래해 있으면 10~20초 여유(15초) 뒤로 살짝 미룸
+    if (globalEvent.chestArmed && globalEvent.chestNextAt && globalEvent.chestNextAt <= feverNowMs()) {
+      globalEvent.chestNextAt = feverNowMs() + GLOBAL_EVENT_GAP_AFTER_MS;
+    }
+    warnEventKey = ""; firedWarnings = new Set();
     ball.scale.setScalar(1.0);
     goldPondGroup.visible = false;
     updateFeverBanner();
@@ -6605,19 +6934,6 @@
   }
   function tickFever(dt) {
     const nowMs = feverNowMs();
-    const bucket = feverBucketOf(nowMs);
-    if (bucket !== lastAutoBucket) {
-      const first = lastAutoBucket < 0;
-      lastAutoBucket = bucket;
-      // 새 10분 버킷의 자동 이벤트 (결정론적 시드 — 방 전체 동일)
-      const type = feverTypeForBucket(bucket);
-      const def = FEVER_TYPES[type];
-      const bStart = bucket * FEVER_PERIOD_MS;
-      const bEnds = bStart + def.durationMs;
-      if (!fever.manual && (!fever.type || first) && nowMs < bEnds && fever.type !== type) {
-        startFever(type, { bucket: bucket, startsAt: bStart, endsAt: bEnds, manual: false, broadcast: true, announce: !first });
-      }
-    }
     if (fever.type && nowMs >= fever.endsAt) endFever();
     // blackoutMix 부드러운 전환 (정전 종료 시 원래 KST 조명으로 매끄럽게 복구)
     const targetMix = (fever.type === "blackout") ? 1 : 0;
@@ -6656,6 +6972,411 @@
     if (fever.type === "giantball" && ball.scale.x !== 2) ball.scale.setScalar(2.0);
     if (fever.type !== "giantball" && ball.scale.x !== 1) ball.scale.setScalar(1.0);
     updateFeverBanner();
+    // v8.7: 전역 이벤트 조율기 (쿨타임 12~15분 · 단일 게이트 · 종료 카운트다운 경고)
+    tickGlobalEvents();
+  }
+
+  // =========================================================
+  // 17-C-3. v8.7: ✨ 황금 보물상자 게릴라 이벤트 (시크릿 랜덤 보상 · 선착순 1명)
+  //   - CHEST_SPOTS: 기존 콜라이더·텐트 마당·시설 트리거·방방이·월드 반경과 겹침 0 인 검증된 좌표 풀 12곳
+  //   - 근접 3.6m 안에서 컨텍스트 버튼 / E 키 / F 스마트 통합 / 상자 직접 탭 → 즉시 개봉
+  //   - timestamp+playerId 토큰 선착순 락 · broadcast(chest) 로 spawn/claim/expire 동기화
+  //   - 결과는 [📢 알림] 탭(system) 전용 로그 + 개봉 모달/토스트 · 게시판에는 절대 올리지 않음
+  // =========================================================
+  const CHEST_INTERACT_RADIUS = 3.6;  // 상자 근처 상호작용 반경 (3.0~4.0m 범위)
+  const CHEST_RADIUS = 0.55;          // 시각/겹침 검증용 상자 반경
+  const CHEST_DURATION_MS = 150000;   // 150초 (120~180초 범위) 지나면 자연 소멸
+  const CHEST_OPEN_SHOW_MS = 4000;    // 개봉 후 열린 상자 연출 유지 시간
+  const CHEST_SPOTS = [
+    { id: "pond_ne", x: 26.6, z: -3.4, area: "연못 북동쪽", hint: "연못 북동쪽 기슭에서 빛이 납니다" },
+    { id: "pond_north", x: 25.4, z: 6.6, area: "연못 북쪽", hint: "연못 북쪽 기슭에서 반짝입니다" },
+    { id: "pond_south", x: 26.4, z: 8.8, area: "연못 남쪽", hint: "연못 남쪽 풀숲에서 빛이 납니다" },
+    { id: "pitch_corner", x: 9.6, z: 24.6, area: "축구장 구석", hint: "축구장 구석에서 반짝입니다" },
+    { id: "center_tent_back", x: 0, z: -26.4, area: "중앙 텐트 뒤편", hint: "중앙 텐트 뒤편 숲에서 기운이 느껴집니다" },
+    { id: "west_tent_back", x: -25.2, z: -10.4, area: "서쪽 텐트 뒤편", hint: "서쪽 텐트 뒤편 숲에서 반짝입니다" },
+    { id: "east_tent_back", x: 24.5, z: -10.5, area: "동쪽 텐트 뒤편", hint: "동쪽 텐트 뒤편 숲 근처에 기운이 느껴집니다" },
+    { id: "sw_lawn", x: -18.5, z: 16.5, area: "남서쪽 잔디", hint: "남서쪽 잔디 언덕에서 빛이 납니다" },
+    { id: "east_pitch", x: 15.5, z: 20.5, area: "축구장 동쪽", hint: "축구장 동쪽 울타리 밖 잔디에 빛이 납니다" },
+    { id: "se_bush", x: 14.8, z: 24.4, area: "축구장 남동쪽", hint: "축구장 남동쪽 풀숲에서 반짝입니다" },
+    { id: "nw_forest", x: -9.0, z: -24.5, area: "북서쪽 숲", hint: "북서쪽 텐트 뒤 숲에서 기운이 느껴집니다" },
+    { id: "ne_forest", x: 9.5, z: -24.5, area: "북동쪽 숲", hint: "북동쪽 텐트 뒤 숲에서 빛이 납니다" }
+  ];
+  // 시크릿 랜덤 보상 테이블 (확률 합 100 · 개봉 전까지 비공개)
+  //   일반/소박 50% · 고급/행운 30% · 대박(희귀) 10% · 위트/꽝 10%
+  const TREASURE_TABLE = [
+    { id: "coins_small", tier: "common", weight: 30, coinsMin: 50, coinsMax: 100, label: "+50~100코인" },
+    { id: "worm3", tier: "common", weight: 10, bait: { worm: 3 }, label: "지렁이 미끼 3개" },
+    { id: "shrimp3", tier: "common", weight: 10, bait: { shrimp: 3 }, label: "새우 미끼 3개" },
+    { id: "coins_mid", tier: "uncommon", weight: 12, coinsMin: 150, coinsMax: 250, label: "+150~250코인" },
+    { id: "golden_bait", tier: "uncommon", weight: 9, bait: { golden: 1 }, label: "황금 떡밥 1개" },
+    { id: "superwood", tier: "uncommon", weight: 9, item: { superwood: 1 }, label: "특제 장작 1개" },
+    { id: "coins_jackpot", tier: "jackpot", weight: 5, coins: 400, label: "+400코인" },
+    { id: "hunter", tier: "jackpot", weight: 5, xp: 150, hunterMs: HUNTER_BUFF_MS, label: "XP +150 + [보물 사냥꾼] 한정 효과 (10분)" },
+    { id: "dud", tier: "dud", weight: 10, coins: 15, label: "빈 상자였지만 먼지가 묻었다... 위로금 +15코인" }
+  ];
+  const TREASURE_TIER_NAMES = { common: "일반", uncommon: "고급", jackpot: "대박", dud: "꽝(?)" };
+  let chestRand = null; // 테스트용 난수 오버라이드
+  let chestSpotOverride = null; // 테스트용 좌표 인덱스 강제
+  let chestState = {
+    active: false, id: "", spotIndex: -1, x: 0, z: 0, hint: "", area: "",
+    spawnedAt: 0, endsAt: 0, claimed: false, claimedBy: null, claimedByMe: false,
+    claimToken: null, claimedAt: 0, claimedReward: null, claimedResultText: "",
+    hideAt: 0, startedBy: "", openT: 0, preClaimSnapshot: null, sparkAcc: 0, spawnCount: 0
+  };
+  const chestGroup = new THREE.Group();
+  chestGroup.name = "golden-treasure-chest";
+  chestGroup.visible = false;
+  chestGroup.userData.chestClick = true;
+  scene.add(chestGroup);
+  let chestLid = null;
+  let chestAura = null, chestAura2 = null, chestGlow = null, chestLight = null;
+  let chestSparkAcc = 0;
+  (function buildGoldenChest() {
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc93c, roughness: 0.32, metalness: 0.72, emissive: 0x6b4a00, emissiveIntensity: 0.35 });
+    const goldDarkMat = new THREE.MeshStandardMaterial({ color: 0xd99a1e, roughness: 0.4, metalness: 0.68, emissive: 0x4a3200, emissiveIntensity: 0.25 });
+    const woodGoldMat = new THREE.MeshStandardMaterial({ color: 0xb9781d, roughness: 0.55, metalness: 0.35 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.56, 0.72), goldMat);
+    base.position.y = 0.34; base.castShadow = true; base.name = "chest-body";
+    chestGroup.add(base);
+    const trimMat = goldDarkMat;
+    [-0.5, 0.5].forEach(function (zx) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.6, 0.76), trimMat);
+      band.position.set(zx, 0.34, 0); band.name = "chest-band"; chestGroup.add(band);
+    });
+    const lid = new THREE.Group();
+    lid.position.set(0, 0.62, -0.36); // 뒷면 경첩 축
+    lid.name = "chest-lid";
+    const lidTop = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.05, 12, 1, false, 0, Math.PI), goldMat);
+    lidTop.rotation.z = Math.PI / 2; lidTop.rotation.y = Math.PI / 2; lidTop.position.set(0, 0.0, 0.36); lidTop.scale.set(1, 1, 1);
+    lidTop.name = "chest-lid-top";
+    lid.add(lidTop);
+    const lidCap = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.1, 0.72), woodGoldMat);
+    lidCap.position.set(0, 0.02, 0.36); lidCap.name = "chest-lid-cap"; lid.add(lidCap);
+    [-0.5, 0.5].forEach(function (zx) {
+      const lb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.78), trimMat);
+      lb.position.set(zx, 0.04, 0.36); lb.name = "chest-lid-band"; lid.add(lb);
+    });
+    chestGroup.add(lid);
+    chestLid = lid;
+    // 자물쇠 (몸체 앞면 중앙 · 금색 잠금판 + 열쇠 구멍)
+    const lock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.1), new THREE.MeshStandardMaterial({ color: 0xfff0a6, roughness: 0.25, metalness: 0.85, emissive: 0x8a6a00, emissiveIntensity: 0.45 }));
+    lock.position.set(0, 0.5, 0.4); lock.name = "chest-lock"; chestGroup.add(lock);
+    const keyhole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 10), new THREE.MeshBasicMaterial({ color: 0x3a2300 }));
+    keyhole.rotation.x = Math.PI / 2; keyhole.position.set(0, 0.5, 0.455); keyhole.name = "chest-keyhole"; chestGroup.add(keyhole);
+    // 모서리 장식 4개
+    [[-0.49, 0.12, -0.33], [0.49, 0.12, -0.33], [-0.49, 0.12, 0.33], [0.49, 0.12, 0.33]].forEach(function (p) {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), trimMat);
+      foot.position.set(p[0], p[1], p[2]); foot.name = "chest-foot"; chestGroup.add(foot);
+    });
+    // 회전 광채(오라) 링 2겹 + 바닥 글로우 + 골드 포인트 라이트
+    const auraMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
+    chestAura = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.05, 6, 32), auraMat);
+    chestAura.rotation.x = Math.PI / 2; chestAura.position.y = 0.1; chestAura.name = "chest-aura"; chestGroup.add(chestAura);
+    const auraMat2 = new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+    chestAura2 = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.035, 6, 26), auraMat2);
+    chestAura2.rotation.x = Math.PI / 2; chestAura2.rotation.z = 0.4; chestAura2.position.y = 0.85; chestAura2.name = "chest-aura2"; chestGroup.add(chestAura2);
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
+    chestGlow = new THREE.Mesh(new THREE.CircleGeometry(1.5, 28), glowMat);
+    chestGlow.rotation.x = -Math.PI / 2; chestGlow.position.y = 0.04; chestGlow.name = "chest-glow"; chestGroup.add(chestGlow);
+    chestLight = new THREE.PointLight(0xffd166, 1.4, 6.5, 1.6);
+    chestLight.position.set(0, 1.2, 0); chestLight.name = "chest-light"; chestGroup.add(chestLight);
+    chestGroup.traverse(function (o) { if (o.isMesh) o.userData.chestClick = true; });
+  })();
+  function chestTokenOf(claimedAt, pid) {
+    const t = Math.max(0, Math.round(Number(claimedAt) || 0));
+    return String(t).padStart(15, "0") + "|" + String(pid || "");
+  }
+  function chestSpotIndexFromSeed(r) {
+    const rr = Math.max(0, Math.min(0.999999, Number(r) || 0));
+    return Math.floor(rr * CHEST_SPOTS.length) % CHEST_SPOTS.length;
+  }
+  function rollTreasureReward(rndFn) {
+    const r = (typeof rndFn === "function") ? rndFn : (typeof chestRand === "function" ? chestRand : Math.random);
+    const roll = Math.max(0, Math.min(0.999999, Number(r()) || 0)) * 100;
+    let acc = 0, entry = TREASURE_TABLE[TREASURE_TABLE.length - 1];
+    for (let i = 0; i < TREASURE_TABLE.length; i++) {
+      acc += TREASURE_TABLE[i].weight;
+      if (roll < acc) { entry = TREASURE_TABLE[i]; break; }
+    }
+    const out = Object.assign({}, entry, { tierName: TREASURE_TIER_NAMES[entry.tier] || entry.tier, rollPct: Math.round(roll * 100) / 100 });
+    if (entry.coinsMin !== undefined) {
+      const r2 = Math.max(0, Math.min(0.999999, Number(r()) || 0));
+      out.coins = Math.floor(entry.coinsMin + r2 * (entry.coinsMax - entry.coinsMin + 1));
+      if (out.coins > entry.coinsMax) out.coins = entry.coinsMax;
+    }
+    return out;
+  }
+  function snapshotChestRewardState() {
+    return {
+      coins: progress.coins, xp: progress.xp,
+      worm: progress.bait.worm || 0, shrimp: progress.bait.shrimp || 0, golden: progress.bait.golden || 0,
+      superwood: progress.items.superwood || 0, hunterBuff: progress.buffs.hunter || 0
+    };
+  }
+  function applyTreasureReward(reward) {
+    const out = { coinsDelta: 0, xpDelta: 0, text: "", rewardId: reward.id, tier: reward.tier };
+    if (reward.id === "coins_small" || reward.id === "coins_mid" || reward.id === "coins_jackpot") {
+      const c = Math.max(0, Math.floor(Number(reward.coins) || 0));
+      progress.coins += c; out.coinsDelta = c;
+      out.text = "🪙 +" + c + "코인!";
+    } else if (reward.id === "worm3") {
+      progress.bait.worm = (progress.bait.worm || 0) + 3; out.text = "🪱 지렁이 미끼 3개 획득!";
+    } else if (reward.id === "shrimp3") {
+      progress.bait.shrimp = (progress.bait.shrimp || 0) + 3; out.text = "🦐 새우 미끼 3개 획득!";
+    } else if (reward.id === "golden_bait") {
+      progress.bait.golden = (progress.bait.golden || 0) + 1; out.text = "🟡 황금 떡밥 1개 획득!";
+    } else if (reward.id === "superwood") {
+      progress.items.superwood = (progress.items.superwood || 0) + 1; out.text = "🔥 특제 장작 1개 획득!";
+    } else if (reward.id === "hunter") {
+      progress.buffs.hunter = buffNow() + HUNTER_BUFF_MS;
+      const before = progress.xp; grantXP(150); out.xpDelta = progress.xp - before;
+      out.text = "⭐ XP +" + out.xpDelta + " · [보물 사냥꾼] 10분 버프 (이동 속도 +10% + 한정 칭호)!";
+    } else {
+      progress.coins += 15; out.coinsDelta = 15;
+      out.text = "🕸️ 빈 상자였지만 먼지가 묻었다... 위로금 +15코인";
+    }
+    return out;
+  }
+  function showTreasureResultModal(reward, applied) {
+    const modal = document.getElementById("treasure-result-modal");
+    if (!modal) return;
+    const tierEl = document.getElementById("treasure-result-tier");
+    const titleEl = document.getElementById("treasure-result-title");
+    const descEl = document.getElementById("treasure-result-desc");
+    if (tierEl) { tierEl.className = "treasure-tier " + (reward.tier || "common"); tierEl.textContent = "✨ " + (reward.tierName || "") + " · " + (reward.label || ""); }
+    if (titleEl) titleEl.textContent = reward.id === "dud" ? "🕸️ 황금 보물상자 개봉... 꽝(?)" : reward.tier === "jackpot" ? "💎 대박! 황금 보물상자 개봉!!" : "✨ 황금 보물상자 개봉!";
+    if (descEl) descEl.textContent = applied.text;
+    modal.classList.remove("hidden");
+  }
+  function openChestFx() {
+    chestState.openT = 0.0001;
+    if (chestLid) chestLid.rotation.x = 0;
+    const x = chestState.x, z = chestState.z;
+    spawnBurst(x, 0.9, z, [0xffe066, 0xffd54a, 0xfff2a8, 0xffffff], 22, 0.12);
+    spawnRing(x, 0.1, z, 0xffd54a, 0.5, 3.2, 0.7, 0.1);
+    spawnFirework(x, 2.2, z);
+    sfx("fanfare");
+  }
+  function spawnTreasureChest(opts) {
+    opts = opts || {};
+    const nowMs = feverNowMs();
+    let idx = (typeof opts.spotIndex === "number") ? opts.spotIndex : ((typeof chestSpotOverride === "number") ? chestSpotOverride : -1);
+    if (idx < 0 || idx >= CHEST_SPOTS.length) {
+      const r = (typeof chestRand === "function") ? chestRand() : Math.random();
+      idx = chestSpotIndexFromSeed(r);
+      if (idx === chestState.spotIndex) idx = (idx + 1) % CHEST_SPOTS.length;
+    }
+    const spot = CHEST_SPOTS[idx];
+    const duration = Math.max(120000, Math.min(180000, Number(opts.durationMs) || CHEST_DURATION_MS));
+    const spawnedAt = (typeof opts.spawnedAt === "number") ? opts.spawnedAt : nowMs;
+    const endsAt = (typeof opts.endsAt === "number") ? opts.endsAt : (spawnedAt + duration);
+    if (endsAt <= nowMs) return null;
+    const id = opts.id || ("chest_" + Math.round(spawnedAt) + "_" + idx);
+    chestState = {
+      active: true, id: id, spotIndex: idx, x: spot.x, z: spot.z, hint: spot.hint, area: spot.area,
+      spawnedAt: spawnedAt, endsAt: endsAt, claimed: false, claimedBy: null, claimedByMe: false,
+      claimToken: null, claimedAt: 0, claimedReward: null, claimedResultText: "", hideAt: 0,
+      startedBy: opts.by || "", openT: 0, preClaimSnapshot: null, sparkAcc: 0, spawnCount: (chestState.spawnCount || 0) + 1
+    };
+    globalEvent.active = "chest";
+    warnEventKey = ""; firedWarnings = new Set();
+    chestGroup.visible = true;
+    chestGroup.position.set(spot.x, 0, spot.z);
+    chestGroup.rotation.y = Math.atan2(-spot.x, -spot.z); // 상자 앞면이 모닥불/중앙을 향함
+    if (chestLid) chestLid.rotation.x = 0;
+    if (chestAura) chestAura.material.opacity = 0.7;
+    if (chestGlow) chestGlow.material.opacity = 0.2;
+    if (chestLight) chestLight.intensity = 1.4;
+    if (opts.silent !== true) {
+      const chatText = "✨ 캠핑장 어딘가에 황금 보물상자가 나타났습니다! (선착순 1명) · " + spot.hint;
+      showEventToast("✨ 황금 보물상자가 나타났습니다!", spot.hint + " (선착순 1명)", { kind: "chest", duration: 5000 });
+      addChatMessage({ kind: "system", name: "시스템", text: chatText, ts: Date.now() });
+      sfx("fanfare");
+    }
+    if (opts.broadcast === true && typeof window.__CAMP_SEND_CHEST__ === "function") {
+      try {
+        window.__CAMP_SEND_CHEST__({ action: "spawn", id: id, spotIndex: idx, x: spot.x, z: spot.z, hint: spot.hint, area: spot.area, spawnedAt: spawnedAt, endsAt: endsAt, by: profile.name || "캠퍼" });
+      } catch (e) {}
+    }
+    return chestState;
+  }
+  function expireTreasureChest(opts) {
+    opts = opts || {};
+    if (!chestState.active || chestState.claimed) return false;
+    chestState.active = false;
+    chestGroup.visible = false;
+    if (globalEvent.active === "chest") globalEvent.active = null;
+    // 상호 배제: 상자가 끝났을 때 메인 피버가 이미 도래해 있으면 15초 여유 뒤로 살짝 미룸
+    if (globalEvent.armed && globalEvent.nextAt && globalEvent.nextAt <= feverNowMs()) {
+      globalEvent.nextAt = feverNowMs() + GLOBAL_EVENT_GAP_AFTER_MS;
+    }
+    if (warnEventKey.indexOf("chest:") === 0) { warnEventKey = ""; firedWarnings = new Set(); } // v8.7: 상자 경고 추적만 초기화 (메인 피버 진행 중 경고 중복 발화 방지)
+    if (opts.silent !== true) {
+      const text = "⌛ 아무도 열지 않아 황금 보물상자가 사라졌습니다.";
+      addChatMessage({ kind: "system", name: "시스템", text: text, ts: Date.now() });
+      showEventToast("⌛ 황금 보물상자 소멸", "아무도 열지 않아 사라졌어요", { kind: "info", duration: 3500 });
+    }
+    if (opts.broadcast === true && typeof window.__CAMP_SEND_CHEST__ === "function") {
+      try { window.__CAMP_SEND_CHEST__({ action: "expire", id: chestState.id }); } catch (e) {}
+    }
+    return true;
+  }
+  function hideClaimedChest() {
+    if (!chestState.active) return false;
+    chestState.active = false;
+    chestGroup.visible = false;
+    if (globalEvent.active === "chest") globalEvent.active = null;
+    if (globalEvent.armed && globalEvent.nextAt && globalEvent.nextAt <= feverNowMs()) {
+      globalEvent.nextAt = feverNowMs() + GLOBAL_EVENT_GAP_AFTER_MS;
+    }
+    if (warnEventKey.indexOf("chest:") === 0) { warnEventKey = ""; firedWarnings = new Set(); } // v8.7: 상자 경고 추적만 초기화 (피버 경고 중복 발화 방지)
+    return true;
+  }
+  function rollbackLocalChestClaim() {
+    const s = chestState.preClaimSnapshot;
+    if (!s) return false;
+    progress.coins = s.coins; progress.xp = s.xp;
+    progress.bait.worm = s.worm; progress.bait.shrimp = s.shrimp; progress.bait.golden = s.golden;
+    progress.items.superwood = s.superwood; progress.buffs.hunter = s.hunterBuff;
+    chestState.preClaimSnapshot = null;
+    chestState.claimedByMe = false;
+    chestState.claimedReward = null;
+    saveAll(); updateHUD(); refreshOwnLabelText();
+    const modal = document.getElementById("treasure-result-modal");
+    if (modal) modal.classList.add("hidden");
+    return true;
+  }
+  function claimTreasureChest(source, opts) {
+    opts = opts || {};
+    if (!chestState.active) return { ok: false, reason: "inactive" };
+    if (chestState.claimed) {
+      showToast("⌛ 이미 누군가 열어버린 상자예요!");
+      return { ok: false, reason: "already", claimedBy: chestState.claimedBy };
+    }
+    const nowMs = (typeof opts.nowMs === "number") ? opts.nowMs : feverNowMs();
+    if (chestState.endsAt && nowMs >= chestState.endsAt) { expireTreasureChest(); return { ok: false, reason: "expired" }; }
+    if (!opts.force) {
+      const p = playerObj.root.position;
+      const d = Math.hypot(p.x - chestState.x, p.z - chestState.z);
+      if (d > CHEST_INTERACT_RADIUS) {
+        showToast("✨ 보물상자에 더 가까이 가서 열어 보세요! (약 " + CHEST_INTERACT_RADIUS.toFixed(1) + "m)");
+        return { ok: false, reason: "too_far", dist: Math.round(d * 100) / 100 };
+      }
+    }
+    const myPid = window.__CAMP_PID__ || "local";
+    const myName = profile.name || "캠퍼";
+    // 선착순 락 — 로컬 상태 즉시 닫음 (중복 개봉 방지)
+    chestState.claimed = true;
+    chestState.claimedBy = { pid: myPid, name: myName, at: nowMs };
+    chestState.claimedByMe = true;
+    chestState.claimedAt = nowMs;
+    chestState.claimToken = chestTokenOf(nowMs, myPid);
+    chestState.hideAt = nowMs + CHEST_OPEN_SHOW_MS;
+    // 시크릿 랜덤 보상 롤 & 적용
+    const reward = rollTreasureReward(opts.rnd);
+    chestState.preClaimSnapshot = snapshotChestRewardState();
+    const applied = applyTreasureReward(reward);
+    chestState.claimedReward = { id: reward.id, tier: reward.tier, tierName: reward.tierName, label: reward.label, text: applied.text };
+    chestState.claimedResultText = applied.text;
+    openChestFx();
+    // [📢 알림] 탭 전용 로그 (게시판 X)
+    addChatMessage({ kind: "system", name: "시스템", text: "✨ " + myName + "님이 황금 보물상자를 열었습니다! → " + applied.text, ts: Date.now() });
+    showTreasureResultModal(reward, applied);
+    showEventToast("🎁 보물 획득! " + myName, applied.text, { kind: reward.tier === "dud" ? "dud" : "chest", duration: 4500 });
+    if (opts.broadcast !== false && typeof window.__CAMP_SEND_CHEST__ === "function") {
+      try {
+        window.__CAMP_SEND_CHEST__({ action: "claim", id: chestState.id, pid: myPid, name: myName, claimedAt: nowMs, token: chestState.claimToken, resultText: applied.text, tier: reward.tier, rewardId: reward.id });
+      } catch (e) {}
+    }
+    saveAll(); updateHUD();
+    refreshOwnLabelText();
+    return { ok: true, reward: reward, applied: applied, text: applied.text, token: chestState.claimToken, source: source || "api" };
+  }
+  function applyRemoteChest(p) {
+    if (!p || typeof p !== "object") return false;
+    if (p.action === "spawn") {
+      if (chestState.active && chestState.id === p.id) return false;
+      const idx = (typeof p.spotIndex === "number" && CHEST_SPOTS[p.spotIndex]) ? p.spotIndex : -1;
+      if (idx < 0) return false;
+      const c = spawnTreasureChest({ id: p.id, spotIndex: idx, spawnedAt: p.spawnedAt, endsAt: p.endsAt, broadcast: false, by: p.by });
+      return !!c;
+    }
+    if (p.action === "expire") {
+      if (!chestState.active) return false;
+      if (p.id && chestState.id && p.id !== chestState.id) return false;
+      return expireTreasureChest({ silent: false, broadcast: false });
+    }
+    if (p.action === "claim") {
+      if (!chestState.active) return false;
+      if (p.id && chestState.id && p.id !== chestState.id) return false;
+      const rAt = (typeof p.claimedAt === "number") ? p.claimedAt : feverNowMs();
+      const rToken = String(p.token || chestTokenOf(rAt, p.pid || ""));
+      const rName = String(p.name || "친구").slice(0, 10);
+      const rText = String(p.resultText || "").slice(0, 80);
+      const logText = "✨ " + rName + "님이 황금 보물상자를 열었습니다! → " + rText;
+      if (!chestState.claimed) {
+        chestState.claimed = true;
+        chestState.claimedBy = { pid: p.pid || "", name: rName, at: rAt };
+        chestState.claimedByMe = false;
+        chestState.claimToken = rToken;
+        chestState.claimedAt = rAt;
+        chestState.claimedResultText = rText;
+        chestState.hideAt = feverNowMs() + CHEST_OPEN_SHOW_MS;
+        openChestFx();
+        addChatMessage({ kind: "system", name: "시스템", text: logText, ts: Date.now() });
+        showEventToast("🎁 " + rName + "님이 보물상자를 열었어요!", rText, { kind: "chest", duration: 4000 });
+        showToast("🎁 " + rName + "님이 황금 보물상자를 먼저 열었어요!");
+        return true;
+      }
+      // 동시 클레임 충돌: timestamp+playerId 토큰이 더 먼저인 클레임이 승리 → 로컬 클레임 롤백
+      if (chestState.claimedByMe && rToken < chestState.claimToken) {
+        rollbackLocalChestClaim();
+        chestState.claimedBy = { pid: p.pid || "", name: rName, at: rAt };
+        chestState.claimToken = rToken;
+        chestState.claimedAt = rAt;
+        chestState.claimedResultText = rText;
+        chestState.hideAt = feverNowMs() + CHEST_OPEN_SHOW_MS;
+        addChatMessage({ kind: "system", name: "시스템", text: logText + " (동시 클레임 — 먼저 도착한 클레임 우선)", ts: Date.now() });
+        showToast("🎁 " + rName + "님이 먼저 열었어요! (동시 클레임)");
+        saveAll(); updateHUD();
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+  function tickTreasureChest(dt) {
+    if (!chestState.active) return;
+    const nowMs = feverNowMs();
+    // 시각 연출: 회전 광채/오라 · 상하 둥실 · 반짝이 파티클
+    if (chestAura) chestAura.rotation.z += dt * 1.4;
+    if (chestAura2) chestAura2.rotation.z -= dt * 1.9;
+    if (chestLid && chestState.claimed) {
+      chestState.openT = Math.min(1, chestState.openT + dt * 3.2);
+      chestLid.rotation.x = -1.15 * chestState.openT; // 뚜껑 열림
+    } else if (chestLid) {
+      chestLid.rotation.x = 0;
+      chestGroup.position.y = Math.sin(performance.now() * 0.003) * 0.06 + 0.04;
+    }
+    if (chestLight) chestLight.intensity = (chestState.claimed ? 2.2 : 1.2) + Math.sin(performance.now() * 0.007) * 0.35;
+    if (chestGlow) chestGlow.material.opacity = (chestState.claimed ? 0.4 : 0.18) + Math.sin(performance.now() * 0.005) * 0.07;
+    if (!chestState.claimed) {
+      chestSparkAcc += dt;
+      if (chestSparkAcc >= 0.24) {
+        chestSparkAcc = 0;
+        const a = Math.random() * Math.PI * 2;
+        const rr = 0.5 + Math.random() * 0.75;
+        const sp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? 0xffd54a : 0xfff2a8 }));
+        sp.position.set(chestState.x + Math.cos(a) * rr, 0.5 + Math.random() * 0.7, chestState.z + Math.sin(a) * rr);
+        sp.name = "chest-sparkle";
+        scene.add(sp);
+        particles.push({ mesh: sp, vx: (Math.random() - 0.5) * 0.35, vy: 0.8 + Math.random() * 0.8, vz: (Math.random() - 0.5) * 0.35, gravity: -0.4, life: 0.9, max: 0.9, spin: 4 });
+      }
+      if (chestState.endsAt && nowMs >= chestState.endsAt) expireTreasureChest({ broadcast: true });
+      return;
+    }
+    // 개봉된 상자: 잠시 열린 연출 후 정리
+    if (chestState.hideAt && nowMs >= chestState.hideAt) hideClaimedChest();
   }
 
   function applySceneLighting() {
@@ -6784,6 +7505,13 @@
     hud.classList.remove("hidden");
     showToast(profile.name + "님 환영해요! 연속 " + progress.streak + "일 출석 ✨");
     flushSettleNotices(); // v8.2: 입장 시 대기 중이던 정산 결과 알림 팝업 표시
+    // v8.7: 접속 시 주간 명예의 전당 롤오버 확인 + 지난주 보상 대기 시 안내 팝업
+    try { ensureArcadeWeeklyRollover(); } catch (e) {}
+    try {
+      if (typeof syncPeriodTitleUI === "function") syncPeriodTitleUI();
+      if (typeof updateSitRewardUI === "function") updateSitRewardUI();
+      maybeShowWeeklyRewardNotice(false);
+    } catch (e) {}
   });
   function openEntryScreen() {
     closeChat();
@@ -6802,6 +7530,115 @@
   // 18-B. v5: 불멍 앉기 · 가벼운 내기(주사위/사다리/초성 퀴즈) · 포토존 · 팀 스코어보드 · GOAL! 배너
   // =========================================================
   function firePanelEl() { return document.getElementById("fire-panel"); }
+
+  // =========================================================
+  // 18-B-1. v8.7: 🔥 불멍 체류 누적 보상 (방치형 리워드)
+  //   - 1분(60초)마다 +5 XP · 5분(300초)마다 +15코인
+  //   - 일일 한도: 최대 150코인 / 60분 분량(XP 300) — KST 자정 초기화 · profile.__v4.sitReward 저장
+  //   - 일어나면 진행 중인 1분/5분 경과 초기화(일일 누적은 유지) · 한도 도달 시 "오늘의 불멍 보상을 모두 받았어요!"
+  //   - 배경 탭 dt 폭주 방어: 한 틱에 최대 SIT_TICK_MAX_MS(1초)만 인정
+  // =========================================================
+  const SIT_REWARD_XP_PER_MIN = 5;
+  const SIT_REWARD_COIN_PER_5MIN = 15;
+  const SIT_DAILY_COIN_CAP = 150;
+  const SIT_DAILY_XP_CAP = 300;
+  const SIT_DAILY_MINUTE_CAP = 60;
+  const SIT_MINUTE_MS = 60 * 1000;
+  const SIT_COIN_MS = 5 * 60 * 1000;
+  const SIT_TICK_MAX_MS = 1000; // 백그라운드 탭 과도한 틱 점프 방어 (1틱 최대 1초 인정)
+  let sitClockOverride = null;
+  function sitNowMs() { return sitClockOverride !== null ? sitClockOverride : performance.now(); }
+  let sitSessionMs = 0;       // 현재 앉아 있는 세션 경과(일어나면 초기화)
+  let sitNextXpAt = SIT_MINUTE_MS;
+  let sitNextCoinAt = SIT_COIN_MS;
+  let sitLastTickAt = 0;
+  let sitExhaustedShown = false;
+
+  function ensureSitRewardDay() {
+    const today = getKstDateKey();
+    if (!progress.sitReward || typeof progress.sitReward !== "object") progress.sitReward = { date: today, coins: 0, xp: 0, minutes: 0 };
+    if (progress.sitReward.date !== today) progress.sitReward = { date: today, coins: 0, xp: 0, minutes: 0 };
+    return progress.sitReward;
+  }
+  function isSitRewardExhausted(sr) {
+    const r = sr || ensureSitRewardDay();
+    return (r.minutes >= SIT_DAILY_MINUTE_CAP) || (r.xp >= SIT_DAILY_XP_CAP && r.coins >= SIT_DAILY_COIN_CAP);
+  }
+  function resetSitSession() {
+    sitSessionMs = 0;
+    sitNextXpAt = SIT_MINUTE_MS;
+    sitNextCoinAt = SIT_COIN_MS;
+    sitLastTickAt = sitNowMs();
+    sitExhaustedShown = false;
+  }
+  // 다음 보상까지 남은 시간 텍스트 (예: "00:42 후 +5XP · 03:42 후 +15코인")
+  function sitRewardNextText(nowPerfMs) {
+    const sr = ensureSitRewardDay();
+    if (isSitRewardExhausted(sr)) return "오늘의 불멍 보상을 모두 받았어요!";
+    const parts = [];
+    const xpLeft = sr.minutes >= SIT_DAILY_MINUTE_CAP ? 0 : Math.max(0, sitNextXpAt - sitSessionMs);
+    const coinLeft = sr.coins >= SIT_DAILY_COIN_CAP ? 0 : Math.max(0, sitNextCoinAt - sitSessionMs);
+    if (xpLeft > 0) parts.push(fmtMMSS(xpLeft) + " 후 +" + SIT_REWARD_XP_PER_MIN + "XP");
+    if (coinLeft > 0) parts.push(fmtMMSS(coinLeft) + " 후 +" + SIT_REWARD_COIN_PER_5MIN + "코인");
+    if (parts.length === 0) return "오늘의 불멍 보상을 모두 받았어요!";
+    return parts.join(" · ");
+  }
+  function updateSitRewardUI() {
+    const el = document.getElementById("fire-reward-next");
+    if (!el) return;
+    if (!sitting) { el.textContent = ""; el.classList.remove("done"); return; }
+    const sr = ensureSitRewardDay();
+    const done = isSitRewardExhausted(sr);
+    el.textContent = done ? "오늘의 불멍 보상을 모두 받았어요!" : ("🔥 " + sitRewardNextText());
+    el.classList.toggle("done", done);
+  }
+  function tickSitRewards() {
+    if (!sitting) return;
+    const now = sitNowMs();
+    let delta = now - sitLastTickAt;
+    sitLastTickAt = now;
+    if (!(delta > 0)) return;
+    // 배경 탭 폭주 방어: 한 틱 인정 상한
+    if (delta > SIT_TICK_MAX_MS) delta = SIT_TICK_MAX_MS;
+    const beforeDate = progress.sitReward && progress.sitReward.date;
+    const sr = ensureSitRewardDay();
+    if (beforeDate && beforeDate !== sr.date) resetSitSession(); // KST 자정 경과 → 오늘 세션 새로 시작
+    sitSessionMs += delta;
+    let changed = false;
+    let gotXp = 0, gotCoins = 0;
+    // 1분마다 +5 XP (하루 60분 = 300 XP 캡)
+    while (sitSessionMs >= sitNextXpAt) {
+      if (sr.minutes >= SIT_DAILY_MINUTE_CAP || sr.xp >= SIT_DAILY_XP_CAP) { sitNextXpAt = Infinity; break; }
+      sr.minutes += 1;
+      sr.xp = Math.min(SIT_DAILY_XP_CAP, sr.xp + SIT_REWARD_XP_PER_MIN);
+      progress.xp += SIT_REWARD_XP_PER_MIN;
+      gotXp += SIT_REWARD_XP_PER_MIN;
+      sitNextXpAt += SIT_MINUTE_MS;
+      changed = true;
+    }
+    // 5분마다 +15 코인 (하루 150코인 캡)
+    while (sitSessionMs >= sitNextCoinAt) {
+      if (sr.coins >= SIT_DAILY_COIN_CAP) { sitNextCoinAt = Infinity; break; }
+      sr.coins = Math.min(SIT_DAILY_COIN_CAP, sr.coins + SIT_REWARD_COIN_PER_5MIN);
+      progress.coins += SIT_REWARD_COIN_PER_5MIN;
+      gotCoins += SIT_REWARD_COIN_PER_5MIN;
+      sitNextCoinAt += SIT_COIN_MS;
+      changed = true;
+    }
+    if (changed) {
+      saveAll(); updateHUD();
+      if (gotXp > 0 && gotCoins > 0) showToast("🔥 불멍 보상: +" + gotXp + "XP · +" + gotCoins + "코인!");
+      else if (gotXp > 0) showToast("🔥 불멍 보상: +" + gotXp + "XP!");
+      else if (gotCoins > 0) showToast("🔥 불멍 보상: +" + gotCoins + "코인!");
+      if (isSitRewardExhausted(sr) && !sitExhaustedShown) {
+        sitExhaustedShown = true;
+        showToast("🔥 오늘의 불멍 보상을 모두 받았어요!");
+        addChatMessage({ kind: "system", name: "시스템", text: "🔥 오늘의 불멍 보상을 모두 받았어요! (일일 한도 150코인 / 60분)", ts: Date.now() });
+      }
+    }
+    updateSitRewardUI();
+  }
+
   function toggleSit() {
     if (!entered || photoMode) return;
     if (sitting) { standUp(); return; }
@@ -6809,6 +7646,8 @@
     if (Math.hypot(p.x, p.z) > 6.2) { showToast("🔥 모닥불 근처에서 앉을 수 있어요!"); return; }
     sitting = true;
     progress.sitCount = (progress.sitCount || 0) + 1;
+    ensureSitRewardDay();
+    resetSitSession(); // v8.7: 앉을 때마다 1분/5분 경과 새로 시작 (일일 누적은 유지)
     preSitCamDist = camDist;
     const ang = Math.atan2(p.x, p.z);
     const benchAng = Math.round((ang - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4;
@@ -6819,6 +7658,7 @@
     camPitch = 0.27;
     const fp = firePanelEl(); if (fp) fp.classList.remove("hidden");
     refreshFirePanelSuperwoodBtn();
+    updateSitRewardUI();
     checkTitles();
     saveAll();
     showToast("🔥 불멍 모드! 모닥불을 바라보며 쉬어 가요~");
@@ -6828,7 +7668,9 @@
     sitting = false;
     playerObj.root.position.y = 0;
     camDist = preSitCamDist;
+    resetSitSession(); // v8.7: 일어나면 진행 중인 1분/5분 경과 초기화 (일일 누적은 유지)
     const fp = firePanelEl(); if (fp) fp.classList.add("hidden");
+    updateSitRewardUI();
     showToast("🚶 일어났어요. 다시 모험하자!");
   }
 
@@ -8500,7 +9342,12 @@
   let activeContextId = null;
   let activeContextDist = 0;
   // v8.6: 근접 시설 판정(우선순위 체인) — 화면 컨텍스트 버튼과 F 키 스마트 통합 상호작용이 공유
+  // v8.7: 활성 중인 ✨ 황금 보물상자가 3.6m 안에 있으면 최우선으로 개봉 컨텍스트를 반환
   function computeContextAt(npx, npz) {
+    if (chestState.active && !chestState.claimed) {
+      const dChest = Math.hypot(npx - chestState.x, npz - chestState.z);
+      if (dChest < CHEST_INTERACT_RADIUS) return { id: "chest", text: "✨ 황금 보물상자 열기!", action: function () { claimTreasureChest("context"); }, dist: dChest };
+    }
     const dFire = Math.hypot(npx, npz);
     if (dFire < 4.9) {
       if (sitting) return { id: "campfire", text: "🚶 일어나기", action: function () { standUp(); }, dist: dFire };
@@ -8768,10 +9615,19 @@
     if (window.Arcade && typeof window.Arcade.tick === "function") { try { window.Arcade.tick(dt); } catch (err) {} } // v7.0: 미니게임 허브 틱
     // v6.0: 깜짝 이벤트(피버) 틱 + 이모티콘 Sprite 업데이트
     tickFever(dt);
+    // v8.7: ✨ 황금 보물상자 틱(자연 소멸·개봉 연출) · 🔥 불멍 체류 누적 보상 틱 · 기간제 칭호 갱신
+    tickTreasureChest(dt);
+    tickSitRewards();
+    syncPeriodTitleUI();
     updateEmotes(performance.now());
     // v5.2: 1분마다 한국시간(KST) 재확인 → 자동 모드 시간대 전환
     kstCheckAcc += dt;
-    if (kstCheckAcc >= 60) { kstCheckAcc = 0; tickKstAuto(false); refreshDailyUI(); } // v8.2: KST 자정 지나면 오늘의 미션 · 지원금 초기화 반영
+    if (kstCheckAcc >= 60) {
+      kstCheckAcc = 0; tickKstAuto(false); refreshDailyUI(); // v8.2: KST 자정 지나면 오늘의 미션 · 지원금 초기화 반영
+      try { ensureArcadeWeeklyRollover(); } catch (e) {} // v8.7: 월요일 00:00 KST 주간 명예의 전당 자동 초기화/정산
+      try { maybeShowWeeklyRewardNotice(false); } catch (e) {}
+      try { updateSitRewardUI(); } catch (e) {}
+    }
     // 도끼 스윙 모션
     if (chopAnimT > 0) {
       chopAnimT = Math.max(0, chopAnimT - dt);
@@ -9413,19 +10269,10 @@
     if (v4.firstDiscovery && typeof v4.firstDiscovery === "object" && fishById(v4.firstDiscovery.fishId) && !progress.firstDiscovery) {
       progress.firstDiscovery = Object.assign({}, v4.firstDiscovery);
     }
-    // v7.0: 미니게임 허브 기록 복원·병합 (최댓값 유지 · 같은 KST 날짜의 일일 미션 진행도는 합집합)
+    // v7.0 → v8.7: 미니게임 허브 기록 복원·병합 (전체 필드 병합 — 주간/명예의 전당/기간제 칭호 포함)
     if (v4.arcade && typeof v4.arcade === "object") {
-      const ra = normalizeArcadeRecords(v4.arcade);
-      const ca = progress.arcade;
-      if (ra.poopBest > ca.poopBest) ca.poopBest = ra.poopBest;
-      if (ra.elkBest > ca.elkBest) ca.elkBest = ra.elkBest;
-      if (ra.runRankScore > ca.runRankScore) { ca.runDistBest = ra.runDistBest; ca.runScoreBest = ra.runScoreBest; ca.runRankScore = ra.runRankScore; }
-      ARCADE_GAME_IDS.forEach(function (g) { ca.plays[g] = Math.max(ca.plays[g] || 0, ra.plays[g] || 0); });
-      ca.lastPlayedAt = Math.max(ca.lastPlayedAt || 0, ra.lastPlayedAt || 0);
-      if (ra.daily.date && ra.daily.date === ca.daily.date) {
-        ARCADE_GAME_IDS.forEach(function (g) { ca.daily.played[g] = ca.daily.played[g] || ra.daily.played[g]; });
-        ca.daily.missionDone = ca.daily.missionDone || ra.daily.missionDone;
-      }
+      progress.arcade = mergeArcadeRecords(progress.arcade, v4.arcade);
+      ensureArcadeWeeklyRollover();
     }
     // v8.3: 🪙 오늘의 동전치기 기록 복원·병합 (최신 라운드 + 지난 라운드 보관 + settledRounds 합집합)
     if (v4.coinFlick && typeof v4.coinFlick === "object") {
@@ -9458,6 +10305,15 @@
         if (typeof k === "string" && k && progress.v82Notified.indexOf(k) < 0) progress.v82Notified.push(k);
       });
       if (progress.v82Notified.length > 300) progress.v82Notified = progress.v82Notified.slice(-300);
+    }
+    // v8.7: 🔥 불멍 체류 누적 보상 일일 한도 — 같은 KST 날짜면 최댓값 병합
+    if (v4.sitReward && typeof v4.sitReward === "object" && typeof v4.sitReward.date === "string") {
+      const curSR = ensureSitRewardDay();
+      if (v4.sitReward.date === curSR.date) {
+        curSR.coins = Math.min(SIT_DAILY_COIN_CAP, Math.max(curSR.coins, Math.floor(Number(v4.sitReward.coins) || 0)));
+        curSR.xp = Math.min(SIT_DAILY_XP_CAP, Math.max(curSR.xp, Math.floor(Number(v4.sitReward.xp) || 0)));
+        curSR.minutes = Math.min(SIT_DAILY_MINUTE_CAP, Math.max(curSR.minutes, Math.floor(Number(v4.sitReward.minutes) || 0)));
+      }
     }
     // 양 프로필(외형) 복원 — 닉네임은 내 입장 닉네임 유지
     const profKeys = ["woolIdx", "faceToneIdx", "hornHat", "glasses", "neck", "face", "accentIdx"];
@@ -9551,6 +10407,91 @@
     const p2 = function (n) { return (n < 10 ? "0" : "") + n; };
     return shifted.getUTCFullYear() + "-" + p2(shifted.getUTCMonth() + 1) + "-" + p2(shifted.getUTCDate());
   }
+  // =========================================================
+  // 19-C-1. v8.7: 🏛️ 주간 명예의 전당 — KST 월요일 00:00 초기화 (weekKey = 월요일 날짜 "YYYY-MM-DD")
+  //   - progress.arcade.week (이번 주 기록) / lastWeek (지난주 스냅샷) / hallOfFame (주간 아카이브)
+  //   - weekChampion (내가 지난주 종합 1위일 때 보상 대상) · claimedWeekKeys (중복 수령 방지)
+  //   - weeklyTitle (기간제 [👑 주간 대장] 칭호 만료 시각) — 기존 JSONB(profile.__v4.arcade) 그대로, 추가 SQL 없음
+  // =========================================================
+  function kstWeekStartMs(ms) {
+    const base = (typeof ms === "number" && isFinite(ms)) ? ms : arcadeNowMs();
+    const shifted = new Date(base + KST_OFFSET_MS);
+    const day = shifted.getUTCDay(); // 0=일 .. 6=토
+    const daysSinceMon = (day + 6) % 7;
+    const midnightShifted = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate());
+    return midnightShifted - daysSinceMon * 86400000 - KST_OFFSET_MS;
+  }
+  function getKstWeekKey(ms) {
+    const start = kstWeekStartMs(ms);
+    const d = new Date(start + KST_OFFSET_MS);
+    const p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getUTCFullYear() + "-" + p2(d.getUTCMonth() + 1) + "-" + p2(d.getUTCDate());
+  }
+  function kstWeekKeyToMs(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+    if (!m) return null;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3]) - KST_OFFSET_MS;
+  }
+  function getKstWeekRangeLabel(weekKey) {
+    const start = kstWeekKeyToMs(weekKey);
+    if (start === null) return String(weekKey || "");
+    const sd = new Date(start + KST_OFFSET_MS);
+    const ed = new Date(start + 6 * 86400000 + KST_OFFSET_MS);
+    return (sd.getUTCMonth() + 1) + "/" + sd.getUTCDate() + "~" + (ed.getUTCMonth() + 1) + "/" + ed.getUTCDate();
+  }
+  function formatWeekCountdown(remMs) {
+    const rem = Math.max(0, Number(remMs) || 0);
+    const totalMin = Math.floor(rem / 60000);
+    const days = Math.floor(totalMin / 1440), hours = Math.floor((totalMin % 1440) / 60), mins = totalMin % 60;
+    if (days > 0) return "초기화까지 " + days + "일 " + hours + "시간";
+    if (hours > 0) return "초기화까지 " + hours + "시간 " + mins + "분";
+    if (mins > 0) return "초기화까지 " + mins + "분";
+    return "초기화까지 " + Math.max(0, Math.ceil(rem / 1000)) + "초";
+  }
+  function weeklyResetInfo(nowMs) {
+    const now = (typeof nowMs === "number" && isFinite(nowMs)) ? nowMs : arcadeNowMs();
+    const start = kstWeekStartMs(now);
+    const next = start + ARCADE_WEEK_MS;
+    return { weekKey: getKstWeekKey(now), weekStartMs: start, nextResetMs: next, remainingMs: Math.max(0, next - now), text: formatWeekCountdown(Math.max(0, next - now)) };
+  }
+  function emptyArcadeWeek() {
+    return { poopBest: 0, elkBest: 0, runDistBest: 0, runScoreBest: 0, runRankScore: 0, plays: { poop: 0, elk: 0, run: 0 } };
+  }
+  function normalizeArcadeWeek(src) {
+    src = (src && typeof src === "object") ? src : {};
+    const num = function (v) { return (typeof v === "number" && isFinite(v) && v > 0) ? v : 0; };
+    const out = {
+      poopBest: Math.round(num(src.poopBest) * 10) / 10,
+      elkBest: Math.floor(num(src.elkBest)),
+      runDistBest: Math.round(num(src.runDistBest) * 10) / 10,
+      runScoreBest: Math.floor(num(src.runScoreBest)),
+      runRankScore: Math.floor(num(src.runRankScore)),
+      plays: { poop: 0, elk: 0, run: 0 }
+    };
+    if (src.plays && typeof src.plays === "object") {
+      ARCADE_GAME_IDS.forEach(function (g) { out.plays[g] = Math.max(0, Math.floor(Number(src.plays[g]) || 0)); });
+    }
+    return out;
+  }
+  function normalizeHallEntry(h) {
+    if (!h || typeof h !== "object" || typeof h.weekKey !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(h.weekKey)) return null;
+    const games = {};
+    ARCADE_GAME_IDS.forEach(function (g) {
+      const src = (h.games && typeof h.games === "object") ? h.games[g] : null;
+      if (src && typeof src === "object" && typeof src.name === "string" && src.name) {
+        games[g] = { name: String(src.name).slice(0, 10), value: Math.max(0, Number(src.value) || 0), display: String(src.display || "").slice(0, 24), me: !!src.me };
+      } else games[g] = null;
+    });
+    const ranking = [];
+    if (Array.isArray(h.ranking)) {
+      h.ranking.slice(0, 5).forEach(function (t) {
+        if (!t || typeof t.name !== "string" || !t.name) return;
+        ranking.push({ name: String(t.name).slice(0, 10), points: Math.max(0, Math.floor(Number(t.points) || 0)), firsts: Math.max(0, Math.floor(Number(t.firsts) || 0)), me: !!t.me });
+      });
+    }
+    const ch = (h.champion && typeof h.champion === "object" && h.champion.name) ? { name: String(h.champion.name).slice(0, 10), points: Math.max(0, Math.floor(Number(h.champion.points) || 0)), firsts: Math.max(0, Math.floor(Number(h.champion.firsts) || 0)), me: !!h.champion.me } : null;
+    return { weekKey: h.weekKey, range: String(h.range || getKstWeekRangeLabel(h.weekKey)).slice(0, 16), settledAt: Number(h.settledAt) || 0, games: games, ranking: ranking, champion: ch };
+  }
   function normalizeArcadeRecords(src) {
     src = (src && typeof src === "object") ? src : {};
     const num = function (v) { return (typeof v === "number" && isFinite(v) && v > 0) ? v : 0; };
@@ -9562,8 +10503,57 @@
       runRankScore: Math.floor(num(src.runRankScore)),
       plays: { poop: 0, elk: 0, run: 0 },
       lastPlayedAt: 0,
-      daily: { date: "", played: { poop: false, elk: false, run: false }, missionDone: false }
+      daily: { date: "", played: { poop: false, elk: false, run: false }, missionDone: false },
+      // v8.7: 주간 명예의 전당
+      weekKey: (typeof src.weekKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(src.weekKey)) ? src.weekKey : "",
+      week: normalizeArcadeWeek(src.week),
+      lastWeek: null,
+      hallOfFame: [],
+      weekChampion: null,
+      claimedWeekKeys: [],
+      settledWeekKeys: [],
+      weeklyTitle: { weekKey: "", until: 0 }
     };
+    if (src.lastWeek && typeof src.lastWeek === "object" && typeof src.lastWeek.weekKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(src.lastWeek.weekKey)) {
+      out.lastWeek = Object.assign({ weekKey: src.lastWeek.weekKey }, normalizeArcadeWeek(src.lastWeek));
+    }
+    if (Array.isArray(src.hallOfFame)) {
+      const seen = {};
+      const list = [];
+      src.hallOfFame.forEach(function (h) {
+        const e = normalizeHallEntry(h);
+        if (!e || seen[e.weekKey]) return;
+        seen[e.weekKey] = true; list.push(e);
+      });
+      list.sort(function (a, b) { return String(b.weekKey).localeCompare(String(a.weekKey)); });
+      out.hallOfFame = list.slice(0, ARCADE_HOF_MAX);
+    }
+    if (src.weekChampion && typeof src.weekChampion === "object" && typeof src.weekChampion.weekKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(src.weekChampion.weekKey)) {
+      out.weekChampion = {
+        weekKey: src.weekChampion.weekKey,
+        name: String(src.weekChampion.name || "").slice(0, 10),
+        points: Math.max(0, Math.floor(Number(src.weekChampion.points) || 0)),
+        coins: Math.max(0, Math.floor(Number(src.weekChampion.coins) || WEEKLY_CHAMPION_COINS)),
+        xp: Math.max(0, Math.floor(Number(src.weekChampion.xp) || WEEKLY_CHAMPION_XP)),
+        claimed: !!src.weekChampion.claimed,
+        titleUntil: Math.max(0, Number(src.weekChampion.titleUntil) || 0)
+      };
+    }
+    const uniqKeys = function (arr) {
+      const seen = {}; const outArr = [];
+      (Array.isArray(arr) ? arr : []).forEach(function (k) {
+        if (typeof k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k) && !seen[k]) { seen[k] = true; outArr.push(k); }
+      });
+      outArr.sort(); return outArr.slice(-30);
+    };
+    out.claimedWeekKeys = uniqKeys(src.claimedWeekKeys);
+    out.settledWeekKeys = uniqKeys(src.settledWeekKeys);
+    if (src.weeklyTitle && typeof src.weeklyTitle === "object") {
+      out.weeklyTitle = {
+        weekKey: (typeof src.weeklyTitle.weekKey === "string") ? src.weeklyTitle.weekKey : "",
+        until: Math.max(0, Number(src.weeklyTitle.until) || 0)
+      };
+    }
     if (src.plays && typeof src.plays === "object") {
       ARCADE_GAME_IDS.forEach(function (g) { out.plays[g] = Math.max(0, Math.floor(Number(src.plays[g]) || 0)); });
     }
@@ -9576,6 +10566,27 @@
       out.daily.missionDone = !!src.daily.missionDone;
     }
     return out;
+  }
+  function mergeArcadeWeek(a, b) {
+    const x = normalizeArcadeWeek(a), y = normalizeArcadeWeek(b);
+    const out = emptyArcadeWeek();
+    out.poopBest = Math.max(x.poopBest, y.poopBest);
+    out.elkBest = Math.max(x.elkBest, y.elkBest);
+    if (y.runRankScore > x.runRankScore) { out.runRankScore = y.runRankScore; out.runDistBest = y.runDistBest; out.runScoreBest = y.runScoreBest; }
+    else { out.runRankScore = x.runRankScore; out.runDistBest = x.runDistBest; out.runScoreBest = x.runScoreBest; }
+    ARCADE_GAME_IDS.forEach(function (g) { out.plays[g] = Math.max(x.plays[g], y.plays[g]); });
+    return out;
+  }
+  function mergeHallOfFame(a, b) {
+    const map = new Map();
+    (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function (raw) {
+      const e = normalizeHallEntry(raw);
+      if (!e) return;
+      const prev = map.get(e.weekKey);
+      // 같은 주차 아카이브가 양쪽에 있으면 더 많은 랭킹/최신 settledAt 쪽을 채택
+      if (!prev || (e.ranking.length > prev.ranking.length) || (e.ranking.length === prev.ranking.length && e.settledAt > prev.settledAt)) map.set(e.weekKey, e);
+    });
+    return Array.from(map.values()).sort(function (x, y) { return String(y.weekKey).localeCompare(String(x.weekKey)); }).slice(0, ARCADE_HOF_MAX);
   }
   function mergeArcadeRecords(a, b) {
     const x = normalizeArcadeRecords(a), y = normalizeArcadeRecords(b);
@@ -9595,6 +10606,35 @@
     } else {
       out.daily = JSON.parse(JSON.stringify(y.daily));
     }
+    // ---- v8.7: 주간 명예의 전당 병합 ----
+    if (x.weekKey === y.weekKey) {
+      out.weekKey = x.weekKey || y.weekKey;
+      out.week = mergeArcadeWeek(x.week, y.week);
+    } else if ((x.weekKey || "") > (y.weekKey || "")) {
+      out.weekKey = x.weekKey;
+      out.week = x.week;
+    } else {
+      out.weekKey = y.weekKey;
+      out.week = y.week;
+    }
+    // lastWeek: 더 최신 주차 채택 (같은 주차면 기록 최댓값 병합)
+    if (x.lastWeek && y.lastWeek) {
+      if (x.lastWeek.weekKey === y.lastWeek.weekKey) {
+        out.lastWeek = Object.assign({ weekKey: x.lastWeek.weekKey }, mergeArcadeWeek(x.lastWeek, y.lastWeek));
+      } else if (x.lastWeek.weekKey > y.lastWeek.weekKey) out.lastWeek = x.lastWeek;
+      else out.lastWeek = y.lastWeek;
+    } else out.lastWeek = x.lastWeek || y.lastWeek;
+    out.hallOfFame = mergeHallOfFame(x.hallOfFame, y.hallOfFame);
+    if (x.weekChampion && y.weekChampion) {
+      if (x.weekChampion.weekKey === y.weekChampion.weekKey) {
+        out.weekChampion = Object.assign({}, (y.weekChampion.claimed && !x.weekChampion.claimed) ? y.weekChampion : x.weekChampion);
+        out.weekChampion.claimed = !!(x.weekChampion.claimed || y.weekChampion.claimed);
+      } else out.weekChampion = (x.weekChampion.weekKey > y.weekChampion.weekKey) ? x.weekChampion : y.weekChampion;
+    } else out.weekChampion = x.weekChampion || y.weekChampion;
+    const uniq = function (arr) { const m = {}; arr.forEach(function (k) { m[k] = true; }); return Object.keys(m).sort().slice(-30); };
+    out.claimedWeekKeys = uniq(x.claimedWeekKeys.concat(y.claimedWeekKeys));
+    out.settledWeekKeys = uniq(x.settledWeekKeys.concat(y.settledWeekKeys));
+    out.weeklyTitle = (x.weeklyTitle.until >= y.weeklyTitle.until) ? x.weeklyTitle : y.weeklyTitle;
     return out;
   }
   function arcadeValueOf(gameId, arcade) {
@@ -9703,6 +10743,205 @@
     return mine.points >= maxPts; // 공동 1위까지 인정
   }
 
+  // ---- v8.7: 주간 랭킹 · 정산 · [👑 주간 대장] 기간제 칭호 ----
+  function arcadeWeekSnapshotFor(arcade, weekKey) {
+    const a = arcade || {};
+    if (a.lastWeek && a.lastWeek.weekKey === weekKey) return a.lastWeek;
+    if (a.weekKey === weekKey && a.week) return a.week; // 아직 롤오버 전인 클라이언트의 이번 주 기록도 지난주로 인정
+    return null;
+  }
+  function arcadeWeekValueOf(gameId, w) {
+    const s = w || {};
+    if (gameId === "poop") return Math.max(0, Number(s.poopBest) || 0);
+    if (gameId === "elk") return Math.max(0, Number(s.elkBest) || 0);
+    return Math.max(0, Number(s.runRankScore) || 0);
+  }
+  function arcadeWeekText(gameId, w) {
+    const s = w || {};
+    if (gameId === "poop") return arcadeFmtTime(s.poopBest) + "초";
+    if (gameId === "elk") return arcadeFmtNum(s.elkBest) + "점";
+    return arcadeFmtDist(s.runDistBest) + "m · " + arcadeFmtNum(s.runScoreBest) + "점";
+  }
+  function arcadeWeeklyLeaderboard(gameId, weekKey) {
+    const wk = weekKey || progress.arcade.weekKey || getKstWeekKey(arcadeNowMs());
+    const list = [];
+    arcadeCollectPlayers().forEach(function (p) {
+      const snap = arcadeWeekSnapshotFor(p.arcade, wk);
+      if (!snap) return;
+      const v = arcadeWeekValueOf(gameId, snap);
+      if (!(v > 0)) return;
+      list.push({ name: p.name, value: v, display: arcadeWeekText(gameId, snap), me: p.me, pid: p.pid });
+    });
+    list.sort(function (a, b) { return (b.value - a.value) || String(a.name).localeCompare(String(b.name)); });
+    list.forEach(function (e, i) { e.rank = i + 1; });
+    return list;
+  }
+  function arcadeWeeklyOverall(weekKey) {
+    const wk = weekKey || progress.arcade.weekKey || getKstWeekKey(arcadeNowMs());
+    const perGame = {};
+    const totals = new Map();
+    function bump(name, me, pid) {
+      const key = me ? "me" : (normNickKey(name) || pid || name);
+      if (!totals.has(key)) totals.set(key, { name: name, me: !!me, pid: pid, points: 0, firsts: 0, podiums: 0, games: {} });
+      return totals.get(key);
+    }
+    arcadeCollectPlayers().forEach(function (p) { bump(p.name, p.me, p.pid); });
+    ARCADE_GAME_IDS.forEach(function (g) {
+      const lb = arcadeWeeklyLeaderboard(g, wk);
+      perGame[g] = lb;
+      lb.slice(0, 4).forEach(function (e, i) {
+        const t = bump(e.name, e.me, e.pid);
+        const pts = ARCADE_WEEK_POINTS[i] || 0;
+        t.points += pts; t.games[g] = { rank: i + 1, points: pts };
+        if (i === 0) t.firsts += 1;
+        t.podiums += 1;
+      });
+    });
+    const ranking = Array.from(totals.values()).filter(function (t) { return t.points > 0; });
+    ranking.sort(function (a, b) { return (b.points - a.points) || (b.firsts - a.firsts) || String(a.name).localeCompare(String(b.name)); });
+    ranking.forEach(function (t, i) { t.rank = i + 1; });
+    return { weekKey: wk, perGame: perGame, ranking: ranking, champion: ranking[0] || null };
+  }
+  function arcadeWeeklyMyBest(gameId) {
+    ensureArcadeWeeklyRollover();
+    const snap = progress.arcade.week;
+    const v = arcadeWeekValueOf(gameId, snap);
+    if (!(v > 0)) return null;
+    return { value: v, display: arcadeWeekText(gameId, snap) };
+  }
+  function settleArcadeWeek(weekKey, nowMs) {
+    if (!weekKey) return false;
+    const now = (typeof nowMs === "number" && isFinite(nowMs)) ? nowMs : arcadeNowMs();
+    if (weekKey >= getKstWeekKey(now)) return false; // 진행 중인 이번 주는 정산하지 않음
+    const arc = progress.arcade;
+    const og = arcadeWeeklyOverall(weekKey);
+    const entry = {
+      weekKey: weekKey,
+      range: getKstWeekRangeLabel(weekKey),
+      settledAt: now,
+      games: {},
+      ranking: og.ranking.slice(0, 5).map(function (t) { return { name: t.name, points: t.points, firsts: t.firsts, me: !!t.me }; }),
+      champion: og.champion ? { name: og.champion.name, points: og.champion.points, firsts: og.champion.firsts, me: !!og.champion.me } : null
+    };
+    ARCADE_GAME_IDS.forEach(function (g) {
+      const top = og.perGame[g] && og.perGame[g][0];
+      entry.games[g] = top ? { name: top.name, value: top.value, display: top.display, me: !!top.me } : null;
+    });
+    if (og.champion || og.ranking.length > 0) {
+      if (!Array.isArray(arc.hallOfFame)) arc.hallOfFame = [];
+      const i = arc.hallOfFame.findIndex(function (h) { return h && h.weekKey === weekKey; });
+      if (i >= 0) arc.hallOfFame[i] = entry; else arc.hallOfFame.unshift(entry);
+      arc.hallOfFame.sort(function (a, b) { return String(b.weekKey).localeCompare(String(a.weekKey)); });
+      if (arc.hallOfFame.length > ARCADE_HOF_MAX) arc.hallOfFame.length = ARCADE_HOF_MAX;
+    }
+    if (arc.settledWeekKeys.indexOf(weekKey) < 0) {
+      arc.settledWeekKeys.push(weekKey);
+      if (arc.settledWeekKeys.length > 30) arc.settledWeekKeys = arc.settledWeekKeys.slice(-30);
+    }
+    // 내가 지난주 주간 종합 1위면 보상 대상 등록 (중복 수령 방지: claimedWeekKeys)
+    const champ = og.champion;
+    const myNorm = normNickKey(profile.name || "");
+    const iAmChampion = !!(champ && (champ.me || (myNorm && normNickKey(champ.name) === myNorm)));
+    if (iAmChampion && arc.claimedWeekKeys.indexOf(weekKey) < 0) {
+      const titleUntil = kstWeekStartMs(now) + ARCADE_WEEK_MS; // 이번 주 월요일 00:00 ~ 다음 주 월요일 00:00 KST (1주)
+      arc.weekChampion = { weekKey: weekKey, name: profile.name || champ.name, points: champ.points, coins: WEEKLY_CHAMPION_COINS, xp: WEEKLY_CHAMPION_XP, claimed: false, titleUntil: titleUntil };
+    }
+    saveAll();
+    refreshArcadeViews();
+    return true;
+  }
+  function ensureArcadeWeeklyRollover(nowMs) {
+    const now = (typeof nowMs === "number" && isFinite(nowMs)) ? nowMs : arcadeNowMs();
+    const arc = progress.arcade;
+    const curKey = getKstWeekKey(now);
+    let changed = false;
+    // 만료된 기간제 칭호 정리
+    if (arc.weeklyTitle && arc.weeklyTitle.until && !(arc.weeklyTitle.until > now)) {
+      arc.weeklyTitle = { weekKey: "", until: 0 }; changed = true;
+    }
+    if (!arc.weekKey) {
+      arc.weekKey = curKey;
+      arc.week = normalizeArcadeWeek(arc.week);
+      changed = true;
+    } else if (arc.weekKey !== curKey) {
+      const prev = normalizeArcadeWeek(arc.week);
+      const hasAny = prev.poopBest > 0 || prev.elkBest > 0 || prev.runRankScore > 0 || prev.plays.poop > 0 || prev.plays.elk > 0 || prev.plays.run > 0;
+      if (hasAny) {
+        arc.lastWeek = Object.assign({ weekKey: arc.weekKey }, prev);
+      }
+      arc.weekKey = curKey;
+      arc.week = emptyArcadeWeek();
+      changed = true;
+      if (arc.lastWeek && arc.lastWeek.weekKey) settleArcadeWeek(arc.lastWeek.weekKey, now);
+    }
+    if (arc.lastWeek && arc.lastWeek.weekKey && arc.settledWeekKeys.indexOf(arc.lastWeek.weekKey) < 0) {
+      settleArcadeWeek(arc.lastWeek.weekKey, now);
+    }
+    if (changed) { saveAll(); refreshArcadeViews(); }
+    return { weekKey: arc.weekKey, changed: changed };
+  }
+  function hasPendingWeeklyReward() {
+    const arc = progress.arcade;
+    const wc = arc && arc.weekChampion;
+    if (!wc || !wc.weekKey || wc.claimed) return false;
+    if (arc.claimedWeekKeys.indexOf(wc.weekKey) >= 0) return false;
+    return wc.weekKey < getKstWeekKey(arcadeNowMs());
+  }
+  function claimWeeklyReward() {
+    ensureArcadeWeeklyRollover();
+    const arc = progress.arcade;
+    const wc = arc.weekChampion;
+    if (!wc || !wc.weekKey) return { ok: false, reason: "none" };
+    if (wc.claimed || arc.claimedWeekKeys.indexOf(wc.weekKey) >= 0) {
+      wc.claimed = true;
+      return { ok: false, reason: "already", weekKey: wc.weekKey };
+    }
+    const now = arcadeNowMs();
+    if (wc.weekKey >= getKstWeekKey(now)) return { ok: false, reason: "not_finished" };
+    const coins = wc.coins || WEEKLY_CHAMPION_COINS, xp = wc.xp || WEEKLY_CHAMPION_XP;
+    progress.coins += coins;
+    progress.xp += xp; // XP 2배 버프와 무관하게 정확히 +100
+    arc.claimedWeekKeys.push(wc.weekKey);
+    arc.claimedWeekKeys.sort();
+    if (arc.claimedWeekKeys.length > 30) arc.claimedWeekKeys = arc.claimedWeekKeys.slice(-30);
+    wc.claimed = true;
+    const until = wc.titleUntil || (kstWeekStartMs(now) + ARCADE_WEEK_MS);
+    arc.weeklyTitle = { weekKey: wc.weekKey, until: until };
+    saveAll(); updateHUD(); refreshOwnLabelText(); updateOwnChatName();
+    try { if (typeof window.__CAMP_SYNC__ === "function") window.__CAMP_SYNC__(); } catch (e) {}
+    try { if (typeof window.__CAMP_SEND_ARCADE__ === "function") window.__CAMP_SEND_ARCADE__(); } catch (e) {}
+    try { checkTitles(true); } catch (e) {}
+    refreshArcadeViews();
+    const modal = document.getElementById("weekly-reward-modal");
+    if (modal) modal.classList.add("hidden");
+    const msg = "👑 주간 명예의 전당 종합 1위! (" + wc.weekKey + " 주차) 🪙+" + coins + " · ⭐+" + xp + " XP · [👑 주간 대장] 칭호 지급!";
+    showToast(msg);
+    addChatMessage({ kind: "system", name: "시스템", text: msg, ts: Date.now() });
+    return { ok: true, weekKey: wc.weekKey, coins: coins, xp: xp, titleUntil: until };
+  }
+  function maybeShowWeeklyRewardNotice(force) {
+    ensureArcadeWeeklyRollover();
+    if (!hasPendingWeeklyReward()) return false;
+    const wc = progress.arcade.weekChampion;
+    const modal = document.getElementById("weekly-reward-modal");
+    if (!modal) return false;
+    if (!force && !modal.classList.contains("hidden")) return false;
+    const desc = document.getElementById("weekly-reward-desc");
+    if (desc) desc.textContent = "🏛️ " + wc.weekKey + " 주간 명예의 전당 종합 1위 (" + wc.points + "점)! 🪙+" + wc.coins + " · ⭐+" + wc.xp + " XP · [👑 주간 대장] 칭호(1주) 보상이 도착했어요!";
+    modal.classList.remove("hidden");
+    return true;
+  }
+
+  // v8.7: 주간 보상 모달 버튼 바인딩 (수령 / 나중에)
+  (function bindWeeklyRewardButtonsV87() {
+    try {
+      const claimBtn = document.getElementById("weekly-reward-claim-btn");
+      if (claimBtn) claimBtn.addEventListener("click", function () { claimWeeklyReward(); });
+      const laterBtn = document.getElementById("weekly-reward-later-btn");
+      if (laterBtn) laterBtn.addEventListener("click", function () { const m = document.getElementById("weekly-reward-modal"); if (m) m.classList.add("hidden"); });
+    } catch (e) {}
+  })();
+
   // 게임별 1판 보상 계산식 (v7.0 지침 정확히 반영 · 순수 함수)
   //  - 갈매기똥: 10초 미만 = 기본 3코인/5XP · 10초 이상 = floor(초/5)×(+2코인,+5XP) + 아이템 · Cap 45
   //  - 고라니: 기본 5코인/10XP · floor(점수/20)×(+1코인,+2XP) (음수는 0 처리) · Cap 35
@@ -9761,19 +11000,25 @@
     const def = ARCADE_GAME_DEFS[gameId];
     if (!def) return null;
     outcome = outcome || {};
+    ensureArcadeWeeklyRollover(); // v8.7: 자정/월요일 00:00 KST 주간 초기화 보장
     const arc = progress.arcade;
+    if (!arc.week) arc.week = emptyArcadeWeek();
     const nick = (profile.name || "캠퍼").slice(0, 10);
     const today = getKstDateKey();
     if (!arc.daily || arc.daily.date !== today) arc.daily = { date: today, played: { poop: false, elk: false, run: false }, missionDone: false };
     let isPB = false, isTakeover = false, bestValue = 0, maxOther = 0;
+    let weekPB = false;
     if (gameId === "poop") {
       bestValue = Math.max(0, Math.round((Number(outcome.time) || 0) * 10) / 10);
       isPB = bestValue > arc.poopBest;
       if (isPB) { maxOther = arcadeMaxOther("poop"); isTakeover = bestValue > maxOther; arc.poopBest = bestValue; }
+      // v8.7: 이번 주 기록도 갱신 (역대 최고 기록은 그대로 보존)
+      if (bestValue > (arc.week.poopBest || 0)) { arc.week.poopBest = bestValue; weekPB = true; }
     } else if (gameId === "elk") {
       bestValue = Math.max(0, Math.floor(Number(outcome.score) || 0));
       isPB = bestValue > arc.elkBest;
       if (isPB) { maxOther = arcadeMaxOther("elk"); isTakeover = bestValue > maxOther; arc.elkBest = bestValue; }
+      if (bestValue > (arc.week.elkBest || 0)) { arc.week.elkBest = bestValue; weekPB = true; }
     } else if (gameId === "run") {
       const dist = Math.max(0, Math.round((Number(outcome.dist) || 0) * 10) / 10);
       const score = Math.max(0, Math.floor(Number(outcome.score) || 0));
@@ -9781,7 +11026,9 @@
       bestValue = rankScore;
       isPB = dist > 0 && rankScore > arc.runRankScore;
       if (isPB) { maxOther = arcadeMaxOther("run"); isTakeover = rankScore > maxOther; arc.runDistBest = dist; arc.runScoreBest = score; arc.runRankScore = rankScore; }
+      if (dist > 0 && rankScore > (arc.week.runRankScore || 0)) { arc.week.runDistBest = dist; arc.week.runScoreBest = score; arc.week.runRankScore = rankScore; weekPB = true; }
     }
+    arc.week.plays[gameId] = (arc.week.plays[gameId] || 0) + 1;
     // 일일 3판 미션: 하루(KST 자정 00:00 기준)에 3종 게임 각 1판 이상 완료 → +20코인 (중복 지급 방지)
     arc.daily.played[gameId] = true;
     const allThree = ARCADE_GAME_IDS.every(function (g) { return !!arc.daily.played[g]; });
@@ -9809,7 +11056,7 @@
       gameId: gameId, title: def.title, base: rew.base, perf: rew.perf, items: rew.items, rawCoins: rew.rawCoins,
       cappedCoins: rew.cappedCoins, cap: rew.cap, capReached: rew.capReached, bonus: rew.bonus,
       totalCoins: rew.totalCoins, totalXpBase: rew.totalXpBase, gainedXp: gainedXp, xp2x: xp2x,
-      isPB: isPB, isTakeover: isTakeover, bestValue: bestValue, maxOther: maxOther, message: message,
+      isPB: isPB, isTakeover: isTakeover, bestValue: bestValue, maxOther: maxOther, message: message, weekPB: weekPB,
       daily: JSON.parse(JSON.stringify(arc.daily)), missionHit: missionHit,
       record: normalizeArcadeRecords(arc), coinsAfter: progress.coins, xpAfter: progress.xp
     };
@@ -9817,6 +11064,7 @@
 
   function refreshArcadeViews() {
     if (window.Arcade && typeof window.Arcade.refreshHub === "function") { try { window.Arcade.refreshHub(); } catch (e) {} }
+    // v8.7: 주간 명예의 전당 보상 대기 시 안내(중복 팝업 방지: 모달이 이미 열려 있으면 안 띄움)
     const rm = document.getElementById("rank-modal");
     if (rm && !rm.classList.contains("hidden") && window.Arcade && typeof window.Arcade.renderSummary === "function") {
       try { window.Arcade.renderSummary(); } catch (e) {}
@@ -9878,7 +11126,18 @@
       getMyBest: arcadeMyBest,
       getLeaderboard: arcadeLeaderboard,
       getOverall: arcadeOverall,
-      gameDefs: ARCADE_GAME_DEFS
+      gameDefs: ARCADE_GAME_DEFS,
+      // ---- v8.7: 주간 명예의 전당 (이번 주 랭킹 / 역대 최고 기록 분리 · 월요일 00:00 KST 초기화) ----
+      getWeekKey: function () { ensureArcadeWeeklyRollover(); return progress.arcade.weekKey; },
+      getWeekInfo: function () { return weeklyResetInfo(); },
+      getWeeklyMyBest: arcadeWeeklyMyBest,
+      getWeeklyLeaderboard: arcadeWeeklyLeaderboard,
+      getWeeklyOverall: arcadeWeeklyOverall,
+      getHallOfFame: function () { ensureArcadeWeeklyRollover(); return JSON.parse(JSON.stringify(progress.arcade.hallOfFame || [])); },
+      getWeeklyResetInfo: weeklyResetInfo,
+      claimWeeklyReward: claimWeeklyReward,
+      ensureRollover: ensureArcadeWeeklyRollover,
+      weekPoints: ARCADE_WEEK_POINTS
     });
     return true;
   }
@@ -10299,7 +11558,7 @@
         chatTs: chatTs,
         chatKind: chatKind,
         team: myTeam,
-        title: progress.selectedTitle || "",
+        title: effectiveTitleId(),
         teamScores: { A: progress.teamScores.A, B: progress.teamScores.B },
         profile: Object.assign({}, profile),
         progress: Object.assign({}, progress),
@@ -10393,6 +11652,8 @@
     // ---- v6.0 realtime hooks ----
     formatDisplayName: formatDisplayName,
     applyRemoteFever: applyRemoteFever,
+    // v8.7: ✨ 황금 보물상자 실시간 동기화(spawn/claim/expire)
+    applyRemoteChest: applyRemoteChest,
     applyRemoteEmote: applyRemoteEmote,
     // ---- v6.5 realtime hooks ----
     applyRemoteFirework: applyRemoteFirework,
@@ -10485,6 +11746,8 @@
     FISH_CATEGORIES: FISH_CATEGORIES,
     DEX_MILESTONES: DEX_MILESTONES,
     TITLES: TITLES,
+    PERIOD_TITLES: PERIOD_TITLES,
+    effectiveTitleId: effectiveTitleId,
     setSelectedTitle: setSelectedTitle,
     checkTitles: checkTitles,
     formatDisplayName: formatDisplayName,
@@ -10613,7 +11876,33 @@
       applyRemoteArcade: applyRemoteArcade,
       pushRemoteNote: pushRemoteNote,
       normalize: normalizeArcadeRecords,
-      getRemoteArcade: function () { return JSON.parse(JSON.stringify(window.__REMOTE_ARCADE__ || {})); }
+      getRemoteArcade: function () { return JSON.parse(JSON.stringify(window.__REMOTE_ARCADE__ || {})); },
+      // ---- v8.7: 주간 명예의 전당 ----
+      WEEK_POINTS: ARCADE_WEEK_POINTS,
+      weeklyLeaderboard: arcadeWeeklyLeaderboard,
+      weeklyOverall: arcadeWeeklyOverall,
+      weeklyMyBest: arcadeWeeklyMyBest,
+      weekKey: getKstWeekKey,
+      weekStartMs: kstWeekStartMs,
+      weekRangeLabel: getKstWeekRangeLabel,
+      weekCountdownText: formatWeekCountdown,
+      weekResetInfo: weeklyResetInfo,
+      ensureRollover: ensureArcadeWeeklyRollover,
+      settleWeek: settleArcadeWeek,
+      hallOfFame: function () { return JSON.parse(JSON.stringify(progress.arcade.hallOfFame || [])); },
+      weekChampion: function () { return progress.arcade.weekChampion ? JSON.parse(JSON.stringify(progress.arcade.weekChampion)) : null; },
+      weeklyTitle: function () { return JSON.parse(JSON.stringify(progress.arcade.weeklyTitle || { weekKey: "", until: 0 })); },
+      claimedWeekKeys: function () { return (progress.arcade.claimedWeekKeys || []).slice(); },
+      settledWeekKeys: function () { return (progress.arcade.settledWeekKeys || []).slice(); },
+      hasPendingWeeklyReward: hasPendingWeeklyReward,
+      claimWeeklyReward: claimWeeklyReward,
+      showWeeklyRewardNotice: maybeShowWeeklyRewardNotice,
+      setClock: function (ms) { arcadeClockOverride = (ms === null || ms === undefined) ? null : ms; },
+      now: arcadeNowMs,
+      effectiveTitleId: effectiveTitleId,
+      isWeeklyBossActive: isWeeklyBossActive,
+      getRankScope: function () { return (window.Arcade && typeof window.Arcade.getRankScope === "function") ? window.Arcade.getRankScope() : "week"; },
+      setRankScope: function (s) { return (window.Arcade && typeof window.Arcade.setRankScope === "function") ? window.Arcade.setRankScope(s) : "week"; }
     },
     // ---- v7.1 hooks: 🕹️ 미니게임 허브 3D 부스 ----
     arcadeHub: {
@@ -10838,6 +12127,87 @@
       cam: function () { return { yaw: camYaw, pitch: camPitch }; },
       scoreboard: function () { return { visible: !!(teamScoreboardEl && teamScoreboardEl.classList.contains("visible")), hiddenClass: !!(teamScoreboardEl && teamScoreboardEl.classList.contains("hidden")), ariaHidden: teamScoreboardEl ? teamScoreboardEl.getAttribute("aria-hidden") : null, launchVisible: document.getElementById("freekick-launch-btn").classList.contains("visible"), launchText: document.getElementById("freekick-launch-btn").textContent }; }
     },
+    // ---- v8.7 hooks: ✨ 황금 보물상자 · 전역 이벤트 조율기 · 🔥 불멍 체류 보상 · 🏛️ 주간 명예의 전당 ----
+    treasureChest: {
+      state: function () {
+        return {
+          active: chestState.active, id: chestState.id, spotIndex: chestState.spotIndex, x: chestState.x, z: chestState.z,
+          hint: chestState.hint, area: chestState.area, spawnedAt: chestState.spawnedAt, endsAt: chestState.endsAt,
+          claimed: chestState.claimed, claimedBy: chestState.claimedBy ? Object.assign({}, chestState.claimedBy) : null,
+          claimedByMe: chestState.claimedByMe, claimToken: chestState.claimToken, claimedAt: chestState.claimedAt,
+          claimedReward: chestState.claimedReward ? Object.assign({}, chestState.claimedReward) : null,
+          claimedResultText: chestState.claimedResultText, hideAt: chestState.hideAt, openT: chestState.openT,
+          visible: chestGroup.visible, spawnCount: chestState.spawnCount, groupX: chestGroup.position.x, groupZ: chestGroup.position.z
+        };
+      },
+      spots: function () { return CHEST_SPOTS.map(function (s) { return { id: s.id, x: s.x, z: s.z, area: s.area, hint: s.hint }; }); },
+      table: function () { return TREASURE_TABLE.map(function (t) { return Object.assign({}, t); }); },
+      CONST: { interactRadius: CHEST_INTERACT_RADIUS, radius: CHEST_RADIUS, durationMs: CHEST_DURATION_MS, openShowMs: CHEST_OPEN_SHOW_MS },
+      spawn: spawnTreasureChest,
+      claim: claimTreasureChest,
+      expire: expireTreasureChest,
+      hide: hideClaimedChest,
+      applyRemote: applyRemoteChest,
+      roll: rollTreasureReward,
+      tokenOf: chestTokenOf,
+      setRand: function (fn) { chestRand = (typeof fn === "function") ? fn : null; },
+      setSpotOverride: function (i) { chestSpotOverride = (typeof i === "number") ? i : null; },
+      group: function () { return chestGroup; },
+      lid: function () { return chestLid; },
+      clickAt: tryClaimChestFromPointer,
+      meshes: function () {
+        const names = [];
+        chestGroup.traverse(function (o) { if (o.name) names.push(o.name); });
+        return { children: chestGroup.children.length, names: names, lidRotX: chestLid ? chestLid.rotation.x : null, lightIntensity: chestLight ? chestLight.intensity : null };
+      }
+    },
+    globalEvents: {
+      state: function () {
+        return {
+          active: globalEvent.active, nextAt: globalEvent.nextAt, lastAt: globalEvent.lastAt, lastKind: globalEvent.lastKind,
+          seq: globalEvent.seq, armed: globalEvent.armed, chestNextAt: globalEvent.chestNextAt, chestArmed: globalEvent.chestArmed,
+          lastChestAt: globalEvent.lastChestAt, chestSeq: globalEvent.chestSeq, lastChestSpot: globalEvent.lastChestSpot,
+          firedWarnings: Array.from(firedWarnings), warnEventKey: warnEventKey,
+          cooldownMin: GLOBAL_EVENT_COOLDOWN_MIN_MS, cooldownMax: GLOBAL_EVENT_COOLDOWN_MAX_MS,
+          chestCooldownMin: CHEST_COOLDOWN_MIN_MS, chestCooldownMax: CHEST_COOLDOWN_MAX_MS,
+          chestInitialMin: CHEST_INITIAL_DELAY_MIN_MS, chestInitialMax: CHEST_INITIAL_DELAY_MAX_MS,
+          gapAfterMs: GLOBAL_EVENT_GAP_AFTER_MS, warnMs: GLOBAL_EVENT_WARN_MS.slice(), kinds: GLOBAL_EVENT_AUTO_KINDS.slice()
+        };
+      },
+      interval: globalEventInterval,
+      chestInterval: chestInterval,
+      chestInitialDelay: chestInitialDelay,
+      setRand: function (fn) { globalEventRand = (typeof fn === "function") ? fn : null; },
+      setNextKind: function (k) { globalEventKindOverride = k; },
+      arm: function (nowMs) { return { fever: armGlobalEventScheduler(nowMs), chest: armChestScheduler(nowMs) }; },
+      setSchedule: function (o) {
+        o = o || {};
+        if (typeof o.feverAt === "number") { globalEvent.nextAt = o.feverAt; globalEvent.armed = true; }
+        if (typeof o.chestAt === "number") { globalEvent.chestNextAt = o.chestAt; globalEvent.chestArmed = true; }
+        return { feverAt: globalEvent.nextAt, chestAt: globalEvent.chestNextAt };
+      },
+      trigger: function (kind, opts) { return startGlobalEvent(kind, opts || {}); },
+      tick: tickGlobalEvents,
+      warnings: function () { return tickGlobalWarnings(gearNowMs()); },
+      nowInfo: globalEventNowInfo
+    },
+    sitReward: {
+      state: function () {
+        return {
+          sitting: sitting, sessionMs: sitSessionMs, nextXpAt: sitNextXpAt, nextCoinAt: sitNextCoinAt,
+          reward: Object.assign({}, ensureSitRewardDay()), exhausted: isSitRewardExhausted(ensureSitRewardDay()),
+          nextText: sitRewardNextText(), panelText: (document.getElementById("fire-reward-next") || {}).textContent || "",
+          xpPerMin: SIT_REWARD_XP_PER_MIN, coinPer5Min: SIT_REWARD_COIN_PER_5MIN,
+          coinCap: SIT_DAILY_COIN_CAP, xpCap: SIT_DAILY_XP_CAP, minuteCap: SIT_DAILY_MINUTE_CAP, tickMaxMs: SIT_TICK_MAX_MS
+        };
+      },
+      setClock: function (ms) { sitClockOverride = (ms === null || ms === undefined) ? null : ms; },
+      now: sitNowMs,
+      tick: tickSitRewards,
+      reset: resetSitSession,
+      text: sitRewardNextText,
+      exhausted: function () { return isSitRewardExhausted(ensureSitRewardDay()); }
+    },
     // ---- v8.6 hooks: 💬 채팅/알림 탭 분리 ----
     chatTabs: {
       getTab: function () { return chatTab; },
@@ -10868,6 +12238,8 @@
   // ---- Init ----
   initV8Modules(); // v8.0: ⚽ 승부예측 · 🎟️ 미니로또 초기화
   initArcadeV7(); // v7.0: 🕹️ 미니게임 허브 초기화 (arcade.js)
+  try { ensureArcadeWeeklyRollover(); } catch (e) {} // v8.7: 주간 명예의 전당 초기화/정산 보장
+  updateSitRewardUI();
   refreshArcadeViews();
   renderCustomizerUI();
   updateHUD();
